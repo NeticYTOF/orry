@@ -9,6 +9,7 @@ const config = require("../config").config;
 const { probe } = require("../probe");
 const { coverageStats, relativeTime } = require("../stats");
 const { publicSourceUrl } = require("./sourceUrl");
+const incidents = require("../incidents");
 import type { Program, ProgramSource, SlackClient, Ticket } from "../types";
 
 interface LearnedFactRow {
@@ -1675,7 +1676,7 @@ function internalRoutingExpertise(programId: string, body: RoutingBody = {}): Ap
 function internalDuplicates(programId: string, query: AnalyticsQuery = {}): ApiResponse {
   const missing = needProgram(programId);
   if (missing) return missing;
-  return require("../incidents").suggestDuplicates({
+  return incidents.suggestDuplicates({
     programId,
     ticketId: query.ticketId ? Number(query.ticketId) : null,
     question: query.q || "",
@@ -1686,7 +1687,7 @@ function internalDuplicates(programId: string, query: AnalyticsQuery = {}): ApiR
 function internalIncidents(programId: string, query: IncidentQuery = {}): ApiResponse {
   const missing = needProgram(programId);
   if (missing) return missing;
-  return require("../incidents").listIncidents(
+  return incidents.listIncidents(
     programId,
     query.status || null,
     query.limit ? Math.min(Number(query.limit) || 50, 200) : 50,
@@ -1694,7 +1695,6 @@ function internalIncidents(programId: string, query: IncidentQuery = {}): ApiRes
 }
 
 function internalIncidentDetail(incidentId: number): ApiResponse {
-  const incidents = require("../incidents");
   const inc = incidents.getIncident(Number(incidentId));
   if (!inc) return { error: "incident not found" };
   return { incident: inc, tickets: incidents.incidentTickets(Number(incidentId)) };
@@ -1703,13 +1703,13 @@ function internalIncidentDetail(incidentId: number): ApiResponse {
 function internalIncidentDetect(programId: string, body: IncidentBody = {}): ApiResponse {
   const denied = needProgramActor(programId, body.actorId || null);
   if (denied) return denied;
-  return require("../incidents").detectBursts({ programId });
+  return incidents.detectBursts({ programId });
 }
 
 function internalIncidentCreate(programId: string, body: IncidentBody = {}): ApiResponse {
   const denied = needProgramActor(programId, body.actorId || null);
   if (denied) return denied;
-  return require("../incidents").createIncident({
+  return incidents.createIncident({
     programId,
     title: body.title,
     description: body.description || null,
@@ -1719,7 +1719,6 @@ function internalIncidentCreate(programId: string, body: IncidentBody = {}): Api
 }
 
 function internalIncidentAction(incidentId: number, body: IncidentBody = {}): ApiResponse {
-  const incidents = require("../incidents");
   const inc = incidents.getIncident(Number(incidentId));
   if (!inc) return { error: "incident not found" };
   if (!ticketActorAllowed(inc.program_id, body.actorId || null)) {
@@ -1750,7 +1749,6 @@ function internalIncidentAction(incidentId: number, body: IncidentBody = {}): Ap
 }
 
 async function internalIncidentNotify(incidentId: number, body: IncidentBody = {}): Promise<ApiResponse> {
-  const incidents = require("../incidents");
   const inc = incidents.getIncident(Number(incidentId));
   if (!inc) return { error: "incident not found" };
   if (!ticketActorAllowed(inc.program_id, body.actorId || null)) {
@@ -1766,7 +1764,6 @@ async function internalIncidentNotify(incidentId: number, body: IncidentBody = {
 }
 
 function internalIncidentAffected(incidentId: number, query: IncidentQuery = {}): ApiResponse {
-  const incidents = require("../incidents");
   const inc = incidents.getIncident(Number(incidentId));
   if (!inc) return { error: "incident not found" };
   const reports = incidents.affectedReports(Number(incidentId), query.onlyUnnotified === "1");
