@@ -10,7 +10,6 @@ import report = require("./report");
 import db = require("./db");
 import log = require("./log");
 import brand = require("./brand");
-import capabilities = require("./capabilities");
 import configModule = require("./config");
 import stats = require("./stats");
 import type { Program, SlackClient } from "./types";
@@ -87,8 +86,6 @@ interface ForgetId {
   id: number;
 }
 type ForgetInput = ForgetAll | ForgetPending | ForgetRange | ForgetId;
-const formatHelp = (args: { actorId?: string | null; program?: Program | null }): string =>
-  (capabilities.formatHelp as (input: { actorId?: string | null; program?: Program | null }) => string)(args);
 const lookupAnswer = (
   question: string,
   context: string,
@@ -232,14 +229,6 @@ async function askCommand({ command, ack, respond: sendEphemeral }: CommandArgs)
   await ack();
 
   const question = (command.text || "").trim();
-  if (/^help(?:\s|$)/i.test(question)) {
-    const program = programs.forChannel(command.channel_id as string, command.team_id || null);
-    await sendEphemeral({
-      response_type: "ephemeral",
-      text: formatHelp({ actorId: command.user_id as string, program }),
-    });
-    return;
-  }
   if (!question) {
     await sendEphemeral({
       response_type: "ephemeral",
