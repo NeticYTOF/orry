@@ -919,7 +919,7 @@ async function handleInternalApi(req: Request, url: URL, method: string): Promis
   return json({ error: "unknown internal route" }, 404);
 }
 
-const SIMPLE_API_ROUTES: Record<string, () => unknown> = {
+const SIMPLE_API_ROUTES: Record<string, (ctx: { url: URL }) => unknown> = {
   "GET /api/silence": () => api.silenceList(),
   "GET /api/knowledge": () => api.knowledgeInfo(),
   "GET /api/knowledge/corpus": () => api.knowledgeCorpus(),
@@ -928,6 +928,9 @@ const SIMPLE_API_ROUTES: Record<string, () => unknown> = {
     return { ok: true };
   },
   "GET /api/cache": () => api.cacheList(),
+  "GET /api/report": ({ url }) => api.reportText(Number(url.searchParams.get("week") || "0")),
+  "POST /api/report/post": async () => ({ ok: await api.reportPost() }),
+  "GET /api/slack/channels": async () => api.slackChannels(),
   "GET /api/queue": () => api.queueList(),
   "GET /api/gaps": () => api.gapsList(),
   "GET /api/health": () => api.healthCheck(),
@@ -998,7 +1001,7 @@ async function handleApi(req: Request): Promise<Response | null> {
   const simpleRoute = SIMPLE_API_ROUTES[`${method} ${url.pathname}`];
   if (simpleRoute) {
     if (denied) return denied;
-    return json(await simpleRoute());
+    return json(await simpleRoute({ url }));
   }
 
   if (url.pathname.startsWith("/api/cache/") && method === "DELETE") {
@@ -1014,18 +1017,6 @@ async function handleApi(req: Request): Promise<Response | null> {
     const taught = api.handleTeach(body.question, body.answer, adminResult.session.userId, body.programId);
     if (taught && taught.error) return json(taught, 400);
     return json({ ok: true });
-  }
-
-  if (url.pathname === "/api/report" && method === "GET") {
-    if (denied) return denied;
-    const week = Number(url.searchParams.get("week") || "0");
-    return json(api.reportText(week));
-  }
-
-  if (url.pathname === "/api/report/post" && method === "POST") {
-    if (denied) return denied;
-    const ok = await api.reportPost();
-    return json({ ok });
   }
 
   if (url.pathname === "/api/programs" && method === "POST") {
@@ -1080,11 +1071,6 @@ async function handleApi(req: Request): Promise<Response | null> {
     const programId = parts[3];
     const channelId = parts[4];
     return json(api.channelRemove(programId, channelId));
-  }
-
-  if (url.pathname === "/api/slack/channels" && method === "GET") {
-    if (denied) return denied;
-    return json(await api.slackChannels());
   }
 
   if (url.pathname.startsWith("/internal/v1/")) {
