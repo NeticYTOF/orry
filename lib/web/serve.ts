@@ -928,6 +928,11 @@ const SIMPLE_API_ROUTES: Record<string, () => unknown> = {
     return { ok: true };
   },
   "GET /api/cache": () => api.cacheList(),
+  "GET /api/queue": () => api.queueList(),
+  "GET /api/gaps": () => api.gapsList(),
+  "GET /api/health": () => api.healthCheck(),
+  "GET /api/programs": () => api.programsList(),
+  "GET /api/channels": () => api.channelsList(),
 };
 
 async function handleApi(req: Request): Promise<Response | null> {
@@ -956,11 +961,6 @@ async function handleApi(req: Request): Promise<Response | null> {
     return json(result);
   }
 
-  if (url.pathname === "/api/queue" && method === "GET") {
-    if (denied) return denied;
-    return json(api.queueList());
-  }
-
   if (url.pathname.startsWith("/api/queue/") && method === "POST") {
     if (denied) return denied;
     const parts = url.pathname.split("/");
@@ -977,11 +977,6 @@ async function handleApi(req: Request): Promise<Response | null> {
     const body = (await req.json().catch(() => ({}))) as JsonObject;
     api.queueEdit(id, body.question, body.answer);
     return json({ ok: true });
-  }
-
-  if (url.pathname === "/api/gaps" && method === "GET") {
-    if (denied) return denied;
-    return json(api.gapsList());
   }
 
   if (url.pathname.startsWith("/api/gaps/") && method === "PATCH") {
@@ -1033,16 +1028,6 @@ async function handleApi(req: Request): Promise<Response | null> {
     return json({ ok });
   }
 
-  if (url.pathname === "/api/health" && method === "GET") {
-    if (denied) return denied;
-    return json(api.healthCheck());
-  }
-
-  if (url.pathname === "/api/programs" && method === "GET") {
-    if (denied) return denied;
-    return json(api.programsList());
-  }
-
   if (url.pathname === "/api/programs" && method === "POST") {
     if (denied) return denied;
     const body = (await req.json().catch(() => ({}))) as JsonObject;
@@ -1075,11 +1060,6 @@ async function handleApi(req: Request): Promise<Response | null> {
     const body = (await req.json().catch(() => ({}))) as JsonObject;
     if (!body.status) return json({ error: "status required" }, 400);
     return json(api.ticketUpdate(id, body.status, body.assigneeId, adminResult.session?.userId || null));
-  }
-
-  if (url.pathname === "/api/channels" && method === "GET") {
-    if (denied) return denied;
-    return json(api.channelsList());
   }
 
   if (url.pathname === "/api/channels/toggle" && method === "POST") {
