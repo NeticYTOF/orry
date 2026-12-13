@@ -1677,6 +1677,28 @@ function internalDuplicates(programId: string, query: AnalyticsQuery = {}): ApiR
   });
 }
 
+type IncidentRecord = NonNullable<ReturnType<typeof incidents.getIncident>>;
+
+// Every incident route starts by loading the incident and refusing when it is missing;
+// the action and notify routes then refuse an actor who is not a helper of its program.
+// One guard each, so a route cannot forget half of the check.
+function requireIncident(incidentId: number): { error: string } | { incident: IncidentRecord } {
+  const incident = incidents.getIncident(Number(incidentId));
+  if (!incident) return { error: "incident not found" };
+  return { incident };
+}
+
+function incidentActorGuard(
+  incidentId: number,
+  actorId: string | null,
+): { error: string } | { incident: IncidentRecord } {
+  const found = requireIncident(incidentId);
+  if ("error" in found) return found;
+  if (!ticketActorAllowed(found.incident.program_id, actorId))
+    return { error: "actor is not a helper of this program" };
+  return found;
+}
+
 function internalIncidents(programId: string, query: IncidentQuery = {}): ApiResponse {
   const missing = needProgram(programId);
   if (missing) return missing;
@@ -1688,9 +1710,9 @@ function internalIncidents(programId: string, query: IncidentQuery = {}): ApiRes
 }
 
 function internalIncidentDetail(incidentId: number): ApiResponse {
-  const inc = incidents.getIncident(Number(incidentId));
-  if (!inc) return { error: "incident not found" };
-  return { incident: inc, tickets: incidents.incidentTickets(Number(incidentId)) };
+  const found = requireIncident(incidentId);
+  if ("error" in found) return found;
+  return { incident: found.incident, tickets: incidents.incidentTickets(Number(incidentId)) };
 }
 
 function internalIncidentDetect(programId: string, body: IncidentBody = {}): ApiResponse {
@@ -1712,11 +1734,8 @@ function internalIncidentCreate(programId: string, body: IncidentBody = {}): Api
 }
 
 function internalIncidentAction(incidentId: number, body: IncidentBody = {}): ApiResponse {
-  const inc = incidents.getIncident(Number(incidentId));
-  if (!inc) return { error: "incident not found" };
-  if (!ticketActorAllowed(inc.program_id, body.actorId || null)) {
-    return { error: "actor is not a helper of this program" };
-  }
+  const guard = incidentActorGuard(incidentId, body.actorId || null);
+  if ("error" in guard) return guard;
   if (body.action === "link")
     return incidents.linkTicket({
       incidentId: Number(incidentId),
@@ -1742,11 +1761,8 @@ function internalIncidentAction(incidentId: number, body: IncidentBody = {}): Ap
 }
 
 async function internalIncidentNotify(incidentId: number, body: IncidentBody = {}): Promise<ApiResponse> {
-  const inc = incidents.getIncident(Number(incidentId));
-  if (!inc) return { error: "incident not found" };
-  if (!ticketActorAllowed(inc.program_id, body.actorId || null)) {
-    return { error: "actor is not a helper of this program" };
-  }
+  const guard = incidentActorGuard(incidentId, body.actorId || null);
+  if ("error" in guard) return guard;
   if (!slackClient) return { error: "slack client unavailable" };
   return incidents.notifyAffectedUsers({
     incidentId: Number(incidentId),
@@ -1757,8 +1773,8 @@ async function internalIncidentNotify(incidentId: number, body: IncidentBody = {
 }
 
 function internalIncidentAffected(incidentId: number, query: IncidentQuery = {}): ApiResponse {
-  const inc = incidents.getIncident(Number(incidentId));
-  if (!inc) return { error: "incident not found" };
+  const found = requireIncident(incidentId);
+  if ("error" in found) return found;
   const reports = incidents.affectedReports(Number(incidentId), query.onlyUnnotified === "1");
   return {
     total: reports.length,
