@@ -719,3 +719,41 @@ test("GET /internal/v1/programs/:id/audit filters by action, action prefix, sinc
 });
 
 export {};
+
+// Every dashboard API route sits behind the admin gate. This pins that for each route
+// individually, so a future refactor of the routing cannot quietly drop one.
+const API_ROUTES: Array<[string, string]> = [
+  ["/api/pulse", "GET"],
+  ["/api/stream", "GET"],
+  ["/api/ask", "POST"],
+  ["/api/queue", "GET"],
+  ["/api/gaps", "GET"],
+  ["/api/silence", "GET"],
+  ["/api/knowledge", "GET"],
+  ["/api/knowledge/corpus", "GET"],
+  ["/api/knowledge/refresh", "POST"],
+  ["/api/cache", "GET"],
+  ["/api/teach", "POST"],
+  ["/api/report", "GET"],
+  ["/api/report/post", "POST"],
+  ["/api/health", "GET"],
+  ["/api/programs", "GET"],
+  ["/api/programs", "POST"],
+  ["/api/tickets", "GET"],
+  ["/api/channels", "GET"],
+  ["/api/channels/toggle", "POST"],
+  ["/api/channels", "POST"],
+  ["/api/slack/channels", "GET"],
+];
+
+test("every /api route refuses an anonymous caller", async () => {
+  const serve = require("./serve");
+  const refused: string[] = [];
+  for (const [path, method] of API_ROUTES) {
+    const res = await serve.handleRequest(new Request(`http://localhost${path}`, { method }));
+    if (res.status < 400 || res.status >= 500 || res.status === 404) refused.push(`${method} ${path} -> ${res.status}`);
+  }
+  assert.deepEqual(refused, [], "these routes did not refuse an anonymous caller");
+});
+
+export {};
