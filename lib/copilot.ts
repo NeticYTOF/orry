@@ -6,6 +6,7 @@ const db = require("./db");
 const log = require("./log");
 const audit = require("./audit");
 const rateLimit = require("./rateLimit");
+const gapOverlap = require("./gapOverlap");
 const { config } = require("./config");
 const respond = require("./respond");
 import type { Program, Ticket } from "./types";
@@ -355,7 +356,7 @@ function findSimilar({
   } catch (e) {
     return { error: e instanceof Error ? e.message : String(e) };
   }
-  const overlap = require("./gapClusters").pairOverlap;
+  const overlap = gapOverlap.pairOverlap;
   const ranked = (resolved as Ticket[])
     .map((t: Ticket) => ({
       ticketId: t.id,

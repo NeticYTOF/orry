@@ -3,6 +3,8 @@ const retrieve = require("./retrieve");
 const audit = require("./audit");
 const programs = require("./programs");
 const log = require("./log");
+const gapOverlap = require("./gapOverlap");
+const { pairOverlap, tokenSetCache, KEYWORD_MIN_LEN, KEYWORD_SIM } = gapOverlap;
 
 interface GapRow {
   question: string;
@@ -45,8 +47,6 @@ type QuestionGroup = {
 
 const DEFAULT_THRESHOLD = 0.35;
 
-const KEYWORD_MIN_LEN = 6;
-const KEYWORD_SIM = 0.5;
 
 const DEFAULT_SINCE_MS = 30 * 24 * 60 * 60 * 1000;
 const DEFAULT_MIN_ASKERS = 2;
@@ -54,60 +54,6 @@ const COVERAGE_THRESHOLD = 0.6;
 const MAX_THREADS_PER_QUESTION = 3;
 const MAX_THREADS_PER_CLUSTER = 3;
 const COVERAGE_FACT_LIMIT = 200;
-
-function despace(s: unknown): string {
-  return String(s || "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, "");
-}
-
-function longTokens(question: string, cachedSets: ((question: string) => Set<string>) | null): string[] {
-  const terms = cachedSets ? [...cachedSets(question)] : retrieve.tokenize(question);
-  return terms.filter((t: string) => t.length >= KEYWORD_MIN_LEN);
-}
-
-function keywordContained(
-  a: string,
-  b: string,
-  cachedSets: ((question: string) => Set<string>) | null = null,
-): boolean {
-  const tokensA = longTokens(a, cachedSets);
-  const tokensB = longTokens(b, cachedSets);
-  const flatA = despace(a);
-  const flatB = despace(b);
-  for (const t of tokensA) {
-    if (flatB.includes(t)) return true;
-  }
-  for (const t of tokensB) {
-    if (flatA.includes(t)) return true;
-  }
-  return false;
-}
-
-function tokenSetCache(questions: string[]): (q: string) => Set<string> {
-  const cache = new Map<string, Set<string>>();
-  return (q: string) => {
-    if (!cache.has(q)) cache.set(q, new Set<string>(retrieve.tokenize(q)));
-    return cache.get(q) as Set<string>;
-  };
-}
-
-function overlapOf(setA: Set<string>, setB: Set<string>): number {
-  if (setA.size === 0 || setB.size === 0) return 0;
-  let common = 0;
-  for (const t of setA) {
-    if (setB.has(t)) common += 1;
-  }
-  return common / Math.min(setA.size, setB.size);
-}
-
-function pairOverlap(a: string, b: string, cachedSets: ((question: string) => Set<string>) | null = null): number {
-  const setA = cachedSets ? cachedSets(a) : new Set<string>(retrieve.tokenize(a));
-  const setB = cachedSets ? cachedSets(b) : new Set<string>(retrieve.tokenize(b));
-  const overlap = overlapOf(setA, setB);
-  if (overlap < KEYWORD_SIM && keywordContained(a, b, cachedSets)) return KEYWORD_SIM;
-  return overlap;
-}
 
 function unionFind(count: number): { find: (x: number) => number; union: (a: number, b: number) => void } {
   const parent = Array.from({ length: count }, (_, i) => i);
