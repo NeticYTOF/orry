@@ -476,10 +476,6 @@ function friendlyStatusLabel(status: string): string {
   return TICKET_STATUS_LABELS[status] || status;
 }
 
-function ticketStatusLabel(ticket: Ticket | null): string | null {
-  return TICKET_STATUS_LABELS[ticket?.status || ""] || (ticket && ticket.status);
-}
-
 function ticketRef(ticket: Ticket | null): string {
   const n = Number(ticket && ticket.id);
   return Number.isInteger(n) && n > 0 ? `#${n}` : "";
@@ -2106,7 +2102,6 @@ export = {
   SUPPORT_REOPEN_ACTION,
   ticketRef,
   friendlyStatusLabel,
-  ticketStatusLabel,
   getOrCreateOpenTicket,
   TICKET_STATUS_LABELS,
   assignTicket,

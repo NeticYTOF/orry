@@ -42,8 +42,6 @@ const EVENT_TYPES = [OFFERED, CLAIMED, DECLINED, RELEASED, TIMED_OUT];
 
 const MIN_COMPLETED_OFFERS_FOR_RATE = 3;
 
-const DEFAULT_OFFER_TIMEOUT_MS = 30 * 60 * 1000;
-
 const CLOSED_TICKET_STATUSES = new Set(["resolved", "closed"]);
 
 function parseDetail(value: unknown): EventDetail {
@@ -396,7 +394,6 @@ export = {
   TIMED_OUT,
   EVENT_TYPES,
   MIN_COMPLETED_OFFERS_FOR_RATE,
-  DEFAULT_OFFER_TIMEOUT_MS,
   recordOffer,
   recordClaim,
   recordDecline,

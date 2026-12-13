@@ -22,8 +22,6 @@ const DEFAULT_VISION_MODEL = "mimo-v2.5-free";
 const DEFAULT_REFRESH_INTERVAL_MIN = 60;
 
 const NINE_ROUTER_BASE_URL = "http://rivet.railway.internal:20128/v1";
-const ANSWER_FALLBACK_MODEL = "gc/gemini-3.1-flash-lite-preview";
-
 const HCAI_BASE_URL = "https://ai.hackclub.com/proxy/v1";
 const DEFAULT_HCAI_MODEL = "openrouter/free";
 const DEFAULT_HCAI_VISION_MODEL = "xiaomi/mimo-v2-omni";
@@ -541,7 +539,6 @@ export = {
   DEFAULT_OPENROUTER_MODEL,
   DEFAULT_GROQ_MODEL,
   DEFAULT_GROQ_INTENT_MODEL,
-  ANSWER_FALLBACK_MODEL,
   envText,
   envOn,
   requireGroundedAnswer,

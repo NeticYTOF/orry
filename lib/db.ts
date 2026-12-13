@@ -375,10 +375,6 @@ function touchThread(threadTs: string, channel: string | null = null, fields: Re
   ).run(threadTs, channel, fields.seeded ? 1 : 0, fields.orrySpoke ? 1 : 0, fields.helperPinged ? 1 : 0, now());
 }
 
-function clearThreadHelperPing(threadTs: string) {
-  query("UPDATE threads SET helper_pinged = 0 WHERE thread_ts = ?").run(threadTs);
-}
-
 function getThread(threadTs: string) {
   return query("SELECT * FROM threads WHERE thread_ts = ?").get(threadTs) || null;
 }
@@ -477,15 +473,6 @@ function clearGapRejection(question: string) {
   const normalized = normalizeQuestion(question);
   if (!normalized) return;
   query("DELETE FROM gap_rejections WHERE question = ?").run(normalized);
-}
-
-function gapForThread(messageTs: string, sinceMs = 7 * 24 * 60 * 60 * 1000) {
-  if (!messageTs) return null;
-  return (
-    query(
-      "SELECT question, user_id FROM doc_gaps WHERE message_ts = ? AND created_at > ? ORDER BY created_at DESC LIMIT 1",
-    ).get(messageTs, now() - sinceMs) || null
-  );
 }
 
 function topGaps(
@@ -741,14 +728,6 @@ function deleteLearnedByStatus(status: string) {
 
 function deleteLearnedRange(fromId: number, toId: number) {
   return query("DELETE FROM learned_facts WHERE id >= ? AND id <= ?").run(fromId, toId).changes;
-}
-
-function pendingCountForQuestion(question: string) {
-  return (
-    query(
-      "SELECT COUNT(*) AS count FROM learned_facts WHERE status = 'pending' AND LOWER(TRIM(question)) = LOWER(TRIM(?))",
-    ).get(question)?.count || 0
-  );
 }
 
 function hasCapturedSource(sourceTs: string) {
@@ -1994,7 +1973,6 @@ export = {
   claimMessage,
   wasAnswered,
   touchThread,
-  clearThreadHelperPing,
   getThread,
   addThreadMessage,
   getThreadMessages,
@@ -2009,7 +1987,6 @@ export = {
   unclassifiedGaps,
   setGapKind,
   gapCountsByKind,
-  gapForThread,
   gapThreads,
   addLearnedFact,
   listLearnedFacts,
@@ -2026,7 +2003,6 @@ export = {
   deleteLearnedFact,
   deleteLearnedByStatus,
   deleteLearnedRange,
-  pendingCountForQuestion,
   hasCapturedSource,
   recordFeedback,
   removeFeedback,
