@@ -844,6 +844,16 @@ function internalAuth(req: Request): ApiResponse {
 // One gate for every internal ticket action: the caller's program and workspace must
 // match the ticket's, and the actor must be a helper of that program. The order of the
 // three checks is the order the messages have always been reported in.
+// Every ticket action route opens the same way: load the ticket, refuse when it is
+// gone, then refuse an actor who may not act on it. One helper so no route can skip a step.
+function requireTicketAction(id: number, body: TicketActionBody = {}): { error: ApiResponse } | { ticket: Ticket } {
+  const ticket = db.getTicket(id);
+  if (!ticket) return { error: { error: "ticket not found" } };
+  const denied = ticketActionDenied(ticket, body);
+  if (denied) return { error: denied };
+  return { ticket };
+}
+
 function ticketActionDenied(ticket: Ticket, body: TicketActionBody = {}): ApiResponse | null {
   if (body.programId && body.programId !== ticket.program_id) return { error: "program mismatch" };
   if (body.workspaceId && ticket.workspace_id && body.workspaceId !== ticket.workspace_id) {
@@ -1183,10 +1193,9 @@ function internalTicketSearch(params: TicketSearchParams): ApiResponse {
 }
 
 function internalTicketAction(id: number, action: string, body: TicketActionBody = {}): ApiResponse {
-  const ticket = db.getTicket(id);
-  if (!ticket) return { error: "ticket not found" };
-  const denied = ticketActionDenied(ticket, body);
-  if (denied) return denied;
+  const guard = requireTicketAction(id, body);
+  if ("error" in guard) return guard.error;
+  const ticket = guard.ticket;
   const actorId = body.actorId || null;
 
   const tickets = require("../tickets");
@@ -1293,10 +1302,9 @@ function internalTicketAction(id: number, action: string, body: TicketActionBody
 }
 
 async function internalTicketReply(id: number, body: TicketActionBody = {}): Promise<ApiResponse> {
-  const ticket = db.getTicket(id);
-  if (!ticket) return { error: "ticket not found" };
-  const denied = ticketActionDenied(ticket, body);
-  if (denied) return denied;
+  const guard = requireTicketAction(id, body);
+  if ("error" in guard) return guard.error;
+  const ticket = guard.ticket;
   const actorId = body.actorId || null;
   if (!slackClient) return { error: "slack client unavailable" };
   const tickets = require("../tickets");
@@ -1312,10 +1320,9 @@ async function internalTicketReply(id: number, body: TicketActionBody = {}): Pro
 }
 
 function internalTicketNote(id: number, body: TicketActionBody = {}): ApiResponse {
-  const ticket = db.getTicket(id);
-  if (!ticket) return { error: "ticket not found" };
-  const denied = ticketActionDenied(ticket, body);
-  if (denied) return denied;
+  const guard = requireTicketAction(id, body);
+  if ("error" in guard) return guard.error;
+  const ticket = guard.ticket;
   const actorId = body.actorId || null;
   const tickets = require("../tickets");
   return tickets.addInternalNote({
