@@ -1,5 +1,6 @@
 import configModule = require("./config");
 import log = require("./log");
+const db = require("./db");
 
 const { config, jevConfig } = configModule;
 interface JevConfig {
@@ -419,7 +420,7 @@ async function evaluateSupportDecision(
       decisionCache.set(key, hit);
       jevStats.cacheHits += 1;
       try {
-        require("./db").recordMetric("jev_cache_hit", 0, hit.result.action || null, state.program?.id || null);
+        db.recordMetric("jev_cache_hit", 0, hit.result.action || null, state.program?.id || null);
       } catch (_) {}
       log.info(
         "jev",
@@ -456,7 +457,7 @@ async function evaluateSupportDecision(
         keyHash,
       });
       try {
-        require("./db").recordMetric("jev_decision", latencyMs, `${action}:${reason}`, state.program?.id || null);
+        db.recordMetric("jev_decision", latencyMs, `${action}:${reason}`, state.program?.id || null);
       } catch (_) {}
       const outcome = { action, intent: decision.intent, shouldEngageP, reason, latencyMs, errorKind: null };
       if (key) {
@@ -492,7 +493,7 @@ async function evaluateSupportDecision(
       keyHash,
     });
     try {
-      require("./db").recordMetric("jev_error", latencyMs, errorKind, state.program?.id || null);
+      db.recordMetric("jev_error", latencyMs, errorKind, state.program?.id || null);
     } catch (_) {}
     return { action: "error", intent: null, shouldEngageP: null, reason, latencyMs, errorKind };
   }
