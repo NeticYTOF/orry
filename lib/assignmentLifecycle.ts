@@ -379,6 +379,8 @@ function nextEligibleHelper({
   exclude?: string[];
   expertiseRouting?: boolean;
 }): Record<string, unknown> | null {
+  // Inline on purpose: hoisting this fails with "used before its declaration", because
+  // helperRoute loads this module back while this module's exports are still being built.
   const helperRoute = require("./helperRoute");
   const skip = helpersWhoPassed(programId, ticketId);
   for (const id of exclude) skip.add(id);

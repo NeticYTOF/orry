@@ -441,6 +441,8 @@ async function teachThreadShortcut({ shortcut, ack, client }: ShortcutArgs): Pro
   const channel = shortcut.channel.id;
   const threadTs = shortcut.message.thread_ts || shortcut.message_ts;
   const user = shortcut.user.id;
+  // Inline on purpose: hoisting the workspace require fails with "used before its
+  // declaration", because workspace loads this module back at load time.
   const workspaceId = require("./workspace").workspaceOf({}, shortcut);
   const prog = require("./programs").forChannel(channel, workspaceId);
 
