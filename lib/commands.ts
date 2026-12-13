@@ -10,6 +10,9 @@ import report = require("./report");
 import engagement = require("./pipeline/engagement");
 import db = require("./db");
 import log = require("./log");
+import channelPolicy = require("./channelPolicy");
+import outboundLog = require("./outboundLog");
+import audit = require("./audit");
 import brand = require("./brand");
 import configModule = require("./config");
 import stats = require("./stats");
@@ -226,7 +229,7 @@ async function askCommand({ command, ack, respond: sendEphemeral }: CommandArgs)
   await ack();
 
   const question = (command.text || "").trim();
-  const askPolicy = require("./channelPolicy").resolve(command.channel_id, command.team_id || null);
+  const askPolicy = channelPolicy.resolve(command.channel_id, command.team_id || null);
   const askProgram = askPolicy.role === "none" ? null : askPolicy.program;
   if (!question || !engagement.looksLikeQuestion(question) || !engagement.looksTopical(question, askProgram)) {
     await sendEphemeral({
@@ -298,7 +301,7 @@ async function sourcesCommand({ command, ack, respond: sendEphemeral }: CommandA
 
   let sources = [];
   try {
-    const srcPolicy = require("./channelPolicy").resolve(command?.channel_id, command?.team_id || null);
+    const srcPolicy = channelPolicy.resolve(command?.channel_id, command?.team_id || null);
     const prog = srcPolicy.role === "none" ? null : srcPolicy.program;
     sources = prog
       ? [...(prog.sources || []), ...(prog.sharedSources ? require("./programs").shared().sources || [] : [])]
@@ -363,7 +366,7 @@ async function teachCommand({ command, ack, respond: sendEphemeral, client }: Co
   await ack();
 
   const text = (command.text || "").trim();
-  const teachPolicy = require("./channelPolicy").resolve(command.channel_id as string, command.team_id || null);
+  const teachPolicy = channelPolicy.resolve(command.channel_id as string, command.team_id || null);
   if (teachPolicy.role !== "main" && teachPolicy.role !== "help") {
     await sendEphemeral({
       response_type: "ephemeral",
@@ -611,7 +614,7 @@ async function onMemberJoined({ event, body, client }: MemberJoinedArgs): Promis
   const user = event?.user;
   if (!channel || !user || !client) return;
 
-  const { program, role } = require("./channelPolicy").resolve(channel, body?.team_id || event.team || null);
+  const { program, role } = channelPolicy.resolve(channel, body?.team_id || event.team || null);
   // Only the program's primary channel is a first hello; a join anywhere else
   // (a test channel, the help channel) is not.
   if (role !== "main" || !program || program.channels?.[0] !== channel) return;
@@ -667,7 +670,7 @@ async function programCommand({ command, ack, respond: sendEphemeral }: CommandA
     }
     programs.saveProgram({ ...prog, publicTicketsEnabled: val === "on" });
     try {
-      require("./audit").record({
+      audit.record({
         programId: prog.id,
         actorId,
         action: "program.public_tickets_toggled",
@@ -810,7 +813,7 @@ function register(app: AppLike): void {
         text: reply.plainDashes(`🧵 *Thread Summary* (shared by <@${body.user!.id}>):\n\n${data.summary}`),
       };
       const res = await client.chat.postMessage(payload);
-      require("./outboundLog").recordSent(payload, res, "thread_summary");
+      outboundLog.recordSent(payload, res, "thread_summary");
     } catch (e: unknown) {
       log.debug("commands", `sum_post_to_thread error: ${errorMessage(e)}`);
     }
