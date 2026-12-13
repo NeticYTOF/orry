@@ -491,6 +491,23 @@ function isAdmin(userId: string | null | undefined) {
   return !!userId && config.slack.adminUserIds.includes(userId);
 }
 
+// ORRY_* wins over the old RIVET_* name. Read per call, never frozen at import,
+// so a value set after startup still counts. Only "1" is true.
+function envText(name: string): string | undefined {
+  const current = process.env[`ORRY_${name}`];
+  if (current !== undefined) return current;
+  return process.env[`RIVET_${name}`];
+}
+
+// Named envOn because envFlag already exists here with a different signature.
+function envOn(name: string): boolean {
+  return envText(name) === "1";
+}
+
+function requireGroundedAnswer(): boolean {
+  return envOn("REQUIRE_GROUNDED_ANSWER");
+}
+
 export = {
   config,
   jevConfig,
@@ -525,4 +542,7 @@ export = {
   DEFAULT_GROQ_MODEL,
   DEFAULT_GROQ_INTENT_MODEL,
   ANSWER_FALLBACK_MODEL,
+  envText,
+  envOn,
+  requireGroundedAnswer,
 };

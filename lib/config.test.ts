@@ -355,4 +355,49 @@ test("reportChannel defaults to null and never to a secret", () => {
 test("refreshIntervalMin is a positive number", () => {
   assert.ok(Number.isFinite(config.refreshIntervalMin) && config.refreshIntervalMin > 0);
 });
+test("envText prefers ORRY over RIVET and reads per call", () => {
+  const { envText } = require("./config");
+  const savedOrry = process.env.ORRY_SAMPLE_FLAG;
+  const savedRivet = process.env.RIVET_SAMPLE_FLAG;
+  try {
+    delete process.env.ORRY_SAMPLE_FLAG;
+    process.env.RIVET_SAMPLE_FLAG = "rivet";
+    assert.equal(envText("SAMPLE_FLAG"), "rivet");
+    process.env.ORRY_SAMPLE_FLAG = "orry";
+    assert.equal(envText("SAMPLE_FLAG"), "orry");
+    assert.equal(envText("NOT_SET_ANYWHERE"), undefined);
+  } finally {
+    if (savedOrry === undefined) delete process.env.ORRY_SAMPLE_FLAG;
+    else process.env.ORRY_SAMPLE_FLAG = savedOrry;
+    if (savedRivet === undefined) delete process.env.RIVET_SAMPLE_FLAG;
+    else process.env.RIVET_SAMPLE_FLAG = savedRivet;
+  }
+});
+
+test("envOn treats only 1 as true", () => {
+  const { envOn } = require("./config");
+  const savedOrry = process.env.ORRY_SAMPLE_FLAG2;
+  const savedRivet = process.env.RIVET_SAMPLE_FLAG2;
+  try {
+    const cases: Array<[string, boolean]> = [
+      ["1", true],
+      ["true", false],
+      ["0", false],
+      ["", false],
+    ];
+    for (const [value, expected] of cases) {
+      process.env.ORRY_SAMPLE_FLAG2 = value;
+      assert.equal(envOn("SAMPLE_FLAG2"), expected, `value ${JSON.stringify(value)}`);
+    }
+    delete process.env.ORRY_SAMPLE_FLAG2;
+    process.env.RIVET_SAMPLE_FLAG2 = "1";
+    assert.equal(envOn("SAMPLE_FLAG2"), true);
+  } finally {
+    if (savedOrry === undefined) delete process.env.ORRY_SAMPLE_FLAG2;
+    else process.env.ORRY_SAMPLE_FLAG2 = savedOrry;
+    if (savedRivet === undefined) delete process.env.RIVET_SAMPLE_FLAG2;
+    else process.env.RIVET_SAMPLE_FLAG2 = savedRivet;
+  }
+});
+
 export {};

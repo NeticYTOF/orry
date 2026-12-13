@@ -1,4 +1,4 @@
-const { config } = require("./config");
+const { config, requireGroundedAnswer } = require("./config");
 const programs = require("./programs");
 const llm = require("./llm");
 const grounding = require("./grounding");
@@ -93,10 +93,7 @@ function stripChannelMentions(text: string) {
 
 function linkifyHelpChannel(text: string, program: ProgramRef = null) {
   const resolved = resolveProgram(program);
-  if (
-    (process.env.ORRY_REQUIRE_GROUNDED_ANSWER ?? process.env.RIVET_REQUIRE_GROUNDED_ANSWER) === "1" ||
-    resolved?.requireGroundedAnswer
-  ) {
+  if (requireGroundedAnswer() || resolved?.requireGroundedAnswer) {
     return stripChannelMentions(text);
   }
   return text;
@@ -165,9 +162,7 @@ function whereYouAre(program: ProgramRef = null, channel: string | null = null) 
   const named = Boolean(p?.name);
   const lines: string[] = [];
 
-  const requireGrounded =
-    (process.env.ORRY_REQUIRE_GROUNDED_ANSWER ?? process.env.RIVET_REQUIRE_GROUNDED_ANSWER) === "1" ||
-    p?.requireGroundedAnswer;
+  const requireGrounded = requireGroundedAnswer() || p?.requireGroundedAnswer;
 
   if (named) {
     const role = p.helpChannel && p.helpChannel === channel ? "the help channel for" : "one of the channels for";
@@ -206,10 +201,7 @@ function programGuardrail(
   const p = resolveProgram(program);
   const name = programName(program);
   const helpChan = helpChannelRef(program);
-  const requireGrounded =
-    !allowGeneralChat &&
-    ((process.env.ORRY_REQUIRE_GROUNDED_ANSWER ?? process.env.RIVET_REQUIRE_GROUNDED_ANSWER) === "1" ||
-      p?.requireGroundedAnswer);
+  const requireGrounded = !allowGeneralChat && (requireGroundedAnswer() || p?.requireGroundedAnswer);
 
   if (requireGrounded) {
     return [
@@ -266,9 +258,7 @@ function systemPrompt(
   channel: string | null = null,
 ) {
   const p = resolveProgram(program);
-  const requireGrounded =
-    (process.env.ORRY_REQUIRE_GROUNDED_ANSWER ?? process.env.RIVET_REQUIRE_GROUNDED_ANSWER) === "1" ||
-    p?.requireGroundedAnswer;
+  const requireGrounded = requireGroundedAnswer() || p?.requireGroundedAnswer;
   const helpChan = helpChannelRef(program);
 
   const parts = [
@@ -587,10 +577,7 @@ function answerOrChatPrompt(
   const p = resolveProgram(program);
   const name = programName(program);
   const helpChan = helpChannelRef(program);
-  const requireGrounded =
-    answerMode !== "general" &&
-    ((process.env.ORRY_REQUIRE_GROUNDED_ANSWER ?? process.env.RIVET_REQUIRE_GROUNDED_ANSWER) === "1" ||
-      p?.requireGroundedAnswer);
+  const requireGrounded = answerMode !== "general" && (requireGroundedAnswer() || p?.requireGroundedAnswer);
 
   const parts = [
     `You are ${brand.name()}, a helper bot for configured programs and build tools.`,
