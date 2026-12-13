@@ -614,7 +614,7 @@ test("onMessage records what people say even when it stays quiet", async () => {
   );
 });
 
-test("onReactionAdded still records ordinary feedback on a normal message", async () => {
+test("onReactionAdded records feedback on Orry's own message", async () => {
   const savedRecordFeedback = db.recordFeedback;
   const calls: any[] = [];
   db.recordFeedback = (...args: any[]) => calls.push(args);
@@ -634,6 +634,45 @@ test("onReactionAdded still records ordinary feedback on a normal message", asyn
   }
 
   assert.deepEqual(calls, [["702.1", "U-fan", 1]]);
+});
+
+test("onReactionAdded ignores a reaction on a member's message", async () => {
+  const savedRecordFeedback = db.recordFeedback;
+  const calls: any[] = [];
+  db.recordFeedback = (...args: any[]) => calls.push(args);
+
+  try {
+    await handlers.onReactionAdded({
+      event: {
+        reaction: "upvote",
+        user: "U-fan",
+        item: { type: "message", channel: "C0DOCS", ts: "703.1" },
+        item_user: "U-member",
+      },
+      client: {},
+    });
+  } finally {
+    db.recordFeedback = savedRecordFeedback;
+  }
+
+  assert.deepEqual(calls, [], "a member's message is not an answer to rate");
+});
+
+test("onReactionAdded looks the author up when Slack omits item_user", async () => {
+  const savedRecordFeedback = db.recordFeedback;
+  const calls: any[] = [];
+  db.recordFeedback = (...args: any[]) => calls.push(args);
+
+  try {
+    await handlers.onReactionAdded({
+      event: { reaction: "nono", user: "U-fan", item: { type: "message", channel: "C0DOCS", ts: "704.1" } },
+      client: { conversations: { history: async () => ({ messages: [{ user: "U0ORRY", ts: "704.1" }] }) } },
+    });
+  } finally {
+    db.recordFeedback = savedRecordFeedback;
+  }
+
+  assert.deepEqual(calls, [["704.1", "U-fan", -1]]);
 });
 
 test("onReactionAdded deletes orry's own message on :x:", async () => {

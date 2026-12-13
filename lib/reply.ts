@@ -497,10 +497,6 @@ async function flagForHumans(
   }
 }
 
-async function seedFeedbackReactions(_client: SlackClient, _channel: string, _messageTs: string) {
-  return;
-}
-
 // Kept as a no-op for callers that still use the old feedback hook.
 async function reactAmbientUncertain(_client: SlackClient, _channel: string, _messageTs: string): Promise<boolean> {
   return false;
@@ -520,7 +516,6 @@ export = {
   finalize,
   discardPlaceholder,
   flagForHumans,
-  seedFeedbackReactions,
   stripReasoning,
   stripReasoningInBlocks,
   decidePostSuppression,
