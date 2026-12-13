@@ -259,6 +259,8 @@ async function askCommand({ command, ack, respond: sendEphemeral }: CommandArgs)
       db.recordMetric("fallback");
       return;
     }
+    // Inline on purpose: lib/commands.test.ts swaps chat.getChatReply on the module object
+    // at call time, so this reads the property per call instead of capturing it at import.
     const { getChatReply } = require("./chat");
     const groundedPolicy = askProgram
       ? require("./answer").programGuardrail(askProgram, askPolicy.role === "help")
