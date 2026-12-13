@@ -3,6 +3,7 @@ const programs = require("../programs");
 const log = require("../log");
 const ticketMetrics = require("../ticketMetrics");
 const { publicSourceUrl } = require("./sourceUrl");
+const { ticketActorAllowed } = require("./ticketActor");
 import type { Ticket } from "../types";
 
 interface DashboardParams {
@@ -83,14 +84,6 @@ interface HelperStat {
 function needProgram(programId: string): { error: string } | null {
   if (!programId || !programs.get(programId)) return { error: "unknown program" };
   return null;
-}
-
-function ticketActorAllowed(programId: string, actorId: string | null): boolean {
-  try {
-    return require("../tickets").isActorAllowed(programId, actorId, false);
-  } catch (_) {
-    return false;
-  }
 }
 
 const OPEN_GROUP = ["open", "waiting_for_helper", "assigned", "claimed", "escalated", "reopened"];
