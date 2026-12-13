@@ -224,6 +224,8 @@ async function proposeFaq({
   let draft = "";
   let grounded = false;
   try {
+    // Inline on purpose: hoisting this fails with "used before its declaration" (copilot
+    // loads this module back at load time), so it stays where the cycle resolves.
     const copilot = require("./copilot");
     const res = await copilot.ask({ program, question: clean });
     if (res.grounded && res.draft) {

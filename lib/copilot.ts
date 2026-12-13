@@ -157,6 +157,8 @@ async function ask({
 }
 
 async function completeHelper(prompt: string, maxTokens = 600): Promise<string> {
+  // Inline on purpose: hoisting this fails with "used before its declaration" (llm loads
+  // this module back at load time), so it stays where the cycle resolves.
   const llm = require("./llm");
   const tier = config.answer;
   const res = await llm.complete(

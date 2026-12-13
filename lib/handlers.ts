@@ -589,6 +589,8 @@ async function refuseUnauthorizedCommand({
   prog: Program;
   policy: ProgramPolicy;
 }): Promise<boolean> {
+  // Inline on purpose: hoisting this fails with "used before its declaration", because
+  // commandRegistry loads this module back while this module's exports are still being built.
   const commandRegistry = require("./commandRegistry");
   const hit = commandRegistry.match(question, {
     botUserId: config.slack.botUserId,

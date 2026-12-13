@@ -11,6 +11,8 @@ const LAST_WORD_QUIET_MS = 2 * 24 * 60 * 60 * 1000;
 function everHelper(programId: string | null | undefined, userId: string | null): boolean {
   if (!programId || !userId) return false;
   try {
+    // Inline on purpose: the catch above is the point - a broken config must not stop
+    // helper resolution, so this is a lazy require and not a boot-time one.
     const { isAdmin } = require("./config");
     if (isAdmin && isAdmin(userId)) return true;
   } catch (_) {}
