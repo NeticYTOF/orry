@@ -14,6 +14,7 @@ const brand = require("./brand");
 const jobLease = require("./jobLease");
 const outboundLog = require("./outboundLog");
 const { coverageStats, relativeTime } = require("./stats");
+const { completeJudge } = require("./judgeRequest");
 import type { Program, SlackClient } from "./types";
 
 interface GapSummary {
@@ -53,9 +54,6 @@ function programName() {
 }
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
-
-const JUDGE_MAX_TOKENS = 5;
-const JUDGE_TIMEOUT_MS = 10000;
 
 const JUDGE_PER_PASS = 5;
 const JUDGE_SPACING_MS = 4000;
@@ -127,22 +125,11 @@ function judgePrompt() {
 
 async function judgeGap(question: string): Promise<string | null> {
   try {
-    const { text } = await llm.complete(
-      {
-        baseUrl: config.intent.baseUrl,
-        apiKey: config.intent.apiKey,
-        model: config.intent.model,
-        fallback: config.intent.fallback,
-        onRateLimited: config.intent.onRateLimited,
-        maxTokens: JUDGE_MAX_TOKENS,
-        temperature: 0,
-        thinking: { type: "disabled" },
-        timeout: JUDGE_TIMEOUT_MS,
-        messages: [
-          { role: "system", content: judgePrompt() },
-          { role: "user", content: question },
-        ],
-      },
+    const text = await completeJudge(
+      [
+        { role: "system", content: judgePrompt() },
+        { role: "user", content: question },
+      ],
       "report",
     );
 
