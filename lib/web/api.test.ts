@@ -614,9 +614,9 @@ test("testQuestionExpectedAction reuses the pipeline policy", () => {
   assert.equal(f({ program, role: "help", settings: help, engagement: engaged, grounded: true }), "reply");
   assert.equal(
     f({ program, role: "help", settings: { ...help, aiReplies: false }, engagement: engaged, grounded: true }),
-    "ticket+helper",
+    "silence",
   );
-  assert.equal(f({ program, role: "help", settings: help, engagement: engaged, grounded: false }), "ticket+helper");
+  assert.equal(f({ program, role: "help", settings: help, engagement: engaged, grounded: false }), "silence");
   assert.equal(
     f({
       program: { ...program, ticketsEnabled: false },
@@ -713,7 +713,7 @@ test("internalTestQuestion probes retrieval+grounding with no Slack or ticket si
     lookup.lookupAnswer = async () => null;
     const ungrounded = await api.internalTestQuestion("dash-probe", { question: "something obscure", role: "help" });
     assert.equal(ungrounded.grounded, false);
-    assert.equal(ungrounded.expectedAction, "ticket+helper");
+    assert.equal(ungrounded.expectedAction, "silence");
     assert.equal(ungrounded.answerPreview, null);
   } finally {
     engagementMod.classify = origClassify;

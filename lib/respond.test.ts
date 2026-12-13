@@ -1224,10 +1224,10 @@ test("help channel hands an unclear question to a helper with the escalated unce
       const said = client.posts.map((p: SlackPost) => p.text || "").join(" ");
       assert.match(said, /can't verify the prize amount yet/);
       assert.match(said, /<https:\/\/docs\.example\.org\/rewards\|Loadout, rewards>/);
-      assert.match(said, /flagged it for a helper/);
+      assert.doesNotMatch(said, /flagged it for a helper/);
       const ticket = db.getTicketByThreadTs("t-help-unclear");
-      assert.ok(ticket, "the support request still lands with humans");
-      assert.equal(ticket.status, "waiting_for_helper");
+      assert.ok(ticket, "the support ticket is still opened by the support path");
+      assert.equal(ticket.status, "open", "but nobody is handed the thread");
     } finally {
       restoreAnswers();
       restoreCache();
@@ -1261,7 +1261,7 @@ test("a ping in the help channel gets the answer and still goes to a helper", as
       assert.doesNotMatch(said, /couldn't verify|can't confirm/);
       const ticket = db.getTicketByThreadTs("t-help-firmware");
       assert.ok(ticket);
-      assert.equal(ticket.status, "waiting_for_helper");
+      assert.equal(ticket.status, "open", "answered in place, not handed to a helper");
     } finally {
       restoreAnswers();
       restoreCache();
@@ -1487,7 +1487,7 @@ test("a meta source or channel redirect stays unposted in a DM, with uncertainty
   }
 });
 
-test("sensitive-category questions escalate without any model call", async () => {
+test("sensitive-category questions get no model call, no ticket and no public post", async () => {
   const programs = require("./programs");
   const db = require("./db");
   const saved = process.env.ORRY_PROGRAMS_JSON ?? process.env.RIVET_PROGRAMS_JSON;
@@ -1513,9 +1513,8 @@ test("sensitive-category questions escalate without any model call", async () =>
     });
     assert.equal(handled, true);
     assert.equal(modelCalls, 0);
-    const ticket = db.getTicketByThreadTs("t-sens-1");
-    assert.ok(ticket);
-    assert.equal(ticket.program_id, "sens");
+    assert.equal(db.getTicketByThreadTs("t-sens-1"), null);
+    assert.deepEqual(client.calls.posts, []);
   } finally {
     answer.getAnswerOrChatStream = original;
     if (saved === undefined) delete process.env.ORRY_PROGRAMS_JSON;
@@ -1524,7 +1523,7 @@ test("sensitive-category questions escalate without any model call", async () =>
   }
 });
 
-test("a classifier outage in a help channel preserves the support path (ticket + helper)", async () => {
+test("a classifier outage in a help channel keeps the support ticket but pings no helper", async () => {
   const db = require("./db");
   const savedHelp = config.slack.helpChannel;
   config.slack.helpChannel = "C0OUTAGE";
@@ -1538,12 +1537,11 @@ test("a classifier outage in a help channel preserves the support path (ticket +
       question: "my pcb never arrived",
       mode: respond.HELP_ONLY,
     });
-    assert.equal(replied, true);
+    assert.equal(replied, false);
     const ticket = db.getTicketByThreadTs("t-outage-1");
     assert.ok(ticket, "the outage must not swallow the support request");
-    assert.equal(ticket.status, "waiting_for_helper");
-    assert.ok(client.calls.posts.some((t: string) => /can't confirm/i.test(t)));
-    assert.ok(client.calls.posts.some((t: string) => /helper/i.test(t)));
+    assert.equal(ticket.status, "open");
+    assert.ok(!client.calls.posts.some((t: string) => /helper/i.test(t) && !/help you soon/i.test(t)));
   } finally {
     config.slack.helpChannel = savedHelp;
   }
@@ -1576,9 +1574,7 @@ test("shadow mode evaluates but sends nothing publicly", async () => {
     });
     assert.equal(handled, true);
     assert.equal(posted.length, 0, "shadow must not post");
-    const ticket = db.getTicketByThreadTs("t-shdw-1");
-    assert.ok(ticket, "shadow still files the ticket silently");
-    assert.equal(ticket.program_id, "shdw");
+    assert.equal(db.getTicketByThreadTs("t-shdw-1"), null, "shadow no longer files a ticket");
   } finally {
     restoreAnswers();
     restoreCache();
@@ -1941,7 +1937,7 @@ test("grounded HELP_ONLY support still answers when tickets are disabled", async
   );
 });
 
-test("an accepted support question with no grounded answer waits on its ticket", async () => {
+test("an accepted support question with no grounded answer stays quiet and leaves its ticket open", async () => {
   const lookup = require("./lookup");
   await withHelpProgram({ id: "no-grounding" }, async (programId: string, channel: string) => {
     const client = richClient();
@@ -1958,8 +1954,8 @@ test("an accepted support question with no grounded answer waits on its ticket",
         question: "my board will not power on, what should I check?",
         mode: respond.HELP_ONLY,
       });
-      assert.equal(handled, true);
-      assert.equal(db.getTicketByThreadTs("t-no-grounding").status, "waiting_for_helper");
+      assert.equal(handled, false);
+      assert.equal(db.getTicketByThreadTs("t-no-grounding").status, "open");
     } finally {
       lookup.answerOrChat = originalLookup;
       intent.classifyIntent = originalIntent;
@@ -2103,7 +2099,7 @@ test("resolving twice records one transition and posts one confirmation; an unau
   });
 });
 
-test("escalation reuses the SAME ticket created for the question — never a second one — and specialist routing runs only there", async () => {
+test("an unanswerable help question keeps its one ticket open and unassigned: no specialist routing without a handoff", async () => {
   const db = require("./db");
   await withHelpProgram(
     { id: "escreuse", autoAssign: true, organizerChannel: "C-escreuse-org" },
@@ -2123,16 +2119,12 @@ test("escalation reuses the SAME ticket created for the question — never a sec
           question: "my board never powers on",
           mode: respond.HELP_ONLY,
         });
-        assert.equal(handled, true);
+        assert.equal(handled, false);
 
         const allTickets = db.handle().query("SELECT * FROM tickets WHERE channel = ?").all(channel);
         assert.equal(allTickets.length, 1, "exactly one ticket for this thread, not two");
-        assert.equal(
-          allTickets[0].assignee_id,
-          "U-SPECIALIST",
-          "specialist routing runs once escalation actually happens",
-        );
-        assert.equal(allTickets[0].status, "assigned", "auto-assign advances waiting_for_helper straight to assigned");
+        assert.ok(!allTickets[0].assignee_id, "nothing hands the thread to a specialist any more");
+        assert.equal(allTickets[0].status, "open");
       } finally {
         restoreAnswers();
         restoreCache();
@@ -2577,7 +2569,7 @@ test("a program help channel still attempts its owned answer when intent classif
           question: "what is this program",
           mode: respond.HELP_ONLY,
         });
-        assert.equal(handled, true);
+        assert.equal(handled, false, "the answer is attempted, but an ungrounded unaddressed one is not spoken");
         assert.equal(answerCalled, true);
       } finally {
         answer.getAnswerOrChat = originalAnswer;
@@ -2704,7 +2696,7 @@ test("shadow program evaluates but posts nothing publicly", async () => {
   });
 });
 
-test("sensitive match escalates with zero model calls", async () => {
+test("sensitive match makes zero model calls and files no ticket", async () => {
   const elig = require("./eligibility");
   const tickets = require("./tickets");
   const originalSensitive = elig.sensitiveHit;
@@ -2732,7 +2724,7 @@ test("sensitive match escalates with zero model calls", async () => {
       mode: respond.ALWAYS,
     });
     assert.equal(modelCalls, 0, "defense-in-depth: no model call on sensitive");
-    assert.equal(escalated, true, "sensitive files a ticket via escalateTicket");
+    assert.equal(escalated, false, "sensitive no longer files a ticket via escalateTicket");
   } finally {
     elig.sensitiveHit = originalSensitive;
     tickets.escalateTicket = originalEscalate;
@@ -2740,7 +2732,7 @@ test("sensitive match escalates with zero model calls", async () => {
   }
 });
 
-test("accepted support with model outage gets a helper handoff acknowledgement", async () => {
+test("accepted support with model outage keeps the ticket, stays quiet and claims no helper", async () => {
   await withHelpProgram({ id: "charoutage" }, async (programId: string, channel: string) => {
     const original = answer.getAnswerOrChatStream;
     const originalLookup = lookup.answerOrChat;
@@ -2767,12 +2759,10 @@ test("accepted support with model outage gets a helper handoff acknowledgement",
         question: "how do i submit my project",
         mode: respond.HELP_ONLY,
       });
-      assert.equal(handled, true, "outage in help: ticket filed and the requester gets an acknowledgement");
+      assert.equal(handled, false, "an unaddressed outage in help is quiet, like main");
       assert.ok(db.getTicketByThreadTs("t-char-outage-1"), "outage must not swallow the support request");
       const said = client.posts.map((post: SlackPost) => post.text || "").join(" ");
-      assert.match(said, /answer gears slipped|answer service hit a snag/i);
-      assert.match(said, /<https:\/\/docs\.example\.org\/setup\|Setup docs>/);
-      assert.match(said, /helper/i);
+      assert.doesNotMatch(said, /answer gears slipped|flagged it for a helper|pinged a helper/i);
     } finally {
       answer.getAnswerOrChatStream = original;
       lookup.answerOrChat = originalLookup;

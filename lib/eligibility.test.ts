@@ -1003,7 +1003,7 @@ test("B4: ping escalate runs gap/escalate exactly once", async () => {
       client,
     });
     assert.equal(gaps.length, 1, "sensitive ping gaps once");
-    assert.equal(metrics.filter((m: any) => m[2] === "eligibility:sensitive_escalation").length, 1);
+    assert.equal(metrics.filter((m: any) => m[2] === "sensitive_unticketed").length, 1);
     metrics = [];
     gaps = [];
     await handlers.onAppMention({

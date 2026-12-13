@@ -1494,8 +1494,15 @@ test("a pinged sensitive message with no ticket possible still gets a reply", as
   const savedHandOff = tickets.handOffToHelper;
   config.slack.faqChannels = [FAQ_CHANNEL];
   config.slack.botUserId = "UORRY";
-  tickets.escalateTicket = async () => null;
-  tickets.handOffToHelper = async () => null;
+  let humanCalls = 0;
+  tickets.escalateTicket = async () => {
+    humanCalls += 1;
+    return null;
+  };
+  tickets.handOffToHelper = async () => {
+    humanCalls += 1;
+    return null;
+  };
   const posted: any[] = [];
   const client = {
     chat: {
@@ -1517,8 +1524,10 @@ test("a pinged sensitive message with no ticket possible still gets a reply", as
     tickets.handOffToHelper = savedHandOff;
   }
   assert.equal(posted.length, 1);
-  assert.match(posted[0].text, /can't look into your account from here/);
+  assert.match(posted[0].text, /won't guess/);
+  assert.doesNotMatch(posted[0].text, /helper|team will|pinged/i);
   assert.equal(posted[0].thread_ts, "7300.1");
+  assert.equal(humanCalls, 0, "a sensitive message neither opens a ticket nor pings a helper");
 });
 
 test("a helper trigger sends one interpolated macro and dedupes Slack redelivery", async () => {

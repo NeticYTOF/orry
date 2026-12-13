@@ -428,20 +428,9 @@ async function handleSensitiveMatch({
   startedAt,
 }: SensitiveArgs) {
   if (!require("./eligibility").sensitiveHit(trimmed, prog)) return false;
-  log.debug("respond", `sensitive-category match, escalating without answering`);
+  log.debug("respond", `sensitive-category match, not answering`);
   db.recordMetric("silent", Date.now() - startedAt, "sensitive", programId);
   db.recordGap(trimmed, userId, channel, threadTs, programId);
-  const tickets = require("./tickets");
-  await tickets.escalateTicket({
-    program: prog,
-    channel,
-    threadTs,
-    requesterId: userId,
-    question: trimmed,
-    client,
-    workspaceId,
-    bypassIncidentMatch: true,
-  });
   return true;
 }
 
@@ -522,57 +511,6 @@ async function handleLookupFailure({
   startedAt,
   silencedBefore = null,
 }: LookupFailureArgs) {
-  if (inHelpChannel) {
-    db.recordGap(question, userId, channel, threadTs, programId);
-    let handedOff = false;
-    try {
-      const tickets = require("./tickets");
-      const ticket = await tickets.ensureSupportTicket({
-        program: prog,
-        channel,
-        threadTs,
-        requesterId: userId,
-        question,
-        client: seedClient || client,
-        workspaceId,
-      });
-      if (ticket) {
-        await tickets.handOffToHelper({
-          ticket,
-          client: seedClient || client,
-          program: prog,
-          channel,
-          threadTs,
-          question,
-          requesterId: userId,
-        });
-        handedOff = true;
-      }
-    } catch (error: unknown) {
-      log.warn("respond", `support ticket during outage failed: ${errorMessage(error)}`);
-    }
-    let suggestedSource: AnswerResult["suggestedSource"] = null;
-    try {
-      suggestedSource = lookup.suggestedSourceForQuestion(question, prog);
-    } catch (error: unknown) {
-      log.debug("respond", `source suggestion unavailable during answer outage: ${errorMessage(error)}`);
-    }
-    const text = uncertaintyText(prog, {
-      escalated: handedOff,
-      result: {
-        source: null,
-        answer: "",
-        uncertaintyReply: "My answer gears slipped on this one, so I won't guess.",
-        suggestedSource,
-      },
-      personalLore: isOrryLoreQuestion(question),
-    });
-    await reply.finalize(client, channel, threadTs, placeholder(), text, { program: prog, silencedBefore });
-    context.addToThread(threadTs, "assistant", text, null, channel, workspaceId);
-    db.recordMetric("error", Date.now() - startedAt, "help_channel_escalated", programId);
-    return true;
-  }
-
   if (mayChat) {
     await reply.finalize(client, channel, threadTs, placeholder(), ERROR_FALLBACK, { program: prog, silencedBefore });
     context.addToThread(threadTs, "assistant", ERROR_FALLBACK, null, channel);
@@ -696,14 +634,12 @@ function fallbackOpener(question: string) {
 function uncertaintyText(
   prog: ProgramLike | null,
   {
-    escalated = false,
     result = null,
     personalLore = false,
     general = false,
     programFact = false,
     question = "",
   }: {
-    escalated?: boolean;
     result?: AnswerResult | null;
     personalLore?: boolean;
     general?: boolean;
@@ -742,13 +678,11 @@ function uncertaintyText(
   }
   const sourceRef = sourceName ? (sourceUrl ? `<${sourceUrl}|${sourceName}>` : sourceName) : null;
   const nextStep = sourceRef ? `The closest loaded doc is ${sourceRef}; it may be a useful place to check.` : null;
-  const helper = escalated
-    ? "I've flagged it for a helper :oke:"
-    : programFact
-      ? "A helper or organizer can confirm it :oke:"
-      : personalLore || general || !modelLine
-        ? null
-        : "A helper or organizer can confirm it :oke:";
+  const helper = programFact
+    ? "A helper or organizer can confirm it :oke:"
+    : personalLore || general || !modelLine
+      ? null
+      : "A helper or organizer can confirm it :oke:";
   return [opener, nextStep, helper].filter(Boolean).join(" ");
 }
 
@@ -980,7 +914,7 @@ async function respond({
   if (
     await handleSensitiveMatch({ trimmed, prog, programId, channel, threadTs, userId, client, workspaceId, startedAt })
   ) {
-    trace.finish({ finalAction: "escalate", reason: "sensitive" });
+    trace.finish({ finalAction: "silence", reason: "sensitive" });
     return true;
   }
 
@@ -1059,28 +993,8 @@ async function respond({
       : Promise.resolve(null);
   trace.set({ ticketRequested: Boolean(plan.support && isRootMessage) });
 
-  const currentTicket = async () => {
-    await supportTicketReady;
-    return inHelpChannel && !programs.isShadow(prog) ? db.getTicketByThreadTs(threadTs, workspaceId) : null;
-  };
-  const handOff = async () => {
-    const ticket = await currentTicket();
-    await tickets.handOffToHelper({
-      ticket,
-      client,
-      program: prog,
-      channel,
-      threadTs,
-      question: trimmed,
-      requesterId: userId,
-      role,
-    });
-    trace.set({ helperEscalated: true });
-  };
-
   const aiOff = !programs.aiAnswersEnabled(programId) || (role === "help" && settings?.aiReplies === false);
   if (aiOff && kind === "program") {
-    if (role === "help" && settings?.escalateUnknown !== false) await handOff();
     if (isAddressed) {
       await publishReply({
         silencedBefore,
@@ -1094,7 +1008,7 @@ async function respond({
       context.addToThread(threadTs, "assistant", MENTION_FALLBACK, null, channel);
     }
     db.recordMetric(isAddressed ? "fallback" : "silent", Date.now() - startedAt, "ai_answers_disabled", programId);
-    trace.finish({ finalAction: isAddressed ? "uncertain" : "escalate", reason: "ai_answers_disabled" });
+    trace.finish({ finalAction: isAddressed ? "uncertain" : "silence", reason: "ai_answers_disabled" });
     return isAddressed;
   }
 
@@ -1231,7 +1145,7 @@ async function respond({
     }
     await supportTicketReady;
     trace.finish({
-      finalAction: inHelpChannel ? "escalate" : isAddressed ? "error_reply" : "silence",
+      finalAction: isAddressed ? "error_reply" : "silence",
       reason: "lookup_error",
     });
     return handleLookupFailure({
@@ -1297,8 +1211,6 @@ async function respond({
 
   if (prog?.shadowMode) {
     await reply.discardPlaceholder(client, channel, placeholder());
-    if (action.startsWith("escalate"))
-      await reply.flagForHumans(client, channel, threadTs, trimmed, userId, workspaceId);
     db.recordMetric("silent", Date.now() - startedAt, "shadow_mode", programId);
     trace.finish({ finalAction: "silence", reason: "shadow_mode" });
     return true;
@@ -1357,8 +1269,7 @@ async function respond({
     return true;
   }
 
-  if (action === "reply_chat" || action === "escalate_and_reply_chat") {
-    if (action === "escalate_and_reply_chat") await handOff();
+  if (action === "reply_chat") {
     if (threadTs) db.recordAnsweredThread({ question: trimmed, channel, threadTs });
     await publishReply({
       silencedBefore,
@@ -1380,50 +1291,7 @@ async function respond({
       programId,
       linkContext: hasLinkContext,
     });
-    trace.finish({ finalAction: action, reason: plan.reason });
-    return true;
-  }
-
-  if (action === "escalate" || action === "escalate_and_uncertain") {
-    await handOff();
-    if (action === "escalate_and_uncertain") {
-      const text = uncertaintyText(prog, {
-        escalated: true,
-        result,
-        personalLore,
-        general: answerMode === "general",
-        programFact,
-        question: trimmed,
-      });
-      if (result?.silent) {
-        await reply.discardPlaceholder(client, channel, placeholder());
-        db.recordMetric("silent", Date.now() - startedAt, "subjectless", programId);
-        trace.finish({ finalAction: "silence", reason: "subjectless" });
-        return true;
-      }
-      await publishReply({
-        silencedBefore,
-        client,
-        channel,
-        threadTs,
-        placeholder: placeholder(),
-        text,
-        program: prog,
-      });
-      context.addToThread(threadTs, "assistant", text, null, channel);
-      context.updateUserHistory(userId, trimmed, false);
-    } else {
-      await reply.discardPlaceholder(client, channel, placeholder());
-    }
-    db.recordMetric(
-      isAddressed ? "fallback" : "silent",
-      Date.now() - startedAt,
-      cannotTell ? "unclear_escalated" : "gap_escalated",
-      programId,
-    );
-    if (engaged.source === "jev" && engaged.engage)
-      db.recordMetric("jev_downstream_block", Date.now() - startedAt, "ungrounded", programId);
-    trace.finish({ finalAction: action, reason: plan.reason });
+    trace.finish({ finalAction: "reply_chat", reason: plan.reason });
     return true;
   }
 

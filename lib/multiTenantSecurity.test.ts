@@ -398,7 +398,7 @@ test("grounded answer and escalation are mutually exclusive (grounded -> no esca
   }
 });
 
-test("grounded answer and escalation are mutually exclusive (unanswerable -> escalates, no hallucination)", async () => {
+test("grounded answer and escalation are mutually exclusive (unanswerable -> silent, support ticket only, no hallucination)", async () => {
   const posted: Array<Record<string, TestAny>> = [];
   const reactions: Array<Record<string, TestAny>> = [];
   const client = {
@@ -461,7 +461,7 @@ test("grounded answer and escalation are mutually exclusive (unanswerable -> esc
       program: prog,
     });
 
-    assert.equal(handled, true, "Authoritative terminal action: ESCALATE handles the request");
+    assert.equal(handled, false, "An ungrounded unaddressed question stays silent: no answer, no hand-back");
     const helpChannelMsgs = posted.filter((p: TestAny) => p.channel === "C_GAP_HELP");
     assert.ok(
       helpChannelMsgs.filter((message: TestAny) => message.text?.includes("Someone will be here to help you soon"))

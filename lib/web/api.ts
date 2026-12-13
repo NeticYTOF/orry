@@ -1094,32 +1094,18 @@ function testQuestionExpectedAction({
   const plan = messagePolicy.planEngagement({ role, settings, addressed, engagement });
   if (!plan.proceed) return { expectedAction: "silence", reason: plan.reason };
   const aiOff = program?.aiAnswers === false || (role === "help" && settings?.aiReplies === false);
-  let action =
+  const action =
     aiOff && plan.kind === "program"
-      ? role === "help" && settings?.escalateUnknown !== false
-        ? "escalate"
-        : addressed
-          ? "uncertain"
-          : "silence"
+      ? addressed
+        ? "uncertain"
+        : "silence"
       : messagePolicy.finalAction({ role, settings, addressed, kind: plan.kind, grounded, hasAnswer, unclear: false });
-  if (action.startsWith("escalate")) {
-    const policy = require("../tickets/policy").ticketPolicy({ program, role });
-    const human = policy.recordTicket || policy.pingHelpers;
-    action = human
-      ? "escalate"
-      : action === "escalate_and_reply_chat"
-        ? "reply_chat"
-        : addressed
-          ? "uncertain"
-          : "silence";
-  }
   const map: Record<string, string> = {
     reply: "reply",
     reply_chat: "reply",
     uncertain: "uncertain",
     // The ambient quiet outcome posts nothing, so the API reports silence.
     silence_ambient: "silence",
-    escalate: "ticket+helper",
     silence: "silence",
   };
   return { expectedAction: map[action] || "silence", reason: plan.reason };

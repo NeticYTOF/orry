@@ -459,44 +459,6 @@ function logDelete(channel: string, ts: string): void {
   } catch (_error: unknown) {}
 }
 
-async function flagForHumans(
-  client: SlackClient,
-  channel: string,
-  messageTs: string,
-  question = "",
-  requesterId: string | null = null,
-  workspaceId: string | null = null,
-  placeholder: string | Promise<string | null> | null = null,
-) {
-  if (!programs.isHelpChannel(channel) || !messageTs) {
-    if (placeholder) await discardPlaceholder(client, channel, placeholder);
-    return;
-  }
-
-  const prog = programs.forChannel(channel, workspaceId);
-  if (prog && (prog.posture === "passive" || prog.shadowMode === true)) {
-    if (placeholder) await discardPlaceholder(client, channel, placeholder);
-    if (prog.posture === "passive") return;
-  }
-
-  try {
-    const tickets = require("./tickets");
-    await tickets.escalateTicket({
-      program: prog,
-      channel,
-      threadTs: messageTs,
-      requesterId: requesterId || "unknown",
-      question: question || "Unanswered question in help channel",
-      client,
-      workspaceId,
-      placeholder,
-    });
-  } catch (error: unknown) {
-    log.debug("respond", `could not escalate ticket: ${errorMessage(error)}`);
-    if (placeholder) await discardPlaceholder(client, channel, placeholder);
-  }
-}
-
 export = {
   ASK_HELPER_ACTION,
   escapeSlack,
@@ -509,7 +471,6 @@ export = {
   makeStreamWriter,
   finalize,
   discardPlaceholder,
-  flagForHumans,
   stripReasoning,
   stripReasoningInBlocks,
   decidePostSuppression,
