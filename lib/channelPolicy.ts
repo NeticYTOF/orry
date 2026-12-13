@@ -1,6 +1,7 @@
 import programs = require("./programs");
 import programModel = require("./programModel");
 import configModule = require("./config");
+import db = require("./db");
 import type { Program } from "./types";
 
 const { config } = configModule;
@@ -17,7 +18,7 @@ function isOrganizerChannel(program: Program | null, channelId: string | null, w
   if (!program || !channelId) return false;
   if (program.organizerChannel === channelId) return true;
   try {
-    const claim = require("./db").getChannelOwner(workspaceId || "default", channelId);
+    const claim = db.getChannelOwner(workspaceId || "default", channelId);
     return Boolean(claim && claim.program_id === program.id && claim.kind === "organizer");
   } catch (_: unknown) {
     return false;
@@ -61,7 +62,7 @@ function resolve(channelId: string, workspaceId: string | null = null, { isDm = 
 function validate() {
   let claims = [];
   try {
-    claims = require("./db").listChannelClaims?.() || [];
+    claims = db.listChannelClaims?.() || [];
   } catch (_: unknown) {
     claims = [];
   }
