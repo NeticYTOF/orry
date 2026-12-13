@@ -26,7 +26,7 @@ optional for a dedicated channel that replies to every top-level post.
 Model cascade is automatic: HCAI → 9Router → OpenRouter → Zen standby, with
 per-key cooldowns. HCAI task-specific models are controlled by `HCAI_MODEL`,
 `HCAI_PING_MODEL`, `HCAI_HELP_MODEL`, `HCAI_INTENT_MODEL`, and
-`HCAI_VISION_MODEL`; legacy intent defaults to `gpt-4.1-nano`. Ticketing works
+`HCAI_VISION_MODEL`; legacy intent defaults to `gpt-5.4-nano`. Ticketing works
 with every provider down.
 
 Hosted extras: `ORRY_WORKSPACE_ID` (Slack team id for tenant boundaries),
