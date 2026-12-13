@@ -182,11 +182,13 @@ function feedbackReactionsFrom(raw: string | undefined): string[] {
 }
 
 // What an unaddressed, ungrounded program question gets in a busy main channel.
-const AMBIENT_UNCERTAIN_REPLY_MODES = ["react", "silent", "reply"];
+const AMBIENT_UNCERTAIN_REPLY_MODES = ["silent", "reply"];
 
 function ambientUncertainReplyFrom(raw: string | undefined): string {
   const value = (raw ?? "").trim().toLowerCase();
-  return AMBIENT_UNCERTAIN_REPLY_MODES.includes(value) ? value : "react";
+  // "react" was the old default; Orry adds no reactions, so it now means quiet.
+  if (value === "react") return "silent";
+  return AMBIENT_UNCERTAIN_REPLY_MODES.includes(value) ? value : "silent";
 }
 
 const faqChannels = parseChannels(process.env.SLACK_FAQ_CHANNELS);

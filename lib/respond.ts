@@ -1457,7 +1457,7 @@ async function respond({
     return true;
   }
 
-  if (action === "react") {
+  if (action === "silence_ambient") {
     // Ambient unanswered questions stay quiet; Orry does not add reactions.
     await reply.discardPlaceholder(client, channel, placeholder());
     db.recordMetric("silent", Date.now() - startedAt, "ambient_silent", programId);

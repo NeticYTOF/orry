@@ -1117,8 +1117,8 @@ function testQuestionExpectedAction({
     reply: "reply",
     reply_chat: "reply",
     uncertain: "uncertain",
-    // A thinking_face reaction is not a posted reply, so the API reports silence.
-    react: "silence",
+    // The ambient quiet outcome posts nothing, so the API reports silence.
+    silence_ambient: "silence",
     escalate: "ticket+helper",
     silence: "silence",
   };

@@ -497,13 +497,7 @@ async function flagForHumans(
   }
 }
 
-// Kept as a no-op for callers that still use the old feedback hook.
-async function reactAmbientUncertain(_client: SlackClient, _channel: string, _messageTs: string): Promise<boolean> {
-  return false;
-}
-
 export = {
-  reactAmbientUncertain,
   ASK_HELPER_ACTION,
   escapeSlack,
   plainDashes,

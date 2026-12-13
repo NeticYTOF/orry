@@ -13,7 +13,7 @@ interface EngagementSettings {
   // What an unaddressed, ungrounded program question gets in a main channel.
   ambientUncertainReply?: string;
 }
-const AMBIENT_UNCERTAIN_REPLIES = ["react", "silent", "reply"] as const;
+const AMBIENT_UNCERTAIN_REPLIES = ["silent", "reply"] as const;
 type AmbientUncertainReply = (typeof AMBIENT_UNCERTAIN_REPLIES)[number];
 interface EngagementResult {
   intent?: string | null;
@@ -32,7 +32,7 @@ type FinalAction =
   | "reply"
   | "reply_chat"
   | "uncertain"
-  | "react"
+  | "silence_ambient"
   | "escalate"
   | "escalate_and_uncertain"
   | "escalate_and_reply_chat"
@@ -97,7 +97,7 @@ function planEngagement({ role, settings, addressed = false, addressedHow = "men
 }
 
 // The program's setting wins; otherwise the deployment default from config
-// (ORRY_AMBIENT_UNCERTAIN_REPLY). Anything unrecognised means "react".
+// (ORRY_AMBIENT_UNCERTAIN_REPLY). Anything unrecognised means the quiet default.
 function configuredAmbientDefault(): unknown {
   try {
     return require("../config").config?.ambientUncertainReply;
@@ -109,7 +109,10 @@ function configuredAmbientDefault(): unknown {
 function ambientUncertainMode(settings: EngagementSettings | null | undefined): AmbientUncertainReply {
   const raw = settings?.ambientUncertainReply ?? configuredAmbientDefault();
   const value = typeof raw === "string" ? raw.trim().toLowerCase() : "";
-  return (AMBIENT_UNCERTAIN_REPLIES as readonly string[]).includes(value) ? (value as AmbientUncertainReply) : "react";
+  // "react" was the old default, from when an ambient miss got a thinking_face
+  // reaction. Orry no longer adds reactions, so it means the quiet outcome now.
+  if (value === "react") return "silent";
+  return (AMBIENT_UNCERTAIN_REPLIES as readonly string[]).includes(value) ? (value as AmbientUncertainReply) : "silent";
 }
 
 function finalAction({
@@ -147,12 +150,11 @@ function finalAction({
   if (addressed) return s.helperEscalationEnabled ? "escalate_and_uncertain" : "uncertain";
   if (s.helperEscalationEnabled) return "escalate";
   // A program question the corpus cannot answer, asked in a busy main channel
-  // nobody addressed the bot in. Default is a quiet thinking_face reaction and
-  // no public text; "reply" restores the public "not confirmed yet" line.
+  // nobody addressed the bot in. It stays quiet and Orry adds no reaction; the
+  // only choice the setting offers is that quiet, or the public "not confirmed
+  // yet" line.
   if (kind === "program") {
-    const mode = ambientUncertainMode(s);
-    if (mode === "reply") return "uncertain";
-    return mode === "silent" ? "silence" : "react";
+    return ambientUncertainMode(s) === "reply" ? "uncertain" : "silence_ambient";
   }
   return "silence";
 }
