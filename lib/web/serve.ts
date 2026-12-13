@@ -941,6 +941,84 @@ const SIMPLE_API_ROUTES: Record<string, (ctx: { url: URL; req: Request }) => unk
   "GET /api/channels": () => api.channelsList(),
 };
 
+// Routes whose path carries a segment (queue/<id>, gaps/<id>/rejudge, programs/<id>/posture).
+// Same denied guard as the exact-path table above; each test is the condition the if-chain
+// used, and each run keeps its own path splitting so ids parse exactly as they did inline.
+const PREFIX_API_ROUTES: Array<{
+  method: string;
+  test: (pathname: string) => boolean;
+  run: (ctx: { url: URL; req: Request }) => unknown;
+}> = [
+  {
+    method: "POST",
+    test: (p) => p.startsWith("/api/queue/"),
+    run: ({ url }) => {
+      const parts = url.pathname.split("/");
+      const id = Number(parts[3]);
+      const action = parts[4];
+      if (action === "approve") api.queueApprove(id);
+      else if (action === "drop") api.queueDrop(id);
+      return { ok: true };
+    },
+  },
+  {
+    method: "PATCH",
+    test: (p) => p.startsWith("/api/queue/"),
+    run: async ({ url, req }) => {
+      const id = Number(url.pathname.split("/")[3]);
+      const body = (await req.json().catch(() => ({}))) as JsonObject;
+      api.queueEdit(id, body.question, body.answer);
+      return { ok: true };
+    },
+  },
+  {
+    method: "PATCH",
+    test: (p) => p.startsWith("/api/gaps/"),
+    run: async ({ url, req }) => {
+      const parts = url.pathname.split("/");
+      const id = Number(parts[3]);
+      const body = (await req.json().catch(() => ({}))) as JsonObject;
+      api.gapsMove(id, body.kind);
+      return { ok: true };
+    },
+  },
+  {
+    method: "POST",
+    test: (p) => p.startsWith("/api/gaps/") && p.endsWith("/rejudge"),
+    run: async ({ url }) => api.gapsRejudge(Number(url.pathname.split("/")[3])),
+  },
+  {
+    method: "DELETE",
+    test: (p) => p.startsWith("/api/cache/"),
+    run: ({ url }) => {
+      api.cacheBust(url.pathname.split("/")[3]);
+      return { ok: true };
+    },
+  },
+  {
+    method: "DELETE",
+    test: (p) => p.startsWith("/api/programs/"),
+    run: ({ url }) => api.programRemove(url.pathname.split("/")[3]),
+  },
+  {
+    method: "PATCH",
+    test: (p) => p.startsWith("/api/programs/") && p.endsWith("/posture"),
+    run: async ({ url, req }) => {
+      const id = url.pathname.split("/")[3];
+      const body = (await req.json().catch(() => ({}))) as JsonObject;
+      return api.programSetPosture(id, body.posture);
+    },
+  },
+  {
+    method: "DELETE",
+    test: (p) => p.startsWith("/api/channels/"),
+    run: ({ url }) => {
+      const parts = url.pathname.split("/");
+      return api.channelRemove(parts[3], parts[4]);
+    },
+  },
+];
+
 async function handleApi(req: Request): Promise<Response | null> {
   const url = new URL(req.url);
   const method = req.method.toUpperCase();
@@ -967,38 +1045,10 @@ async function handleApi(req: Request): Promise<Response | null> {
     return json(result);
   }
 
-  if (url.pathname.startsWith("/api/queue/") && method === "POST") {
+  const prefixRoute = PREFIX_API_ROUTES.find((r) => r.method === method && r.test(url.pathname));
+  if (prefixRoute) {
     if (denied) return denied;
-    const parts = url.pathname.split("/");
-    const id = Number(parts[3]);
-    const action = parts[4];
-    if (action === "approve") api.queueApprove(id);
-    else if (action === "drop") api.queueDrop(id);
-    return json({ ok: true });
-  }
-
-  if (url.pathname.startsWith("/api/queue/") && method === "PATCH") {
-    if (denied) return denied;
-    const id = Number(url.pathname.split("/")[3]);
-    const body = (await req.json().catch(() => ({}))) as JsonObject;
-    api.queueEdit(id, body.question, body.answer);
-    return json({ ok: true });
-  }
-
-  if (url.pathname.startsWith("/api/gaps/") && method === "PATCH") {
-    if (denied) return denied;
-    const parts = url.pathname.split("/");
-    const id = Number(parts[3]);
-    const body = (await req.json().catch(() => ({}))) as JsonObject;
-    api.gapsMove(id, body.kind);
-    return json({ ok: true });
-  }
-
-  if (url.pathname.startsWith("/api/gaps/") && url.pathname.endsWith("/rejudge") && method === "POST") {
-    if (denied) return denied;
-    const id = Number(url.pathname.split("/")[3]);
-    const result = await api.gapsRejudge(id);
-    return json(result);
+    return json(await prefixRoute.run({ url, req }));
   }
 
   const simpleRoute = SIMPLE_API_ROUTES[`${method} ${url.pathname}`];
@@ -1007,32 +1057,12 @@ async function handleApi(req: Request): Promise<Response | null> {
     return json(await simpleRoute({ url, req }));
   }
 
-  if (url.pathname.startsWith("/api/cache/") && method === "DELETE") {
-    if (denied) return denied;
-    const hash = url.pathname.split("/")[3];
-    api.cacheBust(hash);
-    return json({ ok: true });
-  }
-
   if (url.pathname === "/api/teach" && method === "POST") {
     if (denied) return denied;
     const body = (await req.json().catch(() => ({}))) as JsonObject;
     const taught = api.handleTeach(body.question, body.answer, adminResult.session.userId, body.programId);
     if (taught && taught.error) return json(taught, 400);
     return json({ ok: true });
-  }
-
-  if (url.pathname.startsWith("/api/programs/") && method === "DELETE") {
-    if (denied) return denied;
-    const id = url.pathname.split("/")[3];
-    return json(api.programRemove(id));
-  }
-
-  if (url.pathname.startsWith("/api/programs/") && url.pathname.endsWith("/posture") && method === "PATCH") {
-    if (denied) return denied;
-    const id = url.pathname.split("/")[3];
-    const body = (await req.json().catch(() => ({}))) as JsonObject;
-    return json(api.programSetPosture(id, body.posture));
   }
 
   if (url.pathname === "/api/tickets" && method === "GET") {
@@ -1048,14 +1078,6 @@ async function handleApi(req: Request): Promise<Response | null> {
     const body = (await req.json().catch(() => ({}))) as JsonObject;
     if (!body.status) return json({ error: "status required" }, 400);
     return json(api.ticketUpdate(id, body.status, body.assigneeId, adminResult.session?.userId || null));
-  }
-
-  if (url.pathname.startsWith("/api/channels/") && method === "DELETE") {
-    if (denied) return denied;
-    const parts = url.pathname.split("/");
-    const programId = parts[3];
-    const channelId = parts[4];
-    return json(api.channelRemove(programId, channelId));
   }
 
   if (url.pathname.startsWith("/internal/v1/")) {
