@@ -6,6 +6,8 @@ const programs = require("./programs");
 const link = require("./link");
 const db = require("./db");
 const log = require("./log");
+const brand = require("./brand");
+const retrieve = require("./retrieve");
 const firecrawl = require("./firecrawl");
 const validator = require("./validator");
 const grounding = require("./grounding");
@@ -434,7 +436,6 @@ function exactDocLinkAnswer(
     "url",
     "you",
   ]);
-  const retrieve = require("./retrieve");
   const requested = new Set(retrieve.tokenize(question).filter((word: string) => !ignored.has(word)));
   if (!requested.size) return null;
 
@@ -986,8 +987,6 @@ function applyGroundingBoundary(
 // The bot's own name is not something people are asking about, so drop it from the
 // search query when real words remain. A bare "what is orry?" keeps its name.
 function withoutBotName(text: string) {
-  const brand = require("./brand");
-  const retrieve = require("./retrieve");
   const names = [...new Set([brand.slug(), brand.name().toLowerCase()])].map((n) =>
     n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
   );
