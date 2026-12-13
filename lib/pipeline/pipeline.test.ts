@@ -689,9 +689,18 @@ test("addressed: a classifier outage still answers a question, and is silent on 
   expect(answerCalls).toHaveLength(1);
 });
 
-test("addressed, JEV off: a mention asking for a recipe is silence; a grant code question answers", async () => {
+test("addressed, JEV off, classifier up: OFF_TOPIC is silence even for a term match", async () => {
   jevMode = "off";
   legacyMode = "offtopic";
+  expect(await send({ channel: "C_ACME_MAIN", text: RECIPE, addressed: true })).toBe(false);
+  expectNothingHappened();
+  expect(await send({ channel: "C_ACME_MAIN", text: "how do i get my grant code", addressed: true })).toBe(false);
+  expectNothingHappened();
+});
+
+test("addressed, JEV off, classifier down: a recipe is silence; a grant code question answers", async () => {
+  jevMode = "off";
+  legacyMode = "unavailable";
   expect(await send({ channel: "C_ACME_MAIN", text: RECIPE, addressed: true })).toBe(false);
   expectNothingHappened();
   expect(await send({ channel: "C_ACME_MAIN", text: "how do i get my grant code", addressed: true })).toBe(true);
