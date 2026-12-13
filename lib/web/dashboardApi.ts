@@ -4,6 +4,7 @@ const log = require("../log");
 const ticketMetrics = require("../ticketMetrics");
 const { publicSourceUrl } = require("./sourceUrl");
 const { ticketActorAllowed } = require("./ticketActor");
+const { utcDay, dailySeries } = require("../daySeries");
 import type { Ticket } from "../types";
 
 interface DashboardParams {
@@ -445,26 +446,6 @@ function rate(numerator: number, denominator: number): number | null {
   return denominator > 0 ? Number((numerator / denominator).toFixed(3)) : null;
 }
 
-function utcDay(ms: number): string {
-  return new Date(ms).toISOString().slice(0, 10);
-}
-
-function volumeByDay(rows: MetricTicketRow[], cutoff: number, now: number): VolumeDay[] {
-  const days = new Map();
-  for (let t = Date.parse(`${utcDay(cutoff)}T00:00:00Z`); t <= now; t += 86400000) {
-    const date = utcDay(t);
-    days.set(date, { date, questions: 0, aiOnly: 0, human: 0 });
-  }
-  for (const row of rows) {
-    const day = days.get(utcDay(row.created_at));
-    if (!day) continue;
-    day.questions += 1;
-    if (row.first_human_response_at) day.human += 1;
-    else if (row.first_response_at) day.aiOnly += 1;
-  }
-  return [...days.values()];
-}
-
 const BLOCKED_DETAILS = new Set(["ungrounded", "gap_escalated", "unclear_escalated"]);
 const ANSWERED_KINDS = new Set(["answer_docs", "answer_chat", "answer_link"]);
 
@@ -548,7 +529,7 @@ function metricsOverview(programId: string, query: DashboardParams = {}) {
     resolved: totals.resolvedInWindow,
     firstResponse: { medianMs: totals.medianFirstResponseMs, averageMs: average(firstLags), n: firstLags.length },
     resolution: { medianMs: totals.medianResolveMs, averageMs: average(resolveLags), n: resolveLags.length },
-    volumeByDay: volumeByDay(rows, cutoff, now),
+    volumeByDay: dailySeries(rows, cutoff, now),
     answers: { orryAnswered, humanHandled },
     grounding: { blocked, byReason, answered, blockRate: rate(blocked, blocked + answered) },
     helpers,

@@ -1,5 +1,6 @@
 import db = require("./db");
 import ticketMetrics = require("./ticketMetrics");
+const { utcDay, dailySeries } = require("./daySeries");
 
 interface AnalyticsRow {
   created_at: number;
@@ -71,26 +72,6 @@ function lags(rows: AnalyticsRow[], from: string, to: string): number[] {
 
 function rate(n: number, d: number): number {
   return d > 0 ? Number((n / d).toFixed(3)) : 0;
-}
-
-function utcDay(ms: number): string {
-  return new Date(ms).toISOString().slice(0, 10);
-}
-
-function dailySeries(rows: AnalyticsRow[], cutoff: number, now: number): DailyPoint[] {
-  const days = new Map<string, DailyPoint>();
-  for (let t = Date.parse(`${utcDay(cutoff)}T00:00:00Z`); t <= now; t += 86400000) {
-    const date = utcDay(t);
-    days.set(date, { date, questions: 0, aiOnly: 0, human: 0 });
-  }
-  for (const row of rows) {
-    const day = days.get(utcDay(row.created_at));
-    if (!day) continue;
-    day.questions += 1;
-    if (row.first_human_response_at) day.human += 1;
-    else if (row.first_response_at) day.aiOnly += 1;
-  }
-  return [...days.values()];
 }
 
 function overview(programId: string, sinceMs = DEFAULT_SINCE_MS): SupportOverview {
