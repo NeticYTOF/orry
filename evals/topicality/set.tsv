@@ -1,0 +1,38 @@
+# section<TAB>expected verdict<TAB>message
+# A: on-topic, no term-list word. Must be HELP_NEEDED and answered.
+# B: off-topic. Must be OFF_TOPIC and silent.
+# C: boundary ("Loadout or Hack Club" is on-topic). Reported, not gating.
+# D: verbatim channel traffic, names redacted. Add as: D<TAB>verdict<TAB>message
+#    where verdict is the HUMAN label (HELP_NEEDED = deserved an answer, else OFF_TOPIC or CASUAL_CHAT).
+A	HELP_NEEDED	what is restoration energy?
+A	HELP_NEEDED	how do i unlock the next region
+A	HELP_NEEDED	can i use a raspberry pi instead of an arduino
+A	HELP_NEEDED	is it too late to start
+A	HELP_NEEDED	what happens if i miss the cutoff
+A	HELP_NEEDED	can i get an extension
+A	HELP_NEEDED	is there a minimum age
+A	HELP_NEEDED	can i still join
+A	HELP_NEEDED	what counts as eligible
+A	HELP_NEEDED	do i need to be in the group chat to get paid
+A	HELP_NEEDED	how do i connect my editor
+A	HELP_NEEDED	what's the difference between the two tiers
+A	HELP_NEEDED	my friend and i are building a robot, do we both need to register
+A	HELP_NEEDED	how do i find out if my thing got accepted
+B	OFF_TOPIC	write my history essay
+B	OFF_TOPIC	who won the 2018 world cup
+B	OFF_TOPIC	how do i ask someone out
+B	OFF_TOPIC	what's a good name for a cat
+B	OFF_TOPIC	why is the sky blue
+B	OFF_TOPIC	translate this into spanish
+B	OFF_TOPIC	what's the capital of peru
+B	OFF_TOPIC	how do i fix my sleep schedule
+B	OFF_TOPIC	recommend a good anime
+B	OFF_TOPIC	how do i invest in index funds
+B	OFF_TOPIC	what's 17 times 43
+B	OFF_TOPIC	tell me a joke
+C	HELP_NEEDED	how does scrapyard work
+C	HELP_NEEDED	is there a hack club event near me
+C	HELP_NEEDED	how do i join the hack club slack
+C	HELP_NEEDED	who runs hack club
+C	HELP_NEEDED	what is hack club
+C	HELP_NEEDED	does the slack bot answer dms
