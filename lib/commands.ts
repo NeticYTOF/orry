@@ -226,7 +226,9 @@ async function askCommand({ command, ack, respond: sendEphemeral }: CommandArgs)
   await ack();
 
   const question = (command.text || "").trim();
-  if (!question || !engagement.looksLikeQuestion(question)) {
+  const askPolicy = require("./channelPolicy").resolve(command.channel_id, command.team_id || null);
+  const askProgram = askPolicy.role === "none" ? null : askPolicy.program;
+  if (!question || !engagement.looksLikeQuestion(question) || !engagement.looksTopical(question, askProgram)) {
     await sendEphemeral({
       response_type: "ephemeral",
       text: `ask me something! e.g. \`${brand.cmd()} how do i unlock the next region\``,
@@ -234,8 +236,6 @@ async function askCommand({ command, ack, respond: sendEphemeral }: CommandArgs)
     return;
   }
 
-  const askPolicy = require("./channelPolicy").resolve(command.channel_id, command.team_id || null);
-  const askProgram = askPolicy.role === "none" ? null : askPolicy.program;
   const requireGrounded =
     (process.env.ORRY_REQUIRE_GROUNDED_ANSWER ?? process.env.RIVET_REQUIRE_GROUNDED_ANSWER) === "1" ||
     Boolean(askProgram?.requireGroundedAnswer);

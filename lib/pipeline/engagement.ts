@@ -42,6 +42,11 @@ function isIdentityQuestion(text: string) {
   return false;
 }
 
+// Imperative requests ("give me a recipe"). Counted as question-shaped, or the
+// recipe case that motivated the shape test has neither a question mark nor a
+// question word and stays silent.
+const IMPERATIVE_WORDS = ["give", "tell", "show", "explain", "list", "recommend", "suggest", "describe", "find"];
+
 const QUESTION_WORDS = new Set([
   "who",
   "what",
@@ -60,18 +65,7 @@ const QUESTION_WORDS = new Set([
   "do",
   "you",
   "your",
-  // Imperative requests ("give me a recipe"). Not in the original question-word
-  // list, but without them the recipe case that motivated the shape test has
-  // neither a question mark nor a question word and stays silent.
-  "give",
-  "tell",
-  "show",
-  "explain",
-  "list",
-  "recommend",
-  "suggest",
-  "describe",
-  "find",
+  ...IMPERATIVE_WORDS,
 ]);
 
 // A message is question-shaped when it ends in a question mark or opens with a
@@ -86,6 +80,100 @@ function looksLikeQuestion(text: string) {
   if (t.endsWith("?")) return true;
   const first = t.split(/\s+/)[0].replace(/[^a-z]/g, "");
   return QUESTION_WORDS.has(first);
+}
+
+// Words that mark a message as being about Loadout or Hack Club. Matched on word
+// boundaries (so "hc" is not in "which", "ore" is not in "before") and with an
+// optional plural. Deliberately broad: this gate only has to keep recipes, math
+// homework and the like out, and a false "topical" costs one answer where a
+// false "off-topic" costs a silenced member.
+const TOPIC_TERMS = [
+  "loadout",
+  "hack club",
+  "hackclub",
+  "hc",
+  "hackatime",
+  "ysws",
+  "bolt",
+  "ore",
+  "track",
+  "level",
+  "xp",
+  "shop",
+  "requisition",
+  "grant",
+  "grant code",
+  "payout",
+  "ship",
+  "shipped",
+  "shipping",
+  "project",
+  "hours",
+  "submission",
+  "submit",
+  "submitted",
+  "submitting",
+  "resubmit",
+  "review",
+  "researcher",
+  "research mode",
+  "custom order",
+  "quality",
+  "ai cap",
+  "hardware",
+  "deadline",
+  "timeline",
+  "event",
+  "rsvp",
+  "slack",
+  "channel",
+  "account",
+  "organizer",
+  "jerry",
+  "fazin",
+  "netic",
+  "kernel",
+  "goose",
+];
+
+function termPattern(term: string) {
+  return `${term
+    .trim()
+    .replace(/[.*+?^${}()|[\]\\]/g, "\\function isProgramPeopleQuestion")
+    .replace(/\s+/g, "\\s+")}(?:s|es)?`;
+}
+
+const TOPIC_RE = new RegExp(`\\b(?:${TOPIC_TERMS.map(termPattern).join("|")})\\b`);
+
+interface TopicalContext {
+  role?: ChannelRole;
+  error?: string | null;
+}
+
+// Local and deterministic (no model, no network) so it works during an outage.
+// True when the message names a Loadout / Hack Club thing or the configured
+// program, or - the outage fallback - when it is a question the classifiers
+// could not judge in a channel the bot owns for the program.
+function looksTopical(text: string, program: unknown, context: TopicalContext = {}) {
+  const t = String(text || "")
+    .replace(/^<@[^>]+>\s*/, "")
+    .trim()
+    .toLowerCase();
+  if (!t) return false;
+  if (TOPIC_RE.test(t)) return true;
+  const own = program as { id?: string; name?: string } | null;
+  for (const label of [own?.id, own?.name]) {
+    const name = String(label || "")
+      .trim()
+      .toLowerCase();
+    if (name.length >= 2 && new RegExp(`\\b${termPattern(name)}\\b`).test(t)) return true;
+  }
+  const ownsChannel = context.role === "main" || context.role === "help" || context.role === "organizer";
+  // The outage fallback takes interrogatives only. An imperative ("give me a
+  // recipe", "tell me a joke") is the general-assistant shape, and with no
+  // classifier there is nothing to say it is about the program.
+  const first = t.split(/\s+/)[0].replace(/[^a-z]/g, "");
+  return Boolean(context.error) && ownsChannel && looksLikeQuestion(t) && !IMPERATIVE_WORDS.includes(first);
 }
 
 function isProgramPeopleQuestion(text: string) {
@@ -184,13 +272,27 @@ interface ClassifyOptions extends EngagementContext {
 // question must stay `support_question` so it is grounded and ticketed), and one
 // they decline or fail on is still recognised as a question. A classifier that
 // positively says two humans are talking to each other is respected.
+//
+// Both paths that produce a *general* answer are topical-gated: a classifier's
+// addressed_general_request is accepted only if the message is about Loadout or
+// Hack Club, and so is the shape rescue. Program intents are trusted as-is.
 async function classify(options: ClassifyOptions) {
   const decision = await classifyWithModels(options);
+  const topical = () => looksTopical(options.message, options.program, { role: options.role, error: decision.error });
+  if (
+    decision.engage &&
+    decision.intent === "addressed_general_request" &&
+    ["vey", "jev", "intent"].includes(decision.source) &&
+    !topical()
+  ) {
+    return { engage: false, intent: "off_topic", error: null, source: decision.source };
+  }
   if (
     !decision.engage &&
     decision.intent !== "human_conversation" &&
     options.addressed &&
-    looksLikeQuestion(options.message)
+    looksLikeQuestion(options.message) &&
+    topical()
   ) {
     return { engage: true, intent: "addressed_general_request", error: null, source: "shape" };
   }
@@ -258,4 +360,4 @@ async function classifyWithModels({
   return fromLegacyIntent({ message, program, userId, channel, addressed, threadMessages, recentMessages });
 }
 
-export = { conversationContextFor, classify, isIdentityQuestion, looksLikeQuestion, fromJev };
+export = { conversationContextFor, classify, isIdentityQuestion, looksLikeQuestion, looksTopical, fromJev };
