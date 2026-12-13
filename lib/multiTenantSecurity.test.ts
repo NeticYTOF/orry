@@ -321,6 +321,9 @@ test("grounded answer and escalation are mutually exclusive (grounded -> no esca
   const origGetAnswerPlain = answer.getAnswerOrChat;
   const origVerifier = answer.verifyGrounding;
   const origEvidence = knowledge.getEvidenceContext;
+  const origClassify = intent.classifyIntent;
+  // The gate answers only what the classifier calls a question, so it must be up.
+  intent.classifyIntent = async () => intent.HELP_NEEDED;
   knowledge.getEvidenceContext = () => ({
     context: "### Official Guidelines\nYou can resubmit returned projects once fixes are made.",
     passages: [
@@ -391,6 +394,7 @@ test("grounded answer and escalation are mutually exclusive (grounded -> no esca
     answer.getAnswerOrChat = origGetAnswerPlain;
     answer.verifyGrounding = origVerifier;
     knowledge.getEvidenceContext = origEvidence;
+    intent.classifyIntent = origClassify;
     db.deleteProgram(prog.id);
     if (savedProgramsJson === undefined) delete process.env.ORRY_PROGRAMS_JSON;
     else process.env.ORRY_PROGRAMS_JSON = savedProgramsJson;

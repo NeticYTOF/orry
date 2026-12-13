@@ -26,7 +26,7 @@ interface JEVResult {
   decision?: { intent?: string };
 }
 
-function isIdentityOrSmalltalk(text: string) {
+function isIdentityQuestion(text: string) {
   const t = String(text || "")
     .replace(/^<@[^>]+>\s*/, "")
     .trim()
@@ -39,7 +39,6 @@ function isIdentityOrSmalltalk(text: string) {
   if (/\b(your|ur)\s*name\b/.test(t)) return true;
   if (/\babout\s*(yourself|you|u)\b/.test(t)) return true;
   if (/\bwho\s*(made|created|built)\s*(you|u)\b/.test(t)) return true;
-  if (/^(hi+|hello+|hey+|yo|sup|thanks?|thx|ty|gm|gn|morning)\b/.test(t) && t.split(/\s+/).length <= 3) return true;
   return false;
 }
 
@@ -145,8 +144,8 @@ async function classify({
   threadMessages = [],
   recentMessages = [],
 }: ClassifyOptions) {
-  if (addressed && isIdentityOrSmalltalk(message)) {
-    return { engage: true, intent: "addressed_smalltalk", error: null, source: "heuristic" };
+  if (addressed && isIdentityQuestion(message)) {
+    return { engage: true, intent: "addressed_general_request", error: null, source: "heuristic" };
   }
   if (lookup.isFaqAlias(message, program)) {
     return { engage: true, intent: "support_question", error: null, source: "faq" };
@@ -195,4 +194,4 @@ async function classify({
   return fromLegacyIntent({ message, program, userId, channel, addressed, threadMessages, recentMessages });
 }
 
-export = { conversationContextFor, classify, isIdentityOrSmalltalk, fromJev };
+export = { conversationContextFor, classify, isIdentityQuestion, fromJev };

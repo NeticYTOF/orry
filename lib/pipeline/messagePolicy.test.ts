@@ -28,49 +28,98 @@ test("implicit 1:1 thread chatter is silent in main and help roles", () => {
   }
 });
 
-test("thread program questions still proceed and addressed smalltalk still gets a general reply", () => {
+test("thread program questions still proceed, and addressed smalltalk is silence", () => {
   assert.deepEqual(plan("main", "direct_program_question", { addressedHow: "thread" }), {
     proceed: true,
     kind: "program",
     reason: "addressed_program",
   });
   assert.deepEqual(plan("help", "addressed_smalltalk", { addressedHow: "thread" }), {
-    proceed: true,
-    kind: "general",
-    support: false,
-    reason: "addressed_general",
+    proceed: false,
+    reason: "thread_chatter",
   });
 });
 
-test("explicit mentions keep chat behavior on, but general chat off is silent", () => {
-  assert.deepEqual(plan("main", "unrelated_chatter", { addressedHow: "mention" }), {
+test("a general question to a mention still gets a general reply, unless general chat is off", () => {
+  assert.deepEqual(plan("main", "addressed_general_request", { addressedHow: "mention" }), {
     proceed: true,
     kind: "general",
     reason: "addressed_general",
   });
   assert.deepEqual(
-    plan("main", "unrelated_chatter", {
+    plan("main", "addressed_general_request", {
       addressedHow: "mention",
       settings: { generalMentionChat: false },
     }),
-    {
-      proceed: false,
-      reason: "general_chat_off",
-    },
+    { proceed: false, reason: "general_chat_off" },
   );
 });
 
-test("missing provenance keeps legacy mention behavior and DMs are unchanged", () => {
-  assert.deepEqual(plan("main", "human_conversation"), {
-    proceed: true,
-    kind: "general",
-    reason: "addressed_general",
-  });
-  assert.deepEqual(plan("dm", "unrelated_chatter", { addressedHow: "thread" }), {
-    proceed: true,
-    kind: "general",
-    reason: "dm",
-  });
+const NON_QUESTIONS = [
+  ["ok", "addressed_smalltalk"],
+  ["thanks", "addressed_smalltalk"],
+  ["a bare URL", "unrelated_chatter"],
+  ["a thumbs-up", "human_conversation"],
+];
+
+function silent(role: string, engagement: Record<string, unknown>, addressedHow = "mention") {
+  const result = planEngagement({ role, settings, addressed: true, addressedHow, engagement });
+  return result.proceed === false;
+}
+
+test("a DM that is not a question is silence, whatever the classifier called it", () => {
+  for (const [, intent] of NON_QUESTIONS) {
+    assert.equal(silent("dm", { intent, engage: true }, "dm"), true, intent);
+    assert.equal(silent("dm", { intent, engage: false }, "dm"), true, intent);
+  }
+  assert.equal(silent("dm", { intent: null, engage: false }, "dm"), true);
+});
+
+test("an @-mention that is not a question is silence in main, organizer and help", () => {
+  for (const role of ["main", "organizer", "help"]) {
+    for (const [, intent] of NON_QUESTIONS) {
+      assert.equal(silent(role, { intent, engage: true }), true, `${role} ${intent}`);
+      assert.equal(silent(role, { intent, engage: false }), true, `${role} ${intent}`);
+    }
+    assert.equal(silent(role, { intent: null, engage: false }), true, role);
+  }
+});
+
+test("a real question still answers by mention, in a DM, and as a thread reply", () => {
+  for (const role of ["main", "organizer", "help", "dm"]) {
+    for (const addressedHow of ["mention", "thread", "dm"]) {
+      const result = planEngagement({
+        role,
+        settings,
+        addressed: true,
+        addressedHow,
+        engagement: { intent: "direct_program_question", engage: true },
+      });
+      assert.equal(result.proceed, true, `${role} ${addressedHow}`);
+    }
+  }
+});
+
+test("a classifier error is silence in main, in a thread and in a DM, and ambient", () => {
+  const engagement = { engage: false, intent: null, error: "timeout" };
+  assert.equal(silent("main", engagement, "mention"), true);
+  assert.equal(silent("main", engagement, "thread"), true);
+  assert.equal(silent("help", engagement, "mention"), true);
+  assert.equal(silent("dm", engagement, "dm"), true);
+  for (const role of ["main", "help"]) {
+    assert.equal(planEngagement({ role, settings, addressed: false, engagement }).proceed, false, role);
+  }
+});
+
+test("engaging without naming an intent is silence when nobody addressed Orry", () => {
+  for (const role of ["main", "help"]) {
+    assert.equal(planEngagement({ role, settings, addressed: false, engagement: { engage: true } }).proceed, false);
+    assert.equal(
+      planEngagement({ role, settings, addressed: false, engagement: { engage: true, intent: "support_question" } })
+        .proceed,
+      true,
+    );
+  }
 });
 
 test("a ping gets the model's answer even when the docs don't cover it", () => {

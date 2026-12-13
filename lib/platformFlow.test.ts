@@ -73,6 +73,9 @@ test("hosted loop end to end for Highway and Acme", async () => {
     },
     reactions: { add: async () => ({}) },
   };
+  const intentModule = require("./intent");
+  const realClassify1 = intentModule.classifyIntent;
+  intentModule.classifyIntent = async () => intentModule.HELP_NEEDED;
   try {
     await respond.respond({
       client,
@@ -85,6 +88,7 @@ test("hosted loop end to end for Highway and Acme", async () => {
     });
   } finally {
     lookup.answerOrChat = realAnswer;
+    intentModule.classifyIntent = realClassify1;
   }
   assert.ok(posts.length >= 1);
   assert.ok(

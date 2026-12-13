@@ -3,6 +3,8 @@ import type { ChannelRole } from "../types";
 const PROGRAM_INTENTS = new Set(["support_question", "direct_program_question", "ambiguous_followup"]);
 const GENERAL_INTENTS = new Set(["addressed_general_request", "addressed_smalltalk"]);
 const CHAT_INTENTS = new Set([...GENERAL_INTENTS, "human_conversation", "unrelated_chatter"]);
+// Greetings and thanks to Orry are addressed, but they ask nothing.
+const NOT_A_QUESTION = new Set(["human_conversation", "unrelated_chatter", "addressed_smalltalk"]);
 interface EngagementSettings {
   enabled?: boolean;
   mentionReplies?: boolean;
@@ -39,11 +41,26 @@ interface FinalActionOptions {
   requireGrounded?: boolean;
 }
 
+// Why an addressed message (mention, thread reply, DM) gets no reply, or null
+// when the classifier called it a question. A classifier error is silence too:
+// better an unanswered question than a guess posted at someone.
+function addressedSilence(e: EngagementResult): string | null {
+  if (e.error) return "classifier_error";
+  const intent = e.intent ?? "";
+  if (NOT_A_QUESTION.has(intent)) return "chatter";
+  if (!e.engage) return "not_a_question";
+  return null;
+}
+
 function planEngagement({ role, settings, addressed = false, addressedHow = "mention", engagement }: PlanOptions) {
   const e = engagement || {};
   if (role === "none") return { proceed: false, reason: "unclaimed_channel" };
 
+  // Orry answers questions and nothing else. Wherever the gate cannot tell
+  // (classifier error), or the message is not a question, it says nothing.
   if (role === "dm") {
+    const silent = addressedSilence(e);
+    if (silent) return { proceed: false, reason: `dm_${silent}` };
     return { proceed: true, kind: CHAT_INTENTS.has(e.intent ?? "") ? "general" : "program", reason: "dm" };
   }
 
@@ -52,13 +69,11 @@ function planEngagement({ role, settings, addressed = false, addressedHow = "men
   if (role === "main" || role === "organizer") {
     if (addressed) {
       if (settings.mentionReplies === false) return { proceed: false, reason: "mention_replies_off" };
-      if (addressedHow === "thread" && (e.intent === "human_conversation" || e.intent === "unrelated_chatter")) {
-        return { proceed: false, reason: "thread_chatter" };
-      }
+      const silent = addressedSilence(e);
+      if (silent) return { proceed: false, reason: silent === "chatter" ? `${addressedHow}_chatter` : silent };
       if (CHAT_INTENTS.has(e.intent ?? "") && settings.generalMentionChat === false) {
         return { proceed: false, reason: "general_chat_off" };
       }
-      if (e.error) return { proceed: true, kind: "program", reason: "addressed_classifier_error" };
       if (CHAT_INTENTS.has(e.intent ?? "") && settings.generalMentionChat !== false) {
         return { proceed: true, kind: "general", reason: "addressed_general" };
       }
@@ -68,21 +83,19 @@ function planEngagement({ role, settings, addressed = false, addressedHow = "men
     if (e.error) return { proceed: false, reason: "classifier_error_silent" };
     if (e.engage && PROGRAM_INTENTS.has(e.intent ?? ""))
       return { proceed: true, kind: "program", reason: "ambient_program_question" };
-    if (e.engage && !e.intent) return { proceed: true, kind: "program", noEscalate: true, reason: "ambient_engage" };
     return { proceed: false, reason: "ambient_chatter" };
   }
 
   if (addressed) {
-    if (addressedHow === "thread" && (e.intent === "human_conversation" || e.intent === "unrelated_chatter")) {
-      return { proceed: false, reason: "thread_chatter" };
-    }
-    if (e.error) return { proceed: true, kind: "program", support: true, reason: "addressed_classifier_error" };
+    const silent = addressedSilence(e);
+    if (silent) return { proceed: false, reason: silent === "chatter" ? `${addressedHow}_chatter` : silent };
     if (CHAT_INTENTS.has(e.intent ?? ""))
       return { proceed: true, kind: "general", support: false, reason: "addressed_general" };
     return { proceed: true, kind: "program", support: true, reason: "addressed_support" };
   }
-  if (e.error) return { proceed: true, kind: "program", support: true, reason: "classifier_error_support" };
-  if (e.engage) return { proceed: true, kind: "program", support: true, reason: "help_support" };
+  if (e.error) return { proceed: false, reason: "classifier_error_silent" };
+  if (e.engage && PROGRAM_INTENTS.has(e.intent ?? ""))
+    return { proceed: true, kind: "program", support: true, reason: "help_support" };
   return { proceed: false, reason: "help_chatter" };
 }
 

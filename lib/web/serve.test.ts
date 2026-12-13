@@ -300,6 +300,10 @@ test("POST /internal/v1/programs/:id/test-question proxies the probe; unknown pr
     const lookup = require("../lookup");
     const origContext = knowledge.getContext;
     const origLookup = lookup.lookupAnswer;
+    const intent = require("../intent");
+    const origClassify = intent.classifyIntent;
+    // A healthy classifier that calls this a question; with none, the gate is silence.
+    intent.classifyIntent = async () => intent.HELP_NEEDED;
     knowledge.getContext = () => "### Probe Docs\nProbe answer text.";
     lookup.lookupAnswer = async () => ({
       source: "Probe Docs",
@@ -331,6 +335,7 @@ test("POST /internal/v1/programs/:id/test-question proxies the probe; unknown pr
     } finally {
       knowledge.getContext = origContext;
       lookup.lookupAnswer = origLookup;
+      intent.classifyIntent = origClassify;
     }
     const missing = await serve.handleRequest(
       new Request("http://localhost/internal/v1/programs/nope-missing-serve/test-question", {
