@@ -9,7 +9,6 @@ import { Select } from "@/app/_components/Select";
 const ACTION_LABEL: Record<TestQuestionResult["expectedAction"], string> = {
   reply: "Rivet would reply",
   silence: "Rivet would stay silent",
-  "ticket+helper": "Rivet would open a ticket and ping a helper",
   uncertain: "Rivet would say it can't verify that, without guessing",
 };
 

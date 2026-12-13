@@ -628,7 +628,7 @@ export async function coreHelpersSync(programId: string, payload: Record<string,
   return request(`/internal/v1/programs/${encodeURIComponent(programId)}/helpers`, "helpers sync failed", send("PUT", payload));
 }
 
-export type TestQuestionExpectedAction = "reply" | "silence" | "ticket+helper" | "uncertain";
+export type TestQuestionExpectedAction = "reply" | "silence" | "uncertain";
 
 export interface TestQuestionResult {
   ok: boolean;

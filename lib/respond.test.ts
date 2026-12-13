@@ -95,9 +95,10 @@ test("uncertainty for personal lore does not point people to Loadout docs or hel
   assert.doesNotMatch(text, /Loadout docs|helper|organizer/i);
 });
 
-test("uncertainty fallback identifies the documentation that was searched", () => {
-  const text = respond.uncertaintyText({ id: "loadout", name: "Loadout" }, { general: true, programFact: true });
-  assert.match(text, /helper or organizer can confirm/i);
+test("uncertainty fallback promises no person and does not name the documentation searched", () => {
+  const text = respond.uncertaintyText({ id: "loadout", name: "Loadout" }, { general: true });
+  assert.match(text, /don't know that one well enough/i);
+  assert.doesNotMatch(text, /helper|organizer/i);
   assert.doesNotMatch(text, /Loadout docs|program docs|documentation/i);
 });
 
