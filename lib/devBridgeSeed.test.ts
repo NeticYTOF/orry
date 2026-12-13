@@ -1,5 +1,5 @@
 process.env.ORRY_DB_PATH = ":memory:";
-// scripts/dev-bridge.ts puts the invented organizer on the admin list; do the same here.
+// The dev fixtures put the invented organizer on the admin list; do the same here.
 process.env.ORRY_ADMIN_USER_IDS = require("./devBridgePeople").ORGANIZER_IDS.join(",");
 
 const { test, before } = require("node:test");

@@ -99,7 +99,7 @@ Casing: `Loadout`, `Hack Club`, `YSWS` — never `LOADOUT`/`Cores`/`yswe`.
 
 1. **VPS is reachable over SSH.** Connect as `kernel-warehouse@hackclub.app`.
    The Git checkout is `/opt/orry/app` on `main`; secrets are in
-   `/opt/orry/.env`. `orry.service` and `orry-site.service` were active on
+   `/opt/orry/.env`. `orry.service` was active on
    2026-10-22. Check their status and working tree before deploying; preserve
    `/opt/orry/.env`, `/opt/orry/site.env`, and `/var/lib/orry/` runtime data.
 2. **VEY evaluated, rejected as classifier.** Structured lane tie-breaks
