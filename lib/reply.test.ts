@@ -386,7 +386,7 @@ test("the answer block gets an Ask a helper button only when the program has a h
   assert.equal((actions.elements?.[0].text as { text?: string })?.text, "Ask a helper");
 });
 
-test("ambient thinking_face reaction is added quietly, and failure is reported to the caller", async () => {
+test("the ambient reaction hook is a no-op: nothing is sent and the caller stays silent", async () => {
   const added: MessagePayload[] = [];
   const ok = {
     reactions: {
@@ -396,17 +396,8 @@ test("ambient thinking_face reaction is added quietly, and failure is reported t
       },
     },
   };
-  assert.equal(await reply.reactAmbientUncertain(ok, "C1", "1.1"), true);
-  assert.deepEqual(added[0], { channel: "C1", timestamp: "1.1", name: "thinking_face" });
-
-  const failing = {
-    reactions: {
-      add: async () => {
-        throw new Error("missing_scope");
-      },
-    },
-  };
-  assert.equal(await reply.reactAmbientUncertain(failing, "C1", "1.2"), false, "caller falls back to silence");
+  assert.equal(await reply.reactAmbientUncertain(ok, "C1", "1.1"), false, "caller falls back to silence");
+  assert.deepEqual(added, [], "no reaction is sent");
 });
 
 test("finalize still drops the answer when the thread goes quiet mid-answer", async () => {

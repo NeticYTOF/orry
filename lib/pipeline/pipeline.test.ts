@@ -513,12 +513,12 @@ test("main ambient: a top-level fragment is classified with the channel's last m
   expect(posts).toHaveLength(0);
 });
 
-test("a threaded reply uses its thread, not the channel history", async () => {
+test("a threaded reply is classified with its thread and the channel history around it", async () => {
   const slack = client();
   let historyCalled = false;
   slack.conversations.history = async () => {
     historyCalled = true;
-    return { messages: [] };
+    return { messages: [{ user: "U2", text: "my streak broke again", ts: "9100.050" }] };
   };
   context.addToThread("9100.000", "user", "what is restoration energy?", "U1", "C_ACME_MAIN");
   await send({
@@ -528,7 +528,9 @@ test("a threaded reply uses its thread, not the channel history", async () => {
     messageTs: "9100.100",
     seedClient: slack,
   });
-  expect(historyCalled).toBe(false);
+  expect(historyCalled).toBe(true);
+  expect(jevCalls[0].conversationContext).toMatch(/Recent channel messages:\nother member: my streak broke again/);
+  expect(jevCalls[0].conversationContext).toMatch(/Thread:\n[\s\S]*what is restoration energy\?/);
 });
 
 test("main ambient: Jev outage falls back to the legacy intent classifier", async () => {

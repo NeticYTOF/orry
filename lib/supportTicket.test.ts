@@ -267,25 +267,17 @@ test("resolve -> reopen -> resolve repeats without corrupting state", async () =
   assert.match(client.posts.map((p) => p.text || "").join(" "), /Ticket reopened by <@U-cyc>/);
 });
 
-test("a ticket puts a marker reaction on the requester's message, swapped for a check on resolve", async () => {
+test("a ticket leaves the requester's message unreacted, on open and on resolve", async () => {
   answer.getAnswerOrChat = answer.getAnswerOrChatStream = async () => ({ source: "Docs", answer: "ok" });
   const client = clientSpy();
   await ask(client, "t-react", "a real question", { userId: "U-react" });
 
-  const opened = client.reactionsAdded.find((r) => r.timestamp === "t-react");
-  assert.ok(opened, "a reaction lands on the root message");
-  assert.equal(opened.name, "ticket");
-
   await tickets.publicResolveTicket({ ticketId: db.getTicketByThreadTs("t-react").id, actorId: "U-react", client });
   await new Promise((r) => setImmediate(r));
-  assert.ok(
-    client.reactionsAdded.some((r) => r.timestamp === "t-react" && r.name === "white_check_mark"),
-    "resolve adds the check",
-  );
-  assert.ok(
-    client.reactionsRemoved.some((r) => r.timestamp === "t-react" && r.name === "ticket"),
-    "resolve drops the open marker",
-  );
+
+  assert.deepEqual(client.reactionsAdded, [], "no marker reaction on the root message");
+  assert.deepEqual(client.reactionsRemoved, [], "nothing to drop on resolve");
+  assert.equal(db.getTicketByThreadTs("t-react").status, "resolved", "the ticket still resolves");
 });
 
 test("help channel chatter opens no ticket; the engagement classifier filters it (spec §20)", async () => {
