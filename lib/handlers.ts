@@ -9,6 +9,7 @@ import teachThreadModule = require("./teachThread");
 import sumThreadModule = require("./sumThread");
 import dbModule = require("./db");
 import rateLimitModule = require("./rateLimit");
+import slackMessagesModule = require("./slackMessages");
 import log = require("./log");
 import programsModule = require("./programs");
 import macrosModule = require("./macros");
@@ -259,7 +260,7 @@ async function checkDmRateLimit({
 
   db.recordMetric("rate_limited", null, limit.reason || "limit", program?.id || null);
   if (!program || !program.shadowMode) {
-    await require("./slackMessages").sendProgramMessage({
+    await slackMessagesModule.sendProgramMessage({
       client,
       program,
       channel: event.channel,
@@ -301,7 +302,7 @@ async function handleImage({ event, client, imageFile, program = null }: ImageAr
     }
 
     if (groundedReply) {
-      await require("./slackMessages").sendProgramMessage({
+      await slackMessagesModule.sendProgramMessage({
         client,
         program,
         channel: event.channel,
@@ -317,7 +318,7 @@ async function handleImage({ event, client, imageFile, program = null }: ImageAr
   } catch (e: unknown) {
     log.error("vision", "analysis failed:", errorMessage(e));
     if (!program || !program.shadowMode) {
-      await require("./slackMessages").sendProgramMessage({
+      await slackMessagesModule.sendProgramMessage({
         client,
         program,
         channel: event.channel,
@@ -376,7 +377,7 @@ async function sendCrisisReply({
   threadTs: string;
   text: string;
 }): Promise<void> {
-  await require("./slackMessages").sendProgramMessage({
+  await slackMessagesModule.sendProgramMessage({
     client,
     program: prog,
     channel: event.channel,
@@ -425,7 +426,7 @@ async function sendSensitiveRefusal({
   threadTs: string;
   text: string;
 }): Promise<void> {
-  await require("./slackMessages").sendProgramMessage({
+  await slackMessagesModule.sendProgramMessage({
     client,
     program: prog,
     channel: event.channel,
@@ -1001,7 +1002,7 @@ async function onMessage({ event, client, body }: HandlerArgs): Promise<void> {
         const draftName = draftProgram?.name || draftProgramId;
         const fallback = `I don't have that in the ${draftName} draft knowledge yet — I'm scoped to ${draftName} sources only in this sandbox.`;
         try {
-          await require("./slackMessages").sendProgramMessage({
+          await slackMessagesModule.sendProgramMessage({
             client,
             program: draftProgram,
             channel: event.channel,
@@ -1021,7 +1022,7 @@ async function onMessage({ event, client, body }: HandlerArgs): Promise<void> {
         return;
       }
       try {
-        await require("./slackMessages").sendProgramMessage({
+        await slackMessagesModule.sendProgramMessage({
           client,
           program: draftProgram,
           channel: event.channel,
