@@ -10,6 +10,7 @@ import sumThreadModule = require("./sumThread");
 import dbModule = require("./db");
 import rateLimitModule = require("./rateLimit");
 import slackMessagesModule = require("./slackMessages");
+import eligibilityModule = require("./eligibility");
 import log = require("./log");
 import programsModule = require("./programs");
 import macrosModule = require("./macros");
@@ -203,7 +204,7 @@ function mentionsOrryByName(text: string): boolean {
     .map((s) => s.trim())
     .filter(Boolean);
   const names = [...new Set([brand.name(), brand.slug(), ...customNames])];
-  const pattern = require("./eligibility").botNamePattern(names);
+  const pattern = eligibilityModule.botNamePattern(names);
   return new RegExp(`\\b(?:${pattern})\\w*\\b`, "i").test(text || "");
 }
 
@@ -234,11 +235,11 @@ function sumPattern(mentionOnly = false): RegExp {
 }
 
 function mentionsOrryDirectly(text: string): boolean {
-  return require("./eligibility").directMention(text, config.slack.botUserId);
+  return eligibilityModule.directMention(text, config.slack.botUserId);
 }
 
 function stripBotMention(text: string): string {
-  return require("./eligibility").stripBotMention(text, config.slack.botUserId);
+  return eligibilityModule.stripBotMention(text, config.slack.botUserId);
 }
 
 function isDirectMessage(event: HandlerEvent): boolean {
@@ -457,7 +458,7 @@ async function answerSensitive({
   addressed: boolean;
 }): Promise<void> {
   db.recordGap(question, event.user, event.channel, threadTs, prog.id);
-  const elig = require("./eligibility");
+  const elig = eligibilityModule;
   const selfHarm = elig.selfHarmHit(question) || elig.selfHarmHit(event.text || "");
   if (selfHarm) {
     await postCrisisReply({ client, prog, event, threadTs });
@@ -508,7 +509,7 @@ function checkEligibility({
   question: string;
   isDm: boolean;
 }): string {
-  const elig = require("./eligibility");
+  const elig = eligibilityModule;
   const isTopLevel = !event.thread_ts || event.thread_ts === event.ts;
   let ticketOpen = false;
   try {
@@ -1274,7 +1275,7 @@ async function onAppMention({ event, client, body }: HandlerArgs): Promise<void>
 
   const directlyAddressed = mentionsOrryDirectly(event.text) || mentionsOrryByName(event.text);
   if (event.thread_ts && (db.isThreadMuted(event.thread_ts) || db.isTakeover(event.thread_ts)) && !directlyAddressed) {
-    const elig = require("./eligibility");
+    const elig = eligibilityModule;
     const verdict = elig.shouldOrryRespond({
       text: event.text,
       userId: event.user,
