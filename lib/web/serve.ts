@@ -3,6 +3,9 @@ const fs = require("fs");
 const log = require("../log");
 const auth = require("./auth");
 const api = require("./api");
+const db = require("../db");
+const answerOutcomes = require("../answerOutcomes");
+const outboundLog = require("../outboundLog");
 
 interface JsonObject {
   [key: string]: unknown;
@@ -488,7 +491,7 @@ async function handleInternalApi(req: Request, url: URL, method: string): Promis
   }
   const helpersSync = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/helpers$/);
   if (helpersSync && method === "GET") {
-    return json(require("../db").listHelpers(helpersSync[1]));
+    return json(db.listHelpers(helpersSync[1]));
   }
   if (helpersSync && method === "PUT") {
     const res = api.internalHelpersSync(helpersSync[1], body);
@@ -500,7 +503,7 @@ async function handleInternalApi(req: Request, url: URL, method: string): Promis
     const offset = Math.min(Math.max(Math.trunc(Number(url.searchParams.get("offset"))) || 0, 0), 100000);
     const action = (url.searchParams.get("action") || "").trim().slice(0, 80) || null;
     return json(
-      require("../db").listAuditEvents({
+      db.listAuditEvents({
         programId: auditRoute[1],
         limit,
         offset,
@@ -849,7 +852,7 @@ async function handleInternalApi(req: Request, url: URL, method: string): Promis
     }
     const outcomesRoute = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/answers\/outcomes$/);
     if (outcomesRoute && method === "GET") {
-      const res = require("../answerOutcomes").listForProgram(decodeURIComponent(outcomesRoute[1]), {
+      const res = answerOutcomes.listForProgram(decodeURIComponent(outcomesRoute[1]), {
         since: url.searchParams.get("since"),
         until: url.searchParams.get("until"),
         limit: url.searchParams.get("limit"),
@@ -860,7 +863,7 @@ async function handleInternalApi(req: Request, url: URL, method: string): Promis
     }
     const outboundRoute = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/outbound$/);
     if (outboundRoute && method === "GET") {
-      const res = require("../outboundLog").listForProgram(decodeURIComponent(outboundRoute[1]), {
+      const res = outboundLog.listForProgram(decodeURIComponent(outboundRoute[1]), {
         since: url.searchParams.get("since"),
         until: url.searchParams.get("until"),
         limit: url.searchParams.get("limit"),
