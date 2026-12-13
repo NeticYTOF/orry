@@ -16,7 +16,7 @@ Real paths and commands for this checkout. Names only for secrets, never values.
 - `bun index.ts` starts the bot and the web server. `bun run ask` opens the local ask prompt.
 - Web server listens on port 4100 by default (`ORRY_WEB_PORT`, then `RIVET_WEB_PORT`, then 4100). Base URL `http://localhost:4100`.
 - `bun run typecheck` runs `tsc -p tsconfig.json`. Green today.
-- `bun run test` runs `scripts/run-tests.mjs`: 106 test files, all passing today.
+- `bun run test` runs `scripts/run-tests.mjs`: 107 test files, all passing today.
 - `bun run format` and `bun run format:check` cover `index.ts` and `lib/**/*.ts` only.
 - `bun test lib/<file>.test.ts` runs one file.
 - `bun run smoke` runs `scripts/smoke-test.js`. `bun run test:wizard` and `bun run test:all` are the wider runs. `bun run manifest`, `bun run migrate:check|write|dump` are the migration tools. None of those four has been run from this machine by the agent.
@@ -33,10 +33,11 @@ Real paths and commands for this checkout. Names only for secrets, never values.
 - Answer path (`lib/answer.ts`, `lib/respond.ts`, `lib/handlers.ts`): covered by tests, green.
 - Tickets (`lib/tickets.ts`): covered by tests, green.
 - Database (`lib/db.ts`, SQLite): tests run against a temporary database; the real `rivet.db` is unverified.
-- Stats (`lib/stats.ts`) and SLA (`lib/sla.ts`): no tests. The stats arithmetic and the SLA breach rules are unverified.
+- Stats (`lib/stats.ts`): covered by `lib/stats.test.ts`, green. `relativeTime` and the `coverageStats` percentages are pinned; note that 30 seconds rounds to "1m ago", so "just now" only covers under 30 seconds.
+- SLA (`lib/sla.ts`): no tests. The breach rules are unverified.
 - Radar (`lib/radar.ts`), copilot (`lib/copilot.ts`), knowledge and learning (`lib/knowledge.ts`, `lib/learn.ts`): covered by tests, green.
 - Wizard (`rivet-wizard/`): unverified. `bun run test:wizard` has not been run here.
 - Migration tools (`scripts/migrate-railway.mjs`): unverified against a real database.
 
 ## Last verified
-2026-12-14, commit 6abef6a: `bun run typecheck` exit 0, `bun run format:check` clean, `bun run test` 106/106 files passing.
+2026-12-14: `bun run typecheck` exit 0, `bun run format:check` clean, `bun run test` 107/107 files passing. Verified on the tip of main at the time of writing.
