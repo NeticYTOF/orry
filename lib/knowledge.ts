@@ -11,6 +11,7 @@ const answerCache = require("./cache");
 const sourceGuard = require("./sourceGuard");
 const firecrawl = require("./firecrawl");
 const identity = require("./identity");
+const { config } = require("./config");
 const programModule = require("./program");
 const draftSandbox = require("./draftSandbox");
 const learn = require("./learn");
@@ -508,7 +509,6 @@ async function fetchSlackMessage(source: SourceRecord) {
   if (!source.channel || !source.messageTs)
     throw new Error(`source "${source.name}" needs a channel and message timestamp`);
   const { WebClient } = require("@slack/web-api");
-  const { config } = require("./config");
   const response = await new WebClient(config.slack.botToken).conversations.replies({
     channel: source.channel,
     ts: source.messageTs,
