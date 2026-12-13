@@ -81,7 +81,7 @@ function intentSystemPrompt(
 
 There is a third verdict here, because this channel only wants ${name} answers from Orry.
 
-Answer OFF_TOPIC when someone genuinely needs help, but with something completely unrelated to ${name} or building projects for it — school homework, unrelated maths, relationship or life advice, an unrelated company, or another Hack Club program. Real question, wrong bot. A human in the channel will take it.
+Answer OFF_TOPIC when someone genuinely needs help, but with something completely unrelated to ${name} or building projects for it — school homework, unrelated maths, relationship or life advice, or an unrelated company. Real question, wrong bot. A human in the channel will take it.
 
 OFF_TOPIC covers anything not about this program or Hack Club - general knowledge, other programs, news, recipes, homework, life advice. A question about the program, building or shipping a project, Hackatime, grants, payouts, events, the Hack Club Slack or its tooling is HELP_NEEDED even when the documentation does not cover it.
 
@@ -89,7 +89,7 @@ Use HELP_NEEDED when the question is about ${name} itself, hardware/firmware dev
 
 Short factual questions about the program's terms and systems are still HELP_NEEDED, even without an explicit request for help (e.g. "what are the tracks?", "what are Bolts?", "what's a YSWS?").
 
-If you cannot tell whether a question is about ${name} or not, answer OFF_TOPIC. Staying out of it is free.`
+If the message is about building, shipping or the program's own systems but you cannot tell how to answer it, answer HELP_NEEDED. Answer OFF_TOPIC only when it is clearly about something else.`
     : "";
 
   return `Reason as long as you need to. Your final JSON object is the only thing that counts, and it must be the shortest correct answer.
