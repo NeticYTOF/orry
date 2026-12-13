@@ -919,6 +919,17 @@ async function handleInternalApi(req: Request, url: URL, method: string): Promis
   return json({ error: "unknown internal route" }, 404);
 }
 
+const SIMPLE_API_ROUTES: Record<string, () => unknown> = {
+  "GET /api/silence": () => api.silenceList(),
+  "GET /api/knowledge": () => api.knowledgeInfo(),
+  "GET /api/knowledge/corpus": () => api.knowledgeCorpus(),
+  "POST /api/knowledge/refresh": async () => {
+    await api.knowledgeRefresh();
+    return { ok: true };
+  },
+  "GET /api/cache": () => api.cacheList(),
+};
+
 async function handleApi(req: Request): Promise<Response | null> {
   const url = new URL(req.url);
   const method = req.method.toUpperCase();
@@ -989,30 +1000,10 @@ async function handleApi(req: Request): Promise<Response | null> {
     return json(result);
   }
 
-  if (url.pathname === "/api/silence" && method === "GET") {
+  const simpleRoute = SIMPLE_API_ROUTES[`${method} ${url.pathname}`];
+  if (simpleRoute) {
     if (denied) return denied;
-    return json(api.silenceList());
-  }
-
-  if (url.pathname === "/api/knowledge" && method === "GET") {
-    if (denied) return denied;
-    return json(api.knowledgeInfo());
-  }
-
-  if (url.pathname === "/api/knowledge/corpus" && method === "GET") {
-    if (denied) return denied;
-    return json(api.knowledgeCorpus());
-  }
-
-  if (url.pathname === "/api/knowledge/refresh" && method === "POST") {
-    if (denied) return denied;
-    await api.knowledgeRefresh();
-    return json({ ok: true });
-  }
-
-  if (url.pathname === "/api/cache" && method === "GET") {
-    if (denied) return denied;
-    return json(api.cacheList());
+    return json(await simpleRoute());
   }
 
   if (url.pathname.startsWith("/api/cache/") && method === "DELETE") {
