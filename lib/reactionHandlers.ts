@@ -86,10 +86,16 @@ async function onReactionAdded({ event, client }: { event: ReactionEvent; client
   }
 
   const vote = UP_REACTIONS.has(normReaction) ? 1 : DOWN_REACTIONS.has(normReaction) ? -1 : 0;
-  if (vote !== 0) {
-    db.recordFeedback(event.item.ts, event.user, vote);
-    log.info("feedback", `vote=${vote} ts=${event.item.ts} user=${event.user}`);
-  }
+  if (vote === 0) return;
+
+  // A vote is a verdict on one of Orry's answers, not on whatever message the
+  // reaction landed on. Slack sends the author as item_user; fall back to a
+  // lookup only when it is missing, and stay quiet if we cannot tell.
+  const author = event.item_user || (await messageAuthor(client, channel, event.item.ts));
+  if (!author || author !== config.slack.botUserId) return;
+
+  db.recordFeedback(event.item.ts, event.user, vote);
+  log.info("feedback", `vote=${vote} ts=${event.item.ts} user=${event.user}`);
 }
 
 async function onReactionRemoved({ event }: { event: ReactionEvent }): Promise<void> {
