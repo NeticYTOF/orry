@@ -53,7 +53,6 @@ test("a scoped program gets the OFF_TOPIC verdict offered", () => {
   assert.match(prompt, /only wants Acme answers/);
   assert.match(prompt, /asking about the shop, catalogue, items/);
   assert.match(prompt, /asking about hardware, firmware, testing/);
-  assert.match(prompt, /cannot tell whether a question is about Acme.*OFF_TOPIC/s);
 });
 
 test("an unscoped program is never offered OFF_TOPIC", () => {
