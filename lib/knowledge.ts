@@ -471,11 +471,6 @@ function sourceEligibility(source: SourceRecord) {
   };
 }
 
-function displayNameForMemKey(key: string) {
-  const idx = String(key).indexOf("::");
-  return idx === -1 ? String(key) : String(key).slice(0, idx);
-}
-
 function recordLink(label: string, url: string) {
   if (!label || !url) return;
   linkCache.set(String(label).toLowerCase(), url);
