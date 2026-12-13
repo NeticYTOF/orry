@@ -127,8 +127,19 @@ test("hosted loop end to end for Highway and Acme", async () => {
     lookup.answerOrChat = realAnswer2;
     intent.classifyIntent = realClassify;
   }
-  const ticket = db.getTicketByThreadTs("e2e-t2", "TE2E");
-  assert.ok(ticket, "escalation filed a ticket");
+  assert.equal(db.getTicketByThreadTs("e2e-t2", "TE2E"), null, "an unanswerable question files no ticket");
+  assert.equal(posts2.length, 0, "and stays silent");
+
+  // Tickets that already exist (history, dashboard) still run through the internal API; seed one directly.
+  const ticketId = db.createTicket({
+    programId: "e2e-hwy",
+    workspaceId: "TE2E",
+    channel: "C-E2E-HWY",
+    threadTs: "e2e-t2",
+    requesterId: "U-asker",
+    question: "can I get a private extension on my grant",
+  });
+  const ticket = db.getTicket(ticketId);
   assert.equal(ticket.program_id, "e2e-hwy");
 
   db.syncHelper({ programId: "e2e-hwy", userId: "U-helper", source: "manual" });

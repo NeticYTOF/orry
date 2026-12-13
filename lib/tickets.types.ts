@@ -82,20 +82,6 @@ export interface SlackError {
   data?: { error?: string };
 }
 
-export interface IncidentCheckOptions {
-  prog: Program | null;
-  programId: string;
-  question: string;
-  ticket: Ticket | null;
-  client: SlackClient;
-  channel: string;
-  threadTs: string;
-  requesterId: string;
-  resolvedWorkspaceId: string | null;
-  placeholder: string | null;
-  bypassIncidentMatch: boolean;
-}
-
 export interface TicketTransitionOptions {
   ticketId: number;
   actorId?: string | null;

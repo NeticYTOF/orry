@@ -749,13 +749,6 @@ test("a direct ping from either Slack event is answered once", async () => {
   const origMetric = db.recordMetric;
   const origGap = db.recordGap;
   const origClaim = db.claimMessage;
-  // Top-level help-channel messages open a support ticket (origin/main's
-  // ensureTopLevelHelpTicket). With the bare test client its Slack sync fails and
-  // records ticket_slack_sync_failure, which is not an eligibility metric, so the
-  // ticket side effect is stubbed out here.
-  const tickets = require("./tickets");
-  const savedEnsureTicket = tickets.ensureSupportTicket;
-  tickets.ensureSupportTicket = async () => null;
   let metrics: any[] = [],
     gaps: any[] = [],
     claims: any[] = [],
@@ -859,14 +852,13 @@ test("a direct ping from either Slack event is answered once", async () => {
     db.recordMetric = origMetric;
     db.recordGap = origGap;
     db.claimMessage = origClaim;
-    tickets.ensureSupportTicket = savedEnsureTicket;
     respond.respond = savedRespond;
     config.slack.botUserId = savedBot;
     config.slack.helpChannel = savedHelp;
   }
 });
 
-test("onAppMention in escalated thread answers ALWAYS", async () => {
+test("onAppMention in a help-channel thread answers ALWAYS", async () => {
   process.env.ORRY_DB_PATH = ":memory:";
   const db = require("./db");
   try {
@@ -879,7 +871,6 @@ test("onAppMention in escalated thread answers ALWAYS", async () => {
   config.slack.helpChannel = "C0HELP";
   const handlers = require("./handlers");
   const respond = require("./respond");
-  const tickets = require("./tickets");
   const programs = require("./programs");
   const savedRespond = respond.respond;
   const savedFor = programs.forChannel;
@@ -901,16 +892,6 @@ test("onAppMention in escalated thread answers ALWAYS", async () => {
   programs.forChannel = () => prog;
   programs.isHelpChannel = (ch: any) => ch === "C0HELP";
   try {
-    const client = { chat: { postMessage: async () => ({ ts: "card-1" }) } };
-    await tickets.escalateTicket({
-      program: prog,
-      channel: "C0HELP",
-      threadTs: "char-esc-1",
-      requesterId: "U1",
-      question: "help",
-      client,
-      workspaceId: "T1",
-    });
     await handlers.onAppMention({
       event: {
         ts: "char-esc-1.2",

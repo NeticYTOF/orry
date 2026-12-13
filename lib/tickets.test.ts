@@ -5,6 +5,23 @@ const assert = require("node:assert/strict");
 const db = require("./db") as unknown as TestDb;
 const tickets = require("./tickets") as unknown as TestTickets;
 
+// Fixture: a ticket that has been created and paged, built from the public
+// functions that remain now that escalateTicket is gone.
+async function escalateAndPage(options: Record<string, unknown> & { role?: string | null }) {
+  const ticket = await tickets.ensureSupportTicket({ ...options, paging: true });
+  if (!ticket) return null;
+  return (
+    tickets.markWaitingForHelper({
+      ticketId: ticket.id,
+      client: options.client,
+      program: options.program,
+      question: options.question,
+      role: options.role ?? null,
+      explicit: true,
+    }) || ticket
+  );
+}
+
 before(() => {
   db.close();
   db.open(":memory:");
@@ -29,7 +46,7 @@ test("escalateTicket creates a ticket in DB and builds card blocks", async () =>
     organizerChannel: "C-sprig-organizers",
   };
 
-  const ticket = await tickets.escalateTicket({
+  const ticket = await escalateAndPage({
     program: activeProg,
     channel: "C-sprig",
     threadTs: "thread-100",
@@ -54,7 +71,7 @@ test("escalateTicket creates a ticket in DB and builds card blocks", async () =>
 test("escalateTicket returns existing ticket if thread already escalated", async () => {
   const activeProg = { id: "sprig", name: "Sprig", posture: "active", helpChannel: "C-sprig" };
 
-  const first = await tickets.escalateTicket({
+  const first = await escalateAndPage({
     program: activeProg,
     channel: "C-sprig",
     threadTs: "thread-100",
@@ -62,7 +79,7 @@ test("escalateTicket returns existing ticket if thread already escalated", async
     question: "how do i solder the screen",
   });
 
-  const second = await tickets.escalateTicket({
+  const second = await escalateAndPage({
     program: activeProg,
     channel: "C-sprig",
     threadTs: "thread-100",
@@ -76,7 +93,7 @@ test("escalateTicket returns existing ticket if thread already escalated", async
 test("escalateTicket skips passive programs for unprompted tickets", async () => {
   const passiveProg = { id: "acme", name: "Acme", posture: "passive", helpChannel: "C-acme" };
 
-  const result = await tickets.escalateTicket({
+  const result = await escalateAndPage({
     program: passiveProg,
     channel: "C-acme",
     threadTs: "thread-passive-1",
@@ -132,7 +149,7 @@ test("escalation acknowledgement never names the program support identity", asyn
       organizerChannel: `C-org-${supportName}`,
       autoEscalate: true,
     };
-    await tickets.escalateTicket({
+    await escalateAndPage({
       program: prog,
       channel: `C-${supportName}`,
       threadTs: `thread-${supportName}`,
@@ -189,7 +206,7 @@ test("cross-program routing: Program A and Program B cards route strictly to the
     organizerChannel: "C-org-b",
   };
 
-  const ticketA = await tickets.escalateTicket({
+  const ticketA = await escalateAndPage({
     program: progA,
     channel: "C-help-a",
     threadTs: "t-a-1",
@@ -201,7 +218,7 @@ test("cross-program routing: Program A and Program B cards route strictly to the
   assert.ok(ticketA);
   assert.equal(ticketA.program_id, "prog-a");
 
-  const ticketB = await tickets.escalateTicket({
+  const ticketB = await escalateAndPage({
     program: progB,
     channel: "C-help-b",
     threadTs: "t-b-1",
@@ -253,7 +270,7 @@ test("never fall back to public help channel if no organizer channel is configur
     organizerChannel: null,
   };
 
-  const ticket = await tickets.escalateTicket({
+  const ticket = await escalateAndPage({
     program: progNoOrg,
     channel: "C-public-help",
     threadTs: "t-no-org",
@@ -294,7 +311,7 @@ test("never fall back to public help channel if delivery to organizer channel fa
     organizerChannel: "C-failing-org",
   };
 
-  const ticket = await tickets.escalateTicket({
+  const ticket = await escalateAndPage({
     program: progFailingOrg,
     channel: "C-public-help-2",
     threadTs: "t-fail-org",
@@ -347,7 +364,7 @@ test("multi-tenant routing contract: incoming help channel resolves program from
   db.claimProgramChannel({ workspaceId: "WS-H2", channelId: "C-H2-ORG", programId: "hosted-p2", kind: "organizer" });
   require("./programs").invalidate();
 
-  const ticket1 = await tickets.escalateTicket({
+  const ticket1 = await escalateAndPage({
     channel: "C-H1-HELP",
     threadTs: "t-h1",
     requesterId: "U-asker-h1",
@@ -360,7 +377,7 @@ test("multi-tenant routing contract: incoming help channel resolves program from
   assert.equal(ticket1.program_id, "hosted-p1");
   assert.equal(ticket1.workspace_id, "WS-H1");
 
-  const ticket2 = await tickets.escalateTicket({
+  const ticket2 = await escalateAndPage({
     channel: "C-H2-HELP",
     threadTs: "t-h2",
     requesterId: "U-asker-h2",
@@ -595,117 +612,6 @@ test("replyToTicket and addInternalNote: tenant isolation, in-thread replies, an
   assert.equal(notes[0].body, "Confidential investigative note");
 });
 
-test("incident-aware answering: a question matching an ACTIVE incident gets the known-issue reply instead of a ticket, and is tracked", async () => {
-  const incidents = require("./incidents");
-  db.saveProgram({ id: "inc-a", name: "IncA", helpChannel: "C-inc-a", channels: ["C-inc-a"] });
-  const detected = incidents.detectBursts({ programId: "inc-a" });
-  assert.deepEqual(detected.candidates, []);
-  db.handle()
-    .query(
-      "INSERT INTO program_incidents (program_id, title, status, started_at, created_at) VALUES (?, ?, 'confirmed', ?, ?)",
-    )
-    .run("inc-a", "checkout is failing for everyone", Date.now(), Date.now());
-
-  const posted = [];
-  const client = {
-    chat: {
-      postMessage: async (payload) => {
-        posted.push(payload);
-        return { ts: "1.0" };
-      },
-    },
-  };
-  const prog = {
-    id: "inc-a",
-    name: "IncA",
-    posture: "active",
-    helpChannel: "C-inc-a",
-    organizerChannel: "C-inc-a-org",
-  };
-
-  const result = await tickets.escalateTicket({
-    program: prog,
-    channel: "C-inc-a",
-    threadTs: "thread-inc-1",
-    requesterId: "U-affected",
-    question: "checkout keeps failing for me too",
-    client,
-  });
-
-  assert.equal(result, null);
-  assert.equal(posted.length, 1);
-  assert.match(posted[0].text, /aware of an issue/);
-  assert.equal(db.getTicketByThreadTs("thread-inc-1"), null);
-
-  const inc = incidents.listIncidents("inc-a", "confirmed")[0];
-  const reports = incidents.affectedReports(inc.id);
-  assert.equal(reports.length, 1);
-  assert.equal(reports[0].requester_id, "U-affected");
-});
-
-test("incident-aware answering never applies to bypassIncidentMatch (sensitive) escalations", async () => {
-  const incidents = require("./incidents");
-  db.saveProgram({ id: "inc-b", name: "IncB", helpChannel: "C-inc-b", channels: ["C-inc-b"] });
-  db.handle()
-    .query(
-      "INSERT INTO program_incidents (program_id, title, status, started_at, created_at) VALUES (?, ?, 'confirmed', ?, ?)",
-    )
-    .run("inc-b", "payment processing is down", Date.now(), Date.now());
-
-  const client = { chat: { postMessage: async () => ({ ts: "1.0" }) } };
-  const prog = {
-    id: "inc-b",
-    name: "IncB",
-    posture: "active",
-    helpChannel: "C-inc-b",
-    organizerChannel: "C-inc-b-org",
-  };
-
-  const ticket = await tickets.escalateTicket({
-    program: prog,
-    channel: "C-inc-b",
-    threadTs: "thread-inc-2",
-    requesterId: "U-sensitive",
-    question: "my payment processing account got locked, need help",
-    client,
-    bypassIncidentMatch: true,
-  });
-
-  assert.ok(ticket);
-  assert.equal(ticket.program_id, "inc-b");
-});
-
-test("incident_mode = NORMAL_TICKET opts a program out of incident-aware answering entirely", async () => {
-  const incidents = require("./incidents");
-  db.saveProgram({
-    id: "inc-c",
-    name: "IncC",
-    helpChannel: "C-inc-c",
-    channels: ["C-inc-c"],
-    incidentMode: "NORMAL_TICKET",
-  });
-  require("./programs").invalidate();
-  db.handle()
-    .query(
-      "INSERT INTO program_incidents (program_id, title, status, started_at, created_at) VALUES (?, ?, 'confirmed', ?, ?)",
-    )
-    .run("inc-c", "login is broken for everyone", Date.now(), Date.now());
-
-  const client = { chat: { postMessage: async () => ({ ts: "1.0" }) } };
-  const prog = require("./programs").get("inc-c");
-
-  const ticket = await tickets.escalateTicket({
-    program: prog,
-    channel: "C-inc-c",
-    threadTs: "thread-inc-3",
-    requesterId: "U-normal",
-    question: "login is broken for me too",
-    client,
-  });
-
-  assert.ok(ticket);
-});
-
 test("the public acknowledgement carries a Resolve button and its ts is stored on the ticket", async () => {
   const posted = [];
   const client = {
@@ -724,7 +630,7 @@ test("the public acknowledgement carries a Resolve button and its ts is stored o
     organizerChannel: "C-pub-a-org",
   };
 
-  const ticket = await tickets.escalateTicket({
+  const ticket = await escalateAndPage({
     program: prog,
     channel: "C-pub-a",
     threadTs: "thread-pub-1",
@@ -749,7 +655,7 @@ test("publicResolveTicket: the requester can resolve their own ticket, a random 
     helpChannel: "C-pub-b",
     organizerChannel: "C-pub-b-org",
   };
-  const ticket = await tickets.escalateTicket({
+  const ticket = await escalateAndPage({
     program: prog,
     channel: "C-pub-b",
     threadTs: "thread-pub-2",
@@ -773,7 +679,7 @@ test("publicResolveTicket: a helper of the program (not the requester) can also 
   require("./programs").invalidate();
   const client = { chat: { postMessage: async () => ({ ts: "1.0" }), update: async () => ({}) } };
   const prog = require("./programs").get("pub-c");
-  const ticket = await tickets.escalateTicket({
+  const ticket = await escalateAndPage({
     program: prog,
     channel: "C-pub-c",
     threadTs: "thread-pub-3",
@@ -796,7 +702,7 @@ test("publicResolveTicket is idempotent on an already-resolved ticket", async ()
     helpChannel: "C-pub-d",
     organizerChannel: "C-pub-d-org",
   };
-  const ticket = await tickets.escalateTicket({
+  const ticket = await escalateAndPage({
     program: prog,
     channel: "C-pub-d",
     threadTs: "thread-pub-4",
@@ -823,7 +729,7 @@ test("publicTicketsEnabled = false skips ticket creation from the help channel b
   require("./programs").invalidate();
   const prog = require("./programs").get("notix");
 
-  const result = await tickets.escalateTicket({
+  const result = await escalateAndPage({
     program: prog,
     channel: "C-notix",
     threadTs: "thread-notix-1",
@@ -1133,7 +1039,7 @@ test("ticketCreationAllowed (via getOrCreate) vs escalateTicket combos", async (
       workspaceId: "WS-CHAR",
     });
     assert.equal(!!g, c.expectGoc, `getOrCreate ${c.name}`);
-    const e = await tickets.escalateTicket({
+    const e = await escalateAndPage({
       program: c.prog,
       channel: c.channel,
       threadTs: `char-combo-${c.name}-e`,
@@ -1255,7 +1161,7 @@ test("escalate on snoozed returns early with no wake", async () => {
   });
   db.snoozeTicket(id, Date.now() + 60000);
   assert.equal(db.getTicket(id).status, "snoozed");
-  const out = await tickets.escalateTicket({
+  const out = await escalateAndPage({
     program: prog,
     channel: "C-char",
     threadTs: "char-snooze-early-1",
@@ -1591,7 +1497,7 @@ test("a failed Slack card sync records ticket_slack_sync_failure and never block
     autoEscalate: true,
   };
   db.syncHelper({ programId: "sync-fail", userId: "U-sf-helper", source: "manual" });
-  const t = await tickets.escalateTicket({
+  const t = await escalateAndPage({
     program: prog,
     channel: "C-sf",
     threadTs: "sf-thread-1",
@@ -1647,7 +1553,7 @@ test("resolve then reopen reconciles card, requester thread, and reaction contro
     helpChannel: "C-cycle",
     organizerChannel: "C-cycle-org",
   };
-  const ticket = await tickets.escalateTicket({
+  const ticket = await escalateAndPage({
     program: prog,
     channel: "C-cycle",
     threadTs: "cycle-thread",
@@ -1729,7 +1635,7 @@ test("concurrent escalation keeps one canonical organizer card", async () => {
     organizerChannel: "C-race-org",
   };
   const results = await Promise.all([
-    tickets.escalateTicket({
+    escalateAndPage({
       program,
       channel: "C-race",
       threadTs: "race-thread",
@@ -1737,7 +1643,7 @@ test("concurrent escalation keeps one canonical organizer card", async () => {
       question: "help",
       client,
     }),
-    tickets.escalateTicket({
+    escalateAndPage({
       program,
       channel: "C-race",
       threadTs: "race-thread",
@@ -1971,7 +1877,7 @@ test("[epoch] 5 ordinary follow-ups on the same ticket produce exactly one ping"
   const program = pingHelper("epoch-5x", ["U-HELPER"]);
 
   for (let i = 0; i < 5; i += 1) {
-    await tickets.escalateTicket({
+    await escalateAndPage({
       program,
       channel: "C-epoch-5x",
       threadTs: "t-epoch-5x",
@@ -1999,7 +1905,7 @@ test("[epoch] two near-simultaneous ungrounded messages produce exactly one ping
   const program = pingHelper("epoch-concurrent", ["U-HELPER"]);
 
   await Promise.all([
-    tickets.escalateTicket({
+    escalateAndPage({
       program,
       channel: "C-epoch-concurrent",
       threadTs: "t-epoch-concurrent",
@@ -2007,7 +1913,7 @@ test("[epoch] two near-simultaneous ungrounded messages produce exactly one ping
       question: "help 1",
       client,
     }),
-    tickets.escalateTicket({
+    escalateAndPage({
       program,
       channel: "C-epoch-concurrent",
       threadTs: "t-epoch-concurrent",
@@ -2033,7 +1939,7 @@ test("[epoch] resolved then a normal follow-up reopens the ticket but does not a
   };
   const program = pingHelper("epoch-resolved", ["U-HELPER"]);
 
-  const ticket = await tickets.escalateTicket({
+  const ticket = await escalateAndPage({
     program,
     channel: "C-epoch-resolved",
     threadTs: "t-epoch-resolved",
@@ -2066,7 +1972,7 @@ test("[epoch] an explicit reopen does not ping until the routing lifecycle actua
   };
   const program = pingHelper("epoch-reopen", ["U-HELPER"]);
 
-  const ticket = await tickets.escalateTicket({
+  const ticket = await escalateAndPage({
     program,
     channel: "C-epoch-reopen",
     threadTs: "t-epoch-reopen",
@@ -2101,7 +2007,7 @@ test("[epoch] a declined helper hands off to exactly one next eligible helper", 
   helperRoute.recordResolution({ programId: "epoch-decline", userId: "U-FIRST", category: "general_support" });
   helperRoute.recordResolution({ programId: "epoch-decline", userId: "U-SECOND", category: "general_support" });
 
-  const ticket = await tickets.escalateTicket({
+  const ticket = await escalateAndPage({
     program,
     channel: "C-epoch-decline",
     threadTs: "t-epoch-decline",
@@ -2140,7 +2046,7 @@ test("[epoch] a helper already replying in the thread gets zero new automated pi
   };
   const program = pingHelper("epoch-replied", ["U-HELPER", "U-OTHER"]);
 
-  const ticket = await tickets.escalateTicket({
+  const ticket = await escalateAndPage({
     program,
     channel: "C-epoch-replied",
     threadTs: "t-epoch-replied",
@@ -2152,7 +2058,7 @@ test("[epoch] a helper already replying in the thread gets zero new automated pi
 
   tickets.noteThreadActivity({ channel: "C-epoch-replied", threadTs: "t-epoch-replied", userId: "U-OTHER", client });
 
-  await tickets.escalateTicket({
+  await escalateAndPage({
     program,
     channel: "C-epoch-replied",
     threadTs: "t-epoch-replied",
@@ -2183,7 +2089,7 @@ test("[epoch] the Slack handler firing twice for one event still yields one ping
   const eventTs = "1234567890.000100";
   const runHandlerOnce = async () => {
     if (!db.claimMessage(eventTs, "C-epoch-dup-event")) return;
-    await tickets.escalateTicket({
+    await escalateAndPage({
       program,
       channel: "C-epoch-dup-event",
       threadTs: "t-epoch-dup-event",
@@ -2211,7 +2117,7 @@ test("[epoch] the requester's own explicit @mention of a roster helper suppresse
   };
   const program = pingHelper("epoch-explicit-mention", ["UHELPER1"]);
 
-  await tickets.escalateTicket({
+  await escalateAndPage({
     program,
     channel: "C-epoch-explicit-mention",
     threadTs: "t-epoch-explicit-mention",
@@ -2241,7 +2147,7 @@ test("[epoch] a muted thread never pings, even across repeated escalation retrie
 
   db.muteThread("t-epoch-muted", "C-epoch-muted");
   for (let i = 0; i < 3; i += 1) {
-    await tickets.escalateTicket({
+    await escalateAndPage({
       program,
       channel: "C-epoch-muted",
       threadTs: "t-epoch-muted",
@@ -2561,7 +2467,7 @@ test("[epoch] a taken-over thread with a ticket never pings on escalation retrie
   const program = pingHelper("epoch-takeover-ticket", ["UHELPER5"]);
   db.markTakeover("t-epoch-takeover-ticket", "C-epoch-takeover-ticket", "UHELPER5");
   for (let i = 0; i < 3; i += 1) {
-    await tickets.escalateTicket({
+    await escalateAndPage({
       program,
       channel: "C-epoch-takeover-ticket",
       threadTs: "t-epoch-takeover-ticket",

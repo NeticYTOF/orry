@@ -134,8 +134,7 @@ interface SeedSummary {
 }
 
 // Builds one ticket's row and timeline the way the live code would have
-// written them (see lib/tickets.ts, lib/resolutionWatcher.ts and
-// lib/ticketBackfill.ts for the shapes).
+// written them (see lib/tickets.ts and lib/resolutionWatcher.ts for the shapes).
 class TicketStory {
   fields: Record<string, unknown>;
   events: SeedEvent[] = [];

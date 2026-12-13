@@ -148,33 +148,8 @@ function escapeSlack(text: string) {
     .replace(/>/g, "&gt;");
 }
 
-const ASK_HELPER_ACTION = "orry_ask_helper";
-
-interface BlocksOptions {
-  program?: ProgramLike | null;
-  channel?: string | null;
-  threadTs?: string | null;
-}
-
-// The "Ask a helper" button is added only when the program has a help channel
-// and the caller passes where the answer lives. Callers that pass nothing get
-// the plain section, as before.
-function blocksFor(text: string, options: BlocksOptions = {}): ReplyBlock[] {
-  const blocks: ReplyBlock[] = [{ type: "section", text: { type: "mrkdwn", text } }];
-  if (options.program?.helpChannel && options.channel && options.threadTs) {
-    blocks.push({
-      type: "actions",
-      elements: [
-        {
-          type: "button",
-          text: { type: "plain_text", text: "Ask a helper" },
-          action_id: ASK_HELPER_ACTION,
-          value: `${options.channel}|${options.threadTs}`,
-        },
-      ],
-    });
-  }
-  return blocks;
+function blocksFor(text: string): ReplyBlock[] {
+  return [{ type: "section", text: { type: "mrkdwn", text } }];
 }
 
 function postThinking(client: SlackClient, channel: string, threadTs: string, program: ProgramLike | null = null) {
@@ -460,7 +435,6 @@ function logDelete(channel: string, ts: string): void {
 }
 
 export = {
-  ASK_HELPER_ACTION,
   escapeSlack,
   plainDashes,
   plainDashesInBlocks,

@@ -636,24 +636,6 @@ async function handleApi(req: Request): Promise<Response | null> {
     return json(await api.slackChannels());
   }
 
-  const historyImportRoute = url.pathname.match(/^\/internal(?:\/v1)?\/programs\/([^/]+)\/history-import$/);
-  if (historyImportRoute && (method === "GET" || method === "POST")) {
-    const gate = api.internalAuth(req);
-    if (!gate.ok) return json(gate.body, gate.status);
-    const programId = decodeURIComponent(historyImportRoute[1]);
-    const result =
-      method === "GET" ? api.internalHistoryImportProgress(programId) : api.internalHistoryImportStart(programId);
-    const status =
-      result.error === "unknown program"
-        ? 404
-        : result.error === "Slack client unavailable"
-          ? 503
-          : result.error
-            ? 400
-            : 200;
-    return json(result, status);
-  }
-
   if (url.pathname.startsWith("/internal/v1/")) {
     const gate = api.internalAuth(req);
     if (!gate.ok) return json(gate.body, gate.status);

@@ -86,7 +86,6 @@ export interface TestTickets {
   closeTicket(...args: unknown[]): TestActionResult;
   declineAssignment(...args: unknown[]): TestActionResult;
   ensureSupportTicket(...args: unknown[]): Promise<Ticket | null>;
-  escalateTicket(...args: unknown[]): Promise<Ticket | null>;
   getOrCreateOpenTicket(...args: unknown[]): Ticket | null;
   getOrganizerChannel(...args: unknown[]): string | null;
   handOffToHelper(...args: unknown[]): Promise<Ticket | string | null>;
@@ -208,10 +207,4 @@ export interface TestResolutionWatcher {
   drainBacklog(...args: unknown[]): Promise<{ judged?: number; reason?: string }>;
   judgeTicket(...args: unknown[]): Promise<{ result?: { ok?: boolean }; reason?: string }>;
   sweepStale(...args: unknown[]): Promise<{ judged: number }>;
-}
-
-export interface TestBackfill {
-  importProgram(...args: unknown[]): Promise<unknown>;
-  getProgress(...args: unknown[]): TestRow;
-  stop(...args: unknown[]): void;
 }
