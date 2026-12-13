@@ -1036,15 +1036,6 @@ function validateSyncChannelRoles(
   };
 }
 
-function sourceNamesFromContextLegacy(context: string): string[] {
-  const names: string[] = [];
-  for (const line of String(context || "").split("\n")) {
-    const match = line.match(/^###\s+(.+?)\s*$/);
-    if (match && !names.includes(match[1])) names.push(match[1]);
-  }
-  return names;
-}
-
 function testQuestionExpectedAction({
   program,
   role,
