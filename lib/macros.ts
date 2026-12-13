@@ -1,5 +1,11 @@
 import db = require("./db");
 import audit = require("./audit");
+const wait = require("./waitTime");
+const retrieve = require("./retrieve");
+const { isAdmin } = require("./config");
+const tickets = require("./tickets");
+const programs = require("./programs");
+const slackMessages = require("./slackMessages");
 
 interface Row {
   id?: number;
@@ -134,7 +140,6 @@ function contextValuesFor({
   if (!ticket || !ticket.program_id) {
     return { ...values, queue_depth: "", typical_wait: "a little while", position: "" };
   }
-  const wait = require("./waitTime");
   const category = ticket.category || null;
   const estimate = wait.estimate({ programId: ticket.program_id, category, ticketId: ticket.id });
   const queuePosition = wait.queuePosition(ticket.program_id, ticket.id, category);
@@ -317,7 +322,6 @@ function remove(id: number, actorId: string | null = null): Row {
 }
 
 function scoreMacro(macro: Row, qterms: Set<string>): Row {
-  const retrieve = require("./retrieve");
   const hay = new Set(
     retrieve.tokenize(`${macro.trigger} ${macro.name} ${macro.description || ""} ${macro.content}`.slice(0, 500)),
   );
@@ -345,7 +349,6 @@ function suggestFor({
 }): Row[] {
   const enabled = list(programId, { enabledOnly: true });
   if (!question || enabled.length === 0) return [];
-  const retrieve = require("./retrieve");
   const qterms = new Set<string>(retrieve.tokenize(question));
   if (qterms.size === 0) return [];
   return enabled
@@ -356,7 +359,6 @@ function suggestFor({
 }
 
 function actorRole(programId: string, actorId: string): string | null {
-  const { isAdmin } = require("./config");
   if (isAdmin(actorId)) return "admin";
   if (db.isHelper(programId, actorId)) return "helper";
   return null;
@@ -364,7 +366,6 @@ function actorRole(programId: string, actorId: string): string | null {
 
 function applySendTransition(macro: Row, ticketId: number, actorId: string, client: unknown): Row {
   if (macro.on_send_transition === "resolved") {
-    const tickets = require("./tickets");
     return tickets.resolveTicket({
       ticketId,
       actorId,
@@ -404,12 +405,10 @@ async function send({
   if (!role) return { error: "actor is not a helper of this program" };
   if (allowed && !allowed.includes(role)) return { error: `macro requires role: ${allowed.join("/")}` };
 
-  const programs = require("./programs");
   const text = interpolate(
     macro.content,
     contextValuesFor({ ticket, program: programs.get(ticket.program_id), actorId }),
   );
-  const tickets = require("./tickets");
   const sent = await tickets.replyToTicket({
     ticketId,
     authorId: actorId,
@@ -476,7 +475,6 @@ async function sendToThread({
   if (!role) return { error: "actor is not a helper of this program" };
   if (allowed && !allowed.includes(role)) return { error: `macro requires role: ${allowed.join("/")}` };
 
-  const wait = require("./waitTime");
   const requesterId = await threadStarter(client, channel, threadTs);
   const text = interpolate(macro.content, {
     ...valuesFor({ program, actorId }),
@@ -487,7 +485,7 @@ async function sendToThread({
   });
   let res;
   try {
-    res = await require("./slackMessages").sendProgramMessage({ client, program, channel, threadTs, text });
+    res = await slackMessages.sendProgramMessage({ client, program, channel, threadTs, text });
   } catch (e: any) {
     return { error: e.message };
   }
