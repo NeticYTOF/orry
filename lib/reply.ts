@@ -1,4 +1,5 @@
 const knowledge = require("./knowledge");
+const { stripThinkBlocks } = require("./textCleanup");
 const log = require("./log");
 const { config } = require("./config");
 
@@ -166,11 +167,7 @@ function stripReasoning(text: string) {
   if (!text) return "";
   let clean = String(text);
 
-  clean = clean
-    .replace(/<(?:think|thinking|thought|scratchpad)>[\s\S]*?<\/(?:think|thinking|thought|scratchpad)>/gi, "")
-    .replace(/^[\s\S]*?<\/(?:think|thinking|thought|scratchpad)>/gi, "")
-    .replace(/<(?:think|thinking|thought|scratchpad)>[\s\S]*$/gi, "")
-    .trim();
+  clean = stripThinkBlocks(clean);
 
   while (true) {
     const next = clean

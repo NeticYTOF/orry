@@ -1,5 +1,5 @@
 const { config, requireGroundedAnswer } = require("./config");
-const { stripChannelMentions } = require("./channelText");
+const { stripChannelMentions, stripThinkBlocks } = require("./textCleanup");
 const programs = require("./programs");
 const llm = require("./llm");
 const grounding = require("./grounding");
@@ -313,11 +313,7 @@ function sanitizeAnswer(text: string) {
   if (!text) return "";
   let clean = stripLeadingSafety(text);
 
-  clean = clean
-    .replace(/<(?:think|thinking|thought|scratchpad)>[\s\S]*?<\/(?:think|thinking|thought|scratchpad)>/gi, "")
-    .replace(/^[\s\S]*?<\/(?:think|thinking|thought|scratchpad)>/gi, "")
-    .replace(/<(?:think|thinking|thought|scratchpad)>[\s\S]*$/gi, "")
-    .trim();
+  clean = stripThinkBlocks(clean);
 
   clean = clean.replace(/^<(?:a\s+|the\s+|exact\s+)[^>\n]+>\s*/i, "").trim();
   const produceQuotedMatch = clean.match(
