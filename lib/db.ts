@@ -1861,22 +1861,8 @@ function recordAuditEvent({
   return res.changes > 0 ? Number(res.lastInsertRowid) : null;
 }
 
-function optOutOfHelpInvites(programId: string, userId: string) {
-  query("INSERT OR IGNORE INTO help_invite_optouts (program_id, user_id, left_at) VALUES (?, ?, ?)").run(
-    programId,
-    userId,
-    now(),
-  );
-}
-
-function hasHelpInviteOptedOut(programId: string, userId: string): boolean {
-  return Boolean(
-    query("SELECT 1 FROM help_invite_optouts WHERE program_id = ? AND user_id = ?").get(programId, userId),
-  );
-}
-
-// One welcome DM per member per program, even when Slack redelivers the join.
-function claimWelcomeDm(programId: string, userId: string): boolean {
+// One welcome per member per program, even when Slack redelivers the join.
+function claimWelcome(programId: string, userId: string): boolean {
   const changes = query("INSERT OR IGNORE INTO welcome_dms (program_id, user_id, sent_at) VALUES (?, ?, ?)").run(
     programId,
     userId,
@@ -2109,9 +2095,7 @@ export = {
   addTicketNote,
   listTicketNotes,
   recordAuditEvent,
-  optOutOfHelpInvites,
-  hasHelpInviteOptedOut,
-  claimWelcomeDm,
+  claimWelcome,
   listAuditEvents,
   syncHelper,
   removeHelper,

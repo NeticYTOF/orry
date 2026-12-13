@@ -168,31 +168,29 @@ test("a new member of the configured main channel is invited to help, but test/h
       name: "Auto Help Test",
       channels: ["C-AUTO-MAIN", "C-AUTO-TEST"],
       helpChannel: "C-AUTO-HELP",
-      autoInviteToHelp: true,
     },
   });
 
   const invites: any[] = [];
-  const dms: any[] = [];
+  const greetings: any[] = [];
   const client = {
     conversations: { invite: async (args: any) => void invites.push(args) },
-    chat: { postMessage: async (args: any) => void dms.push(args) },
+    chat: { postEphemeral: async (args: any) => void greetings.push(args) },
   };
   try {
     await commands.onMemberJoined({ event: { channel: "C-AUTO-MAIN", user: "U-NEW" }, client });
     await commands.onMemberJoined({ event: { channel: "C-AUTO-TEST", user: "U-TEST" }, client });
     await commands.onMemberJoined({ event: { channel: "C-AUTO-HELP", user: "U-HELP" }, client });
 
-    assert.deepEqual(invites, [{ channel: "C-AUTO-HELP", users: "U-NEW" }]);
-    assert.equal(dms.length, 1, "only the primary channel greets a new member");
-    assert.equal(dms[0].channel, "U-NEW", "the welcome goes to the member, not the channel");
-    assert.match(dms[0].text, /welcome to Auto Help Test/);
-    assert.match(dms[0].text, /C-AUTO-HELP|the help channel/);
+    assert.deepEqual(invites, [], "a join no longer invites anyone to the help channel");
+    assert.equal(greetings.length, 1, "only the primary channel greets a new member");
+    assert.equal(greetings[0].channel, "C-AUTO-MAIN", "the greeting lands in the channel they joined");
+    assert.equal(greetings[0].user, "U-NEW", "and only that member sees it");
+    assert.match(greetings[0].text, /welcome to Auto Help Test/);
+    assert.match(greetings[0].text, /C-AUTO-HELP|the help channel/);
 
-    commands.onMemberLeft({ event: { channel: "C-AUTO-HELP", user: "U-NEW" } });
     await commands.onMemberJoined({ event: { channel: "C-AUTO-MAIN", user: "U-NEW" }, client });
-    assert.deepEqual(invites, [{ channel: "C-AUTO-HELP", users: "U-NEW" }]);
-    assert.equal(dms.length, 1, "a redelivered join does not send a second welcome");
+    assert.equal(greetings.length, 1, "a redelivered join does not greet them twice");
   } finally {
     channelPolicy.resolve = originalResolve;
   }
@@ -255,7 +253,6 @@ test("every registered command has its ephemeral replies de-dashed", async () =>
 
   assert.equal(sent[0].text, "the price, 11,400 px");
   assert.ok(Object.keys(registered).length > 0, "register() bound no commands");
-  assert.equal(registeredEvents.member_left_channel, commands.onMemberLeft);
 });
 
 test("REGISTRY: slash defs and Bolt bindings cover each other", () => {

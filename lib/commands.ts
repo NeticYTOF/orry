@@ -60,10 +60,6 @@ interface MemberJoinedArgs {
   body?: { team_id?: string };
   client?: SlackClient;
 }
-interface MemberLeftArgs {
-  event: { channel?: string; user?: string; team?: string };
-  body?: { team_id?: string };
-}
 interface AppLike {
   command(name: string, handler: unknown): void;
   action(name: string | RegExp, handler: unknown): void;
@@ -621,33 +617,16 @@ async function onMemberJoined({ event, body, client }: MemberJoinedArgs): Promis
   // (a test channel, the help channel) is not.
   if (role !== "main" || !program || program.channels?.[0] !== channel) return;
 
-  if (db.claimWelcomeDm(program.id, user)) {
+  // Greeted in the channel they joined, visible only to them. An ephemeral is
+  // only delivered to a member who is present at the time and is not persisted,
+  // so someone who joins and immediately closes Slack may never see it.
+  if (db.claimWelcome(program.id, user)) {
     try {
-      await client.chat.postMessage({ channel: user, text: welcomeText(program) });
+      await client.chat.postEphemeral({ channel, user, text: welcomeText(program) });
     } catch (error: unknown) {
-      log.warn("commands", `could not send the welcome DM to ${user}: ${errorMessage(error)}`);
+      log.warn("commands", `could not greet ${user} in ${channel}: ${errorMessage(error)}`);
     }
   }
-
-  if (!program.autoInviteToHelp || !program.helpChannel) return;
-  if (db.hasHelpInviteOptedOut(program.id, user)) return;
-
-  try {
-    await client.conversations.invite({ channel: program.helpChannel, users: user });
-  } catch (error: unknown) {
-    const message = errorMessage(error) || "unknown error";
-    if (!message.includes("already_in_channel")) {
-      log.warn("commands", `could not invite a new ${program.name} member to its help channel: ${message}`);
-    }
-  }
-}
-
-function onMemberLeft({ event, body }: MemberLeftArgs): void {
-  const { channel, user } = event || {};
-  if (!channel || !user) return;
-
-  const { program, role } = require("./channelPolicy").resolve(channel, body?.team_id || event.team || null);
-  if (role === "help" && program?.helpChannel === channel) db.optOutOfHelpInvites(program.id, user);
 }
 
 const programs = require("./programs") as {
@@ -841,7 +820,6 @@ function register(app: AppLike): void {
   app.shortcut(brand.id("teach_thread"), adminOnlyShortcut(teachThreadShortcut));
 
   app.event("member_joined_channel", onMemberJoined);
-  app.event("member_left_channel", onMemberLeft);
 
   home.register(app);
 }
@@ -867,7 +845,6 @@ export = {
   parseId,
   parseForgetInput,
   onMemberJoined,
-  onMemberLeft,
   welcomeText,
   get WELCOME() {
     return welcomeText();
