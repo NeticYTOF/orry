@@ -7,6 +7,7 @@ const THINKING = "_thinking..._";
 const STREAM_UPDATE_MS = 350;
 
 const programs = require("./programs");
+const outboundLog = require("./outboundLog");
 import type { Program, ProgramSource, SlackClient } from "./types";
 
 type ProgramLike = Partial<Program> & { id?: string };
@@ -374,7 +375,7 @@ function logAnswerUpdate(
   blocks: ReplyBlock[] | undefined,
 ): void {
   try {
-    require("./outboundLog").recordUpdate({
+    outboundLog.recordUpdate({
       programId: program && typeof program.id === "string" ? program.id : null,
       channel,
       ts,
@@ -430,7 +431,7 @@ async function discardPlaceholder(
 
 function logDelete(channel: string, ts: string): void {
   try {
-    require("./outboundLog").recordDelete({ channel, ts, source: "placeholder_discard" });
+    outboundLog.recordDelete({ channel, ts, source: "placeholder_discard" });
   } catch (_error: unknown) {}
 }
 
