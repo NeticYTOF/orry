@@ -257,7 +257,7 @@ noted. Access still depends on channel role and the global admin/helper roster.
 
 | Command | Access | Behavior |
 | --- | --- | --- |
-| `/orry [question]` | Anyone in main/help/DM | Returns a private answer; `/orry help` lists available commands. |
+| `/orry [question]` | Anyone in main/help/DM | Returns a private answer. |
 | `/orry-sources` | Anyone | Lists the active program's configured sources and last refresh. |
 | `/orry-stats` | Anyone | Shows answer, cache, feedback, and latency metrics. |
 | `/orry-check <github_repo_url>` | Anyone | Inspects a public GitHub repository and formats a readiness report. |

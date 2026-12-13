@@ -31,7 +31,7 @@ const COMMANDS: readonly CommandDefinition[] = Object.freeze([
     surface: "slash",
     permission: "anyone",
     channelRoles: ["main", "help", "dm"],
-    usage: "[question] | help",
+    usage: "[question]",
     description: "Private answer — help without cluttering the channel",
     handlerKey: "ask",
   },

@@ -248,36 +248,12 @@ test("every registered command has its ephemeral replies de-dashed", async () =>
   assert.equal(registeredEvents.member_left_channel, commands.onMemberLeft);
 });
 
-test("/orry help returns the actor's filtered runtime command list", async () => {
-  const responses: any[] = [];
-  await commands.askCommand({
-    command: { text: "help", user_id: "U0RANDOM", channel_id: "C1" },
-    ack: async () => {},
-    respond: async (payload: any) => responses.push(payload),
-  });
-
-  assert.match(responses[0].text, /\/orry-sources/);
-  assert.doesNotMatch(responses[0].text, /\/orry-teach/);
-});
-
-test("REGISTRY: slash defs, CAPABILITIES, and Bolt bindings cover each other", () => {
+test("REGISTRY: slash defs and Bolt bindings cover each other", () => {
   const brand = require("./brand");
-  const capabilities = require("./capabilities");
   const commandRegistry = require("./commandRegistry");
 
   const slashDefs = commandRegistry.COMMANDS.filter((c: any) => c.surface === "slash" || c.surface === "both");
   const suffixOf = (def: any) => (def.name === "ask" ? "" : def.name);
-
-  const capabilitySuffixes = new Set(capabilities.CAPABILITIES.map((c: any) => c.suffix));
-  for (const def of slashDefs) {
-    assert.ok(capabilitySuffixes.has(suffixOf(def)), `/${def.name} has no CAPABILITIES entry`);
-  }
-  for (const suffix of capabilitySuffixes) {
-    assert.ok(
-      slashDefs.some((d: any) => suffixOf(d) === suffix),
-      `CAPABILITIES suffix ${JSON.stringify(suffix)} has no registry def`,
-    );
-  }
 
   const bound: any[] = [];
   const app = {
