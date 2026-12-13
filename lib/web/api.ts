@@ -8,6 +8,7 @@ const log = require("../log");
 const config = require("../config").config;
 const { probe } = require("../probe");
 const { coverageStats, relativeTime } = require("../stats");
+const { publicSourceUrl } = require("./sourceUrl");
 import type { Program, ProgramSource, SlackClient, Ticket } from "../types";
 
 interface LearnedFactRow {
@@ -551,20 +552,6 @@ function sourceHealthShape(source: SourceRow): ApiResponse {
     exactClaimsAllowed: health.exactClaimsAllowed,
     eligible: health.eligible,
   };
-}
-
-function publicSourceUrl(value: unknown): string | null {
-  if (!value) return null;
-  try {
-    const url = new URL(String(value));
-    url.username = "";
-    url.password = "";
-    url.search = "";
-    url.hash = "";
-    return url.toString();
-  } catch (_) {
-    return String(value).split(/[?#]/, 1)[0];
-  }
 }
 
 function scopedSources(programId: string): ProgramSource[] | null {
