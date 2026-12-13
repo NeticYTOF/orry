@@ -54,8 +54,7 @@ test("a classifier that is down is silence unless the message is addressed and q
   }
 });
 
-test("an addressed question-shaped message is answered only when topical, and ambient is not", async () => {
-  const offTopic = { verdict: intent.OFF_TOPIC, directedAtHuman: false };
+test("classifier down: an addressed question is answered only when topical, and ambient is not", async () => {
   const recipe = "give me a chocolate chip cookie recipe";
   const grant = await engagement.classify({
     message: "how do i get my grant code",
@@ -66,12 +65,27 @@ test("an addressed question-shaped message is answered only when topical, and am
   assert.equal(grant.engage, true);
   assert.equal(grant.intent, "addressed_general_request");
   assert.equal(grant.source, "shape");
-  assert.equal((await gate(recipe, "main", true, offTopic)).proceed, false);
-  assert.equal((await gate(recipe, "main", false, offTopic)).proceed, false);
-  assert.equal((await gate("how do i get my grant code", "main", true, offTopic)).proceed, true);
-  assert.equal((await gate("my submission broke?", "main", true, offTopic)).proceed, true);
-  assert.equal((await gate("ok", "main", true, offTopic)).proceed, false);
-  assert.equal((await gate("thanks!", "main", true, offTopic)).proceed, false);
+  assert.equal((await gate(recipe, "main", true, null)).proceed, false);
+  assert.equal((await gate("how do i get my grant code", "main", false, null)).proceed, false);
+  assert.equal((await gate("how do i get my grant code", "main", true, null)).proceed, true);
+  assert.equal((await gate("ok", "main", true, null)).proceed, false);
+});
+
+test("classifier up: its verdict decides topicality, the term list does not rescue OFF_TOPIC", async () => {
+  const offTopic = { verdict: intent.OFF_TOPIC, directedAtHuman: false };
+  const help = { verdict: intent.HELP_NEEDED, directedAtHuman: false };
+  for (const message of [
+    "which ship was the Titanic",
+    "linux kernel",
+    "review my essay",
+    "give me a chocolate chip cookie recipe",
+    "how do i get my grant code",
+  ]) {
+    assert.equal((await gate(message, "main", true, offTopic)).proceed, false, message);
+  }
+  for (const message of ["how do i unlock the next region", "is my build broken?", "what does the wiki say about X"]) {
+    assert.equal((await gate(message, "main", true, help)).proceed, true, message);
+  }
 });
 
 test("looksTopical: Loadout and Hack Club terms and the program name, not everyday questions", () => {

@@ -289,6 +289,7 @@ async function classify(options: ClassifyOptions) {
   }
   if (
     !decision.engage &&
+    decision.error &&
     decision.intent !== "human_conversation" &&
     options.addressed &&
     looksLikeQuestion(options.message) &&
