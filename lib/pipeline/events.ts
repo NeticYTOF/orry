@@ -10,7 +10,6 @@ const FIELDS = [
   "should_engage",
   "retrieval_hit",
   "grounding_pass",
-  "helper_escalated",
   "final_action",
   "reason",
   "context_ms",
@@ -66,7 +65,6 @@ function start({
       if ("providerErrorKind" in fields) event.provider_error_kind = fields.providerErrorKind;
       if ("retrievalHit" in fields) event.retrieval_hit = fields.retrievalHit;
       if ("groundingPass" in fields) event.grounding_pass = fields.groundingPass;
-      if ("helperEscalated" in fields) event.helper_escalated = fields.helperEscalated;
       if ("contextMs" in fields) event.context_ms = fields.contextMs;
       if ("classifyMs" in fields) event.classify_ms = fields.classifyMs;
       if ("linkMs" in fields) event.link_ms = fields.linkMs;

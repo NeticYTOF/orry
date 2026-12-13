@@ -50,7 +50,6 @@ type SendArgs = {
 type MatrixWant = {
   spoke?: boolean;
   ticket?: number;
-  handoff?: number;
   answer?: number;
   jev?: number;
   text?: RegExp;
@@ -109,7 +108,6 @@ function fakeAnswer(question: string, program: { id?: string } | null | undefine
 
 let posts: TestMessage[];
 let ticketCalls: TestRecord[];
-let handOffs: TestRecord[];
 let jevCalls: DecisionArgs[];
 let answerCalls: TestRecord[];
 let jevMode: string;
@@ -172,7 +170,6 @@ beforeEach(() => {
   configure();
   posts = [];
   ticketCalls = [];
-  handOffs = [];
   jevCalls = [];
   answerCalls = [];
   jevMode = "script";
@@ -224,9 +221,6 @@ beforeEach(() => {
   stub(tickets, "ensureSupportTicket", async (args: TestRecord) => {
     ticketCalls.push(args);
     return { id: ticketCalls.length, status: "open" };
-  });
-  stub(tickets, "handOffToHelper", async (args: TestRecord) => {
-    handOffs.push(args);
   });
   stub(context, "seedFromSlack", async () => {});
 });
@@ -289,7 +283,6 @@ for (const chatter of ["lmao gg", "did you finish your game?"]) {
     expect(await send({ channel: "C_ACME_MAIN", text: chatter })).toBe(false);
     expect(answerCalls).toHaveLength(0);
     expect(ticketCalls).toHaveLength(0);
-    expect(handOffs).toHaveLength(0);
     expect(posts).toHaveLength(0);
   });
 }
@@ -297,7 +290,6 @@ for (const chatter of ["lmao gg", "did you finish your game?"]) {
 test("main ambient: unsupported shipping question declines without inventing coverage", async () => {
   await send({ channel: "C_ACME_MAIN", text: "does the hardware grant cover shipping?" });
   expect(answerCalls).toHaveLength(1);
-  expect(handOffs).toHaveLength(0);
   // It may decline out loud, but it must not claim shipping is or isn't covered.
   expect(postedText()).not.toMatch(/\b(shipp?ing|covered|not covered)\b/i);
 });
@@ -375,7 +367,6 @@ test("Loadout points ambiguity names Bolts and Track XP", async () => {
 
   expect(await send({ channel: "C_ACME_MAIN", text: "how many points do I need?", userId: "U_REQUESTER" })).toBe(true);
   expect(postedText()).toContain("Bolts (spendable currency) or Track XP (permanent progress)");
-  expect(handOffs).toHaveLength(0);
 });
 
 test("a clarification survives reseeding the thread from Slack", async () => {
@@ -629,7 +620,6 @@ function expectNothingHappened() {
   expect(posts).toHaveLength(0);
   expect(answerCalls).toHaveLength(0);
   expect(ticketCalls).toHaveLength(0);
-  expect(handOffs).toHaveLength(0);
 }
 
 test("addressed: an off-topic question is silence", async () => {
@@ -658,7 +648,6 @@ test("addressed: banter that @mentions Orry is silence, not a chat reply and not
   expect(await send({ channel: "C_ACME_MAIN", text, addressed: true })).toBe(false);
   expect(posts).toHaveLength(0);
   expect(answerCalls).toHaveLength(0);
-  expect(handOffs).toHaveLength(0);
 });
 
 test("addressed: exact payout gets transparent uncertainty, never an amount", async () => {
@@ -667,7 +656,6 @@ test("addressed: exact payout gets transparent uncertainty, never an amount", as
   ).toBe(true);
   expect(postedText()).toMatch(/can't confirm/i);
   expect(postedText()).not.toMatch(/\$\s*\d|\d+\s*(?:usd|dollars)/i);
-  expect(handOffs).toHaveLength(0);
 });
 
 test("addressed: program questions never use web search", async () => {
@@ -731,13 +719,11 @@ test("help: a known question gets the grounded reply and files no ticket", async
   expect(await send({ channel: "C_ACME_HELP", text: "my submission got rejected, how do i resubmit?" })).toBe(true);
   expect(ticketCalls).toHaveLength(0);
   expect(postedText()).toContain("resubmit");
-  expect(handOffs).toHaveLength(0);
 });
 
 test("help: an unaddressed unknown personal question stays silent, files no ticket, hands to no helper", async () => {
   expect(await send({ channel: "C_ACME_HELP", text: "how do i get my personal grant code?" })).toBe(false);
   expect(ticketCalls).toHaveLength(0);
-  expect(handOffs).toHaveLength(0);
   expect(posts).toHaveLength(0);
 });
 
@@ -745,7 +731,6 @@ test("help: an addressed unknown personal question declines out loud and hands t
   expect(await send({ channel: "C_ACME_HELP", text: "how do i get my personal grant code?", addressed: true })).toBe(
     true,
   );
-  expect(handOffs).toHaveLength(0);
   expect(posts).toHaveLength(1);
   expect(posts[0].text).not.toMatch(/your personal grant code is/i);
   expect(posts[0].text).not.toMatch(/flagged it for a helper|pinged a helper/i);
@@ -758,7 +743,6 @@ test("help: an unaddressed question stays silent when every answer provider is d
   expect(await send({ channel: "C_ACME_HELP", text: "my submission got rejected, how do i resubmit?" })).toBe(false);
   expect(posts).toHaveLength(0);
   expect(ticketCalls).toHaveLength(0);
-  expect(handOffs).toHaveLength(0);
 });
 
 test("help: an unexpected answer error is silent unaddressed and gets the error reply when addressed, with no ticket", async () => {
@@ -774,7 +758,6 @@ test("help: an unexpected answer error is silent unaddressed and gets the error 
   expect(posts).toHaveLength(1);
   expect(posts[0].text).toMatch(/having trouble thinking/i);
   expect(ticketCalls).toHaveLength(0);
-  expect(handOffs).toHaveLength(0);
 });
 
 test("help: chatter creates no ticket and pings nobody", async () => {
@@ -782,7 +765,6 @@ test("help: chatter creates no ticket and pings nobody", async () => {
     await send({ channel: "C_ACME_HELP", text: t });
   }
   expect(ticketCalls).toHaveLength(0);
-  expect(handOffs).toHaveLength(0);
   expect(posts).toHaveLength(0);
 });
 
@@ -791,14 +773,12 @@ test("help: a classifier outage is silence: no reply, and nothing is opened or p
   expect(await send({ channel: "C_ACME_HELP", text: "how do i get my personal grant code?" })).toBe(false);
   expect(posts).toHaveLength(0);
   expect(ticketCalls).toHaveLength(0);
-  expect(handOffs).toHaveLength(0);
 });
 
 test("help: 'how do i do this' with no referent never fabricates", async () => {
   jevMode = "error";
   await send({ channel: "C_ACME_HELP", text: "how do i do this" });
   expect(posts).toHaveLength(0);
-  expect(handOffs).toHaveLength(0);
 });
 
 test("help: a thread reply does not open a second ticket", async () => {
@@ -858,7 +838,7 @@ const MATRIX: Array<[string, TestRecord, string, string, boolean, MatrixWant]> =
     "C_ACME_MAIN",
     "does the hardware grant cover shipping?",
     false,
-    { spoke: false, handoff: 0 },
+    { spoke: false },
   ],
   [
     "help disabled: silent",
@@ -866,7 +846,7 @@ const MATRIX: Array<[string, TestRecord, string, string, boolean, MatrixWant]> =
     "C_ACME_HELP",
     "how do i get my personal grant code?",
     false,
-    { spoke: false, ticket: 0, handoff: 0 },
+    { spoke: false, ticket: 0 },
   ],
   [
     "help AI off: no model call, no ticket, no helper ping",
@@ -874,7 +854,7 @@ const MATRIX: Array<[string, TestRecord, string, string, boolean, MatrixWant]> =
     "C_ACME_HELP",
     "my submission got rejected, how do i resubmit?",
     false,
-    { answer: 0, ticket: 0, handoff: 0 },
+    { answer: 0, ticket: 0 },
   ],
   [
     "help escalate off: unknown stays silent, no ticket filed",
@@ -882,7 +862,7 @@ const MATRIX: Array<[string, TestRecord, string, string, boolean, MatrixWant]> =
     "C_ACME_HELP",
     "how do i get my personal grant code?",
     false,
-    { spoke: false, ticket: 0, handoff: 0 },
+    { spoke: false, ticket: 0 },
   ],
   [
     "help escalate on: unknown is not handed off and no ticket is filed",
@@ -890,7 +870,7 @@ const MATRIX: Array<[string, TestRecord, string, string, boolean, MatrixWant]> =
     "C_ACME_HELP",
     "how do i get my personal grant code?",
     false,
-    { spoke: false, ticket: 0, handoff: 0 },
+    { spoke: false, ticket: 0 },
   ],
 ];
 
@@ -900,7 +880,6 @@ for (const [name, behavior, channel, text, addressed, want] of MATRIX) {
     const spoke = await send({ channel, text, addressed });
     if ("spoke" in want) expect(spoke).toBe(want.spoke);
     if ("ticket" in want) expect(ticketCalls).toHaveLength(want.ticket);
-    if ("handoff" in want) expect(handOffs).toHaveLength(want.handoff);
     if ("answer" in want) expect(answerCalls).toHaveLength(want.answer);
     if ("jev" in want) expect(jevCalls).toHaveLength(want.jev);
     if (want.text) expect(postedText()).toMatch(want.text);
@@ -920,7 +899,6 @@ test("sandbox program runs the same pipeline as live", async () => {
   expect(await send({ channel: "C_ACME_MAIN", text: "what is restoration energy?" })).toBe(true);
   expect(await send({ channel: "C_ACME_HELP", text: "how do i get my personal grant code?" })).toBe(false);
   expect(ticketCalls).toHaveLength(0);
-  expect(handOffs).toHaveLength(0);
 });
 
 test("organizer channel: never volunteers, answers when addressed, files no tickets", async () => {
@@ -934,14 +912,12 @@ test("organizer channel: never volunteers, answers when addressed, files no tick
   );
   expect(postedText()).toMatch(/can't confirm/i);
   expect(ticketCalls).toHaveLength(0);
-  expect(handOffs).toHaveLength(0);
 });
 
 test("ambient engage without a named intent never pulls a human in, even with escalation on", async () => {
   configure({ acme: { behavior: { main: { helperEscalationEnabled: true } } } });
   stub(jevDecision, "evaluateSupportDecision", async () => ({ action: "engage", intent: null }));
   expect(await send({ channel: "C_ACME_MAIN", text: "hmm is the thing broken" })).toBe(false);
-  expect(handOffs).toHaveLength(0);
 });
 
 test("unclaimed channel: total silence even when addressed via message", async () => {

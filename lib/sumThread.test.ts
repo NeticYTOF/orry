@@ -121,7 +121,6 @@ test("registry: !sum writes nothing — no tickets, no helper pings, no learned 
   const src = readSource("sumThread.js");
   assert.equal(src.includes('require("./db")'), false);
   assert.equal(src.includes('require("./tickets")'), false);
-  assert.equal(src.includes("escalateTicket"), false);
   assert.equal(src.includes("addLearnedFact"), false);
   assert.equal(src.includes("captureFromThread"), false);
   assert.equal(src.includes("postMessage"), false);
@@ -130,7 +129,6 @@ test("registry: !sum writes nothing — no tickets, no helper pings, no learned 
   const sumBlock = handlerSrc.slice(handlerSrc.indexOf("async function handleSumRequest"));
   const sumEnd = sumBlock.indexOf("async function onMessage");
   const sumFn = sumBlock.slice(0, sumEnd);
-  assert.equal(sumFn.includes("escalateTicket"), false, "!sum must not open tickets");
   assert.equal(sumFn.includes("learn.teach"), false, "!sum must not write learned knowledge");
   assert.equal(sumFn.includes("captureFromThread"), false, "!sum must not queue pending facts");
 });

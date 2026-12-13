@@ -128,8 +128,8 @@ test("the fallback for an unknown addressed question names its topic without the
     { question: "how do I reset my account password?" },
   );
   assert.match(text, /can't confirm how to reset your account password/);
-  assert.match(text, /a helper can help you/);
   assert.doesNotMatch(text, /Loadout docs|couldn't verify|docs|Loadout/i);
+  assert.doesNotMatch(text, /helper/i);
 });
 
 test("a personal lore question keeps its own lore line, not the topic fallback", () => {

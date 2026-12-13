@@ -1469,17 +1469,10 @@ test("untagged chatter in a two-person Orry thread produces no Slack post", asyn
 
 test("a pinged sensitive message with no ticket possible still gets a reply", async () => {
   const FAQ_CHANNEL = "C0FAQSENS";
-  const tickets = require("./tickets");
   const savedFaq = config.slack.faqChannels;
   const savedBot = config.slack.botUserId;
-  const savedHandOff = tickets.handOffToHelper;
   config.slack.faqChannels = [FAQ_CHANNEL];
   config.slack.botUserId = "UORRY";
-  let humanCalls = 0;
-  tickets.handOffToHelper = async () => {
-    humanCalls += 1;
-    return null;
-  };
   const posted: any[] = [];
   const client = {
     chat: {
@@ -1497,13 +1490,11 @@ test("a pinged sensitive message with no ticket possible still gets a reply", as
   } finally {
     config.slack.faqChannels = savedFaq;
     config.slack.botUserId = savedBot;
-    tickets.handOffToHelper = savedHandOff;
   }
   assert.equal(posted.length, 1);
   assert.match(posted[0].text, /won't guess/);
   assert.doesNotMatch(posted[0].text, /helper|team will|pinged/i);
   assert.equal(posted[0].thread_ts, "7300.1");
-  assert.equal(humanCalls, 0, "a sensitive message never pings a helper");
   assert.equal(db.getTicketByThreadTs("7300.1"), null, "a sensitive message files no ticket");
 });
 

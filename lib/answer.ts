@@ -650,7 +650,7 @@ function answerOrChatPrompt(
       "- Answer the specific question directly without dumping unrelated requirements or volunteering neighboring policies.",
       "",
       "Writing a CASE 2 answer:",
-      `Output exactly:\nSOURCE: ${NONE_MARKER}\nANSWER: ${UNCLEAR_MARKER}\nUNCERTAINTY: one short sentence in Orry's voice that names the topic of the question, e.g. 'Sorry, I can't confirm how to reset your password from what I have, but a helper can help you with that.' Say you cannot confirm it without guessing and that a helper can help. No new facts, no dates, no prices, no channel names, no claim that a helper was notified. Use SILENT only if the subject is missing and context cannot resolve it.`,
+      `Output exactly:\nSOURCE: ${NONE_MARKER}\nANSWER: ${UNCLEAR_MARKER}\nUNCERTAINTY: one short sentence in Orry's voice that names the topic of the question, e.g. 'Sorry, I can't confirm how to reset your password from what I have.' Say you cannot confirm it without guessing. No new facts, no dates, no prices, no channel names, no offer of help from a helper or anyone else, no claim that anyone was notified. Use SILENT only if the subject is missing and context cannot resolve it.`,
       programGuardrail(program, inHelpChannel, { allowUncertainty: true }),
     );
   } else {
