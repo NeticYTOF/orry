@@ -64,6 +64,10 @@ async function readJsonBody(req: Request, method: string): Promise<JsonObject> {
   }
 }
 
+async function optionalJsonBody(req: Request): Promise<JsonObject> {
+  return (await req.json().catch(() => ({}))) as JsonObject;
+}
+
 function isHelperDenied(err: string | null | undefined): boolean {
   return !!err && err.includes("not a helper");
 }
@@ -931,9 +935,9 @@ const SIMPLE_API_ROUTES: Record<string, (ctx: { url: URL; req: Request }) => unk
   "GET /api/report": ({ url }) => api.reportText(Number(url.searchParams.get("week") || "0")),
   "POST /api/report/post": async () => ({ ok: await api.reportPost() }),
   "GET /api/slack/channels": async () => api.slackChannels(),
-  "POST /api/programs": async ({ req }) => api.programSave((await req.json().catch(() => ({}))) as JsonObject),
-  "POST /api/channels/toggle": async ({ req }) => api.channelToggle(await req.json().catch(() => ({}))),
-  "POST /api/channels": async ({ req }) => api.channelAdd(await req.json().catch(() => ({}))),
+  "POST /api/programs": async ({ req }) => api.programSave(await optionalJsonBody(req)),
+  "POST /api/channels/toggle": async ({ req }) => api.channelToggle(await optionalJsonBody(req)),
+  "POST /api/channels": async ({ req }) => api.channelAdd(await optionalJsonBody(req)),
   "GET /api/queue": () => api.queueList(),
   "GET /api/gaps": () => api.gapsList(),
   "GET /api/health": () => api.healthCheck(),
@@ -966,7 +970,7 @@ const PREFIX_API_ROUTES: Array<{
     test: (p) => p.startsWith("/api/queue/"),
     run: async ({ url, req }) => {
       const id = Number(url.pathname.split("/")[3]);
-      const body = (await req.json().catch(() => ({}))) as JsonObject;
+      const body = await optionalJsonBody(req);
       api.queueEdit(id, body.question, body.answer);
       return { ok: true };
     },
@@ -977,7 +981,7 @@ const PREFIX_API_ROUTES: Array<{
     run: async ({ url, req }) => {
       const parts = url.pathname.split("/");
       const id = Number(parts[3]);
-      const body = (await req.json().catch(() => ({}))) as JsonObject;
+      const body = await optionalJsonBody(req);
       api.gapsMove(id, body.kind);
       return { ok: true };
     },
@@ -1005,7 +1009,7 @@ const PREFIX_API_ROUTES: Array<{
     test: (p) => p.startsWith("/api/programs/") && p.endsWith("/posture"),
     run: async ({ url, req }) => {
       const id = url.pathname.split("/")[3];
-      const body = (await req.json().catch(() => ({}))) as JsonObject;
+      const body = await optionalJsonBody(req);
       return api.programSetPosture(id, body.posture);
     },
   },
@@ -1040,7 +1044,7 @@ async function handleApi(req: Request): Promise<Response | null> {
 
   if (url.pathname === "/api/ask" && method === "POST") {
     if (denied) return denied;
-    const body = (await req.json().catch(() => ({}))) as JsonObject;
+    const body = await optionalJsonBody(req);
     const result = await api.handleAsk(body.question || "");
     return json(result);
   }
@@ -1059,7 +1063,7 @@ async function handleApi(req: Request): Promise<Response | null> {
 
   if (url.pathname === "/api/teach" && method === "POST") {
     if (denied) return denied;
-    const body = (await req.json().catch(() => ({}))) as JsonObject;
+    const body = await optionalJsonBody(req);
     const taught = api.handleTeach(body.question, body.answer, adminResult.session.userId, body.programId);
     if (taught && taught.error) return json(taught, 400);
     return json({ ok: true });
@@ -1075,7 +1079,7 @@ async function handleApi(req: Request): Promise<Response | null> {
   if (/^\/api\/tickets\/\d+$/.test(url.pathname) && method === "PATCH") {
     if (denied) return denied;
     const id = Number(url.pathname.split("/")[3]);
-    const body = (await req.json().catch(() => ({}))) as JsonObject;
+    const body = await optionalJsonBody(req);
     if (!body.status) return json({ error: "status required" }, 400);
     return json(api.ticketUpdate(id, body.status, body.assigneeId, adminResult.session?.userId || null));
   }
