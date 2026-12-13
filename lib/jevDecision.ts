@@ -1,6 +1,7 @@
 import configModule = require("./config");
 import log = require("./log");
 const db = require("./db");
+const { pruneCache } = require("./decisionCache");
 
 const { config, jevConfig } = configModule;
 interface JevConfig {
@@ -309,14 +310,7 @@ function getStats() {
 }
 
 function pruneDecisionCache(now = Date.now()) {
-  for (const [key, hit] of decisionCache) {
-    if (hit.expiresAt <= now) decisionCache.delete(key);
-  }
-  while (decisionCache.size > MAX_CACHE_ENTRIES) {
-    const oldest = decisionCache.keys().next().value;
-    if (oldest === undefined) break;
-    decisionCache.delete(oldest);
-  }
+  pruneCache(decisionCache, MAX_CACHE_ENTRIES, now);
 }
 
 function clearDecisionCache() {
