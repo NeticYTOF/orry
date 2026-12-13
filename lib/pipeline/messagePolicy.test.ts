@@ -92,22 +92,24 @@ test("a ping still admits uncertainty when there is nothing to say, or strict gr
   );
 });
 
-test("an ungrounded ambient program question in main gets a quiet reaction by default", () => {
-  // Changed: this used to be "uncertain" (a public "not confirmed yet" reply).
-  // Busy main channels now get a :thinking_face: reaction and no public text.
+test("an ungrounded ambient program question in main stays quiet by default", () => {
+  // Changed twice: this used to be "uncertain" (a public "not confirmed yet"
+  // reply), then a :thinking_face: reaction. Orry adds no reactions now, so the
+  // quiet outcome is all that is left, and the action name says so.
   const base = { settings, addressed: false, kind: "program", grounded: false, hasAnswer: true };
-  assert.equal(finalAction({ ...base, role: "main" }), "react");
+  assert.equal(finalAction({ ...base, role: "main" }), "silence_ambient");
   assert.equal(finalAction({ ...base, role: "help" }), "escalate_and_uncertain");
 });
 
-test("ambientUncertainReply chooses react (default), silent, or reply for main channels", () => {
+test("ambientUncertainReply chooses the quiet outcome (default) or a public reply", () => {
   const base = { addressed: false, kind: "program", grounded: false, hasAnswer: true, role: "main" };
-  assert.equal(finalAction({ ...base, settings: { ...settings, ambientUncertainReply: "react" } }), "react");
-  assert.equal(finalAction({ ...base, settings: { ...settings, ambientUncertainReply: "silent" } }), "silence");
+  // "react" is the retired default: Orry adds no reactions, so it is quiet now.
+  assert.equal(finalAction({ ...base, settings: { ...settings, ambientUncertainReply: "react" } }), "silence_ambient");
+  assert.equal(finalAction({ ...base, settings: { ...settings, ambientUncertainReply: "silent" } }), "silence_ambient");
   assert.equal(finalAction({ ...base, settings: { ...settings, ambientUncertainReply: "reply" } }), "uncertain");
-  // Unknown or malformed values fall back to the react default, never to public text.
-  assert.equal(finalAction({ ...base, settings: { ...settings, ambientUncertainReply: "loud" } }), "react");
-  assert.equal(finalAction({ ...base, settings: { ...settings, ambientUncertainReply: 3 } }), "react");
+  // Unknown or malformed values fall back to the quiet default, never to public text.
+  assert.equal(finalAction({ ...base, settings: { ...settings, ambientUncertainReply: "loud" } }), "silence_ambient");
+  assert.equal(finalAction({ ...base, settings: { ...settings, ambientUncertainReply: 3 } }), "silence_ambient");
 });
 
 test("the ambient setting does not change addressed or help-channel decisions", () => {
