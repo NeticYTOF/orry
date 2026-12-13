@@ -7,6 +7,14 @@ export type TicketVisibility = "thread" | "organizer" | "dashboard";
 export type ProgramStatus = "sandbox" | "live" | "paused";
 export type ChannelRole = "main" | "help" | "organizer" | "dm" | "none";
 
+export interface TeachInput {
+  question: string;
+  answer: string;
+  authorId: string;
+  threadTs?: string | null;
+  channel?: string | null;
+  programId?: string | null;
+}
 export interface ProviderTier {
   apiKey: () => string | undefined;
   baseUrl: string;

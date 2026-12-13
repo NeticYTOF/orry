@@ -1,3 +1,4 @@
+import type { TeachInput } from "./types";
 const db = require("./db");
 const cache = require("./cache");
 const log = require("./log");
@@ -55,14 +56,7 @@ function teach({
   threadTs = null,
   channel = null,
   programId = null,
-}: {
-  question: string;
-  answer: string;
-  authorId: string;
-  threadTs?: string | null;
-  channel?: string | null;
-  programId?: string | null;
-}): number | null {
+}: TeachInput): number | null {
   const id = db.addLearnedFact({
     question,
     answer,

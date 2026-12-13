@@ -1,3 +1,4 @@
+import type { TeachInput } from "./types";
 import knowledge = require("./knowledge");
 import answer = require("./answer");
 import respond = require("./respond");
@@ -128,24 +129,7 @@ const topGaps = (
       opts?: { kind?: string },
     ) => Array<{ ask_count: number; question: string }>
   )(limit, sinceMs, options);
-const teach = (input: {
-  question: string;
-  answer: string;
-  authorId: string;
-  threadTs?: string | null;
-  channel?: string | null;
-  programId?: string | null;
-}): number | null =>
-  (
-    learn.teach as (value: {
-      question: string;
-      answer: string;
-      authorId: string;
-      threadTs?: string | null;
-      channel?: string | null;
-      programId?: string | null;
-    }) => number | null
-  )(input);
+const teach = (input: TeachInput): number | null => (learn.teach as (value: TeachInput) => number | null)(input);
 const addToThread = (
   threadTs: string,
   role: string,
