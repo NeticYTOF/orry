@@ -34,7 +34,7 @@ Real paths and commands for this checkout. Names only for secrets, never values.
 - Tickets (`lib/tickets.ts`): covered by tests, green.
 - Database (`lib/db.ts`, SQLite): tests run against a temporary database; the real `rivet.db` is unverified.
 - Stats (`lib/stats.ts`): covered by `lib/stats.test.ts`, green. `relativeTime` and the `coverageStats` percentages are pinned; note that 30 seconds rounds to "1m ago", so "just now" only covers under 30 seconds.
-- SLA (`lib/sla.ts`): no tests. The breach rules are unverified.
+- SLA (`lib/sla.ts`): `lib/sla.test.ts` covers the three breach rules, the strict boundary at the threshold, a zero threshold, the notify channel and the 24h cooldown.
 - Radar (`lib/radar.ts`), copilot (`lib/copilot.ts`), knowledge and learning (`lib/knowledge.ts`, `lib/learn.ts`): covered by tests, green.
 - Wizard (`rivet-wizard/`): unverified. `bun run test:wizard` has not been run here.
 - Migration tools (`scripts/migrate-railway.mjs`): unverified against a real database.
