@@ -973,7 +973,7 @@ test("normal DM passes explicit identity and is reserved by the DM limiter", asy
   }
   assert.equal(calls.length, 1);
   assert.equal(checks.length, 1);
-  assert.deepEqual(checks[0], [{ userId: "U-LIMIT", scope: "D0LIMIT", dm: true }, { dm: true }]);
+  assert.deepEqual(checks[0], [{ userId: "U-LIMIT", scope: "D0LIMIT" }, { dm: true }]);
   assert.deepEqual(calls[0].userId, "U-LIMIT");
   assert.equal(calls[0].dm, true);
   assert.equal(calls[0].scope, "D0LIMIT");
@@ -987,7 +987,7 @@ test("DM image is rate limited before vision and emits a metric", async () => {
   let visionCalled = false;
   const metrics: any[] = [];
   rateLimit.check = (identity: any, options: any) => {
-    assert.deepEqual(identity, { userId: "U-IMAGE", scope: "D0IMAGE", dm: true });
+    assert.deepEqual(identity, { userId: "U-IMAGE", scope: "D0IMAGE" });
     assert.equal(options.dm, true);
     return { allowed: false, reason: "limit" };
   };

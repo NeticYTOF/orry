@@ -244,7 +244,7 @@ function isDirectMessage(event: HandlerEvent): boolean {
   return event.channel_type === "im";
 }
 
-const DM_RATE_LIMIT_NOTICE = "woah slow down a sec — gimme a minute to catch up :pls:";
+const DM_RATE_LIMIT_NOTICE = rateLimitModule.RATE_LIMIT_NOTICE;
 
 async function checkDmRateLimit({
   event,
@@ -254,7 +254,7 @@ async function checkDmRateLimit({
 }: HandlerArgs & { program?: Program | null; threadTs?: string | null }): Promise<boolean> {
   if (!isDirectMessage(event)) return true;
 
-  const limit = rateLimit.check({ userId: event.user || null, scope: event.channel, dm: true }, { dm: true });
+  const limit = rateLimit.check({ userId: event.user || null, scope: event.channel }, { dm: true });
   if (limit.allowed) return true;
 
   db.recordMetric("rate_limited", null, limit.reason || "limit", program?.id || null);

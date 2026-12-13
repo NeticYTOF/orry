@@ -71,8 +71,8 @@ test("DM mode fails closed without a stable identity", () => {
 test("a new thread does not reset a scoped user's window", () => {
   const user = `char-rl-${Date.now()}-thread`;
   const scope = "D123";
-  assert.equal(rateLimit.check({ userId: user, channelId: scope, threadTs: "old" }, { max: 1 }).allowed, true);
-  assert.equal(rateLimit.check({ userId: user, channelId: scope, threadTs: "new" }, { max: 1 }).allowed, false);
+  assert.equal(rateLimit.check({ userId: user, scope }, { max: 1 }).allowed, true);
+  assert.equal(rateLimit.check({ userId: user, scope }, { max: 1 }).allowed, false);
 });
 
 test("scoped reservations count legacy bare-user rows", () => {
@@ -80,7 +80,7 @@ test("scoped reservations count legacy bare-user rows", () => {
   const scope = "D-legacy";
   db.handle().query("INSERT INTO rate_limits (user_id, created_at) VALUES (?, ?)").run(user, Date.now());
 
-  const result = rateLimit.check({ userId: user, channelId: scope }, { max: 1 });
+  const result = rateLimit.check({ userId: user, scope }, { max: 1 });
 
   assert.deepEqual(result, { allowed: false, retryInMs: 60000, reason: "limit" });
   assert.equal(
@@ -92,9 +92,9 @@ test("scoped reservations count legacy bare-user rows", () => {
 test("scoped reservations retain their own accounting after legacy compatibility", () => {
   const user = `char-rl-${Date.now()}-scoped-count`;
   const scope = "D-scoped-count";
-  assert.equal(rateLimit.check({ userId: user, channelId: scope }, { max: 2 }).allowed, true);
-  assert.equal(rateLimit.check({ userId: user, channelId: scope }, { max: 2 }).allowed, true);
-  assert.equal(rateLimit.check({ userId: user, channelId: scope }, { max: 2 }).allowed, false);
+  assert.equal(rateLimit.check({ userId: user, scope }, { max: 2 }).allowed, true);
+  assert.equal(rateLimit.check({ userId: user, scope }, { max: 2 }).allowed, true);
+  assert.equal(rateLimit.check({ userId: user, scope }, { max: 2 }).allowed, false);
 
   assert.equal(db.countRecentRequests(`${scope}:${user}`, 60000), 2);
   assert.equal(db.countRecentRequests(user, 60000), 0);
