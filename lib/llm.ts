@@ -331,17 +331,8 @@ async function completeAttempts(options: CompletionOptions, scope: string): Prom
         `empty completion (finish_reason=${result.finishReason}), attempt ${attempt + 1}/${MAX_ATTEMPTS}`,
       );
     } catch (error: unknown) {
-      const err = toLlmError(error);
+      const err = recordAttemptFailure(instrumented, options, error, attempt, startedAt);
       lastError = err;
-      recordUsage(instrumented, {
-        status: "error",
-        httpStatus: err.response?.status,
-        attempt: attempt + 1,
-        retryCount: attempt > 0 || instrumented.fallbackAttempt ? 1 : 0,
-        latencyMs: Date.now() - startedAt,
-        errorKind: err.response?.status === 429 ? "rate_limit" : err.code || "request",
-      });
-      noteRateLimit(options, err);
       if (!isRetryableError(err)) throw err;
       const status = err.response?.status || "network";
       log.debug(scope, `request failed (${status}), attempt ${attempt + 1}/${MAX_ATTEMPTS}`);
@@ -353,6 +344,26 @@ async function completeAttempts(options: CompletionOptions, scope: string): Prom
 
   if (lastError) throw lastError;
   return { text: "", finishReason: "length" };
+}
+
+function recordAttemptFailure(
+  instrumented: CompletionOptions,
+  options: CompletionOptions,
+  error: unknown,
+  attempt: number,
+  startedAt: number,
+): LlmError {
+  const err = toLlmError(error);
+  recordUsage(instrumented, {
+    status: "error",
+    httpStatus: err.response?.status,
+    attempt: attempt + 1,
+    retryCount: attempt > 0 || instrumented.fallbackAttempt ? 1 : 0,
+    latencyMs: Date.now() - startedAt,
+    errorKind: err.response?.status === 429 ? "rate_limit" : err.code || "request",
+  });
+  noteRateLimit(options, err);
+  return err;
 }
 
 function describeError(err: LlmError) {
@@ -588,17 +599,8 @@ async function streamAttempts(
       if (result.text.trim() || result.stopped) return result;
       log.debug(scope, `empty stream, attempt ${attempt + 1}/${MAX_ATTEMPTS}`);
     } catch (error: unknown) {
-      const err = toLlmError(error);
+      const err = recordAttemptFailure(instrumented, options, error, attempt, startedAt);
       lastError = err;
-      recordUsage(instrumented, {
-        status: "error",
-        httpStatus: err.response?.status,
-        attempt: attempt + 1,
-        retryCount: attempt > 0 || instrumented.fallbackAttempt ? 1 : 0,
-        latencyMs: Date.now() - startedAt,
-        errorKind: err.response?.status === 429 ? "rate_limit" : err.code || "request",
-      });
-      noteRateLimit(options, err);
       if (streamed) throw err;
       if (!isRetryableError(err)) throw err;
       const status = err.response?.status || "network";
