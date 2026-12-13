@@ -25,6 +25,7 @@ import workspaceModule = require("./workspace");
 import reactionHandlers = require("./reactionHandlers");
 import slackEventPolicy = require("./slackEventPolicy");
 import brand = require("./brand");
+const draftSandbox = require("./draftSandbox");
 import type { Program, SlackClient, Ticket } from "./types";
 
 const { config, isAdmin } = configModule;
@@ -935,7 +936,7 @@ async function onMessage({ event, client, body }: HandlerArgs): Promise<void> {
   if (!productionProgramMatch) {
     let draftBinding = null;
     try {
-      draftBinding = require("./draftSandbox").getForChannel(event.channel, workspaceId);
+      draftBinding = draftSandbox.getForChannel(event.channel, workspaceId);
     } catch (e: unknown) {
       log.warn(
         "draft",
@@ -953,7 +954,7 @@ async function onMessage({ event, client, body }: HandlerArgs): Promise<void> {
         log.info("draft", `${baseLog} draft_safety_pass=true suppression_reason=empty_text`);
         return;
       }
-      const draftProgram = require("./draftSandbox").get(draftProgramId);
+      const draftProgram = draftSandbox.get(draftProgramId);
       const safetyPass = Boolean(
         draftProgram &&
         draftProgram.status === "suspended" &&
@@ -966,7 +967,7 @@ async function onMessage({ event, client, body }: HandlerArgs): Promise<void> {
       }
       if (!db.claimMessage(event.ts, event.channel)) return;
       try {
-        const ticket = await require("./draftSandbox").ensureSupportTicket({
+        const ticket = await draftSandbox.ensureSupportTicket({
           programId: draftProgramId,
           workspaceId,
           channel: event.channel,
