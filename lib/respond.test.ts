@@ -237,7 +237,7 @@ test("gap recording is gated on engagement: chatter records nothing, an engaged 
     // recorded, the bot adds a thinking_face reaction and posts no public text.
     assert.equal(replied, false);
     assert.equal(publicPosts, 0, "an ambient miss posts no public text");
-    assert.equal(escalateAdded, true, "the thinking_face reaction was added");
+    assert.equal(escalateAdded, false, "no reaction is added any more");
     const after = db.handle().query("SELECT question FROM doc_gaps").all();
     assert.equal(after.length, initialGaps + 1);
     assert.ok(after.some((g: { question: string }) => g.question === "my sprite wont load at all, what should i do?"));
@@ -993,7 +993,7 @@ test("an unaddressed hand-back is deleted and not recorded as a docs gap", async
     // Ambient in a main channel: no public hand-back, only a thinking_face reaction.
     assert.equal(replied, false);
     assert.deepEqual(client.calls.posts, [], "an ambient hand-back posts no public text");
-    assert.deepEqual(client.calls.reactions, ["thinking_face"]);
+    assert.deepEqual(client.calls.reactions, [], "no reaction is added any more");
     assert.equal(db.topGaps(200).length, gapsBefore, "a hand-back is not a docs gap");
   } finally {
     restoreAnswers();
@@ -1027,7 +1027,7 @@ test("an unclear verdict is silence, not the mention fallback", async () => {
     // and no public text, and is not recorded as a documentation gap.
     assert.equal(replied, false);
     assert.deepEqual(client.calls.posts, [], "an ambient unclear verdict posts no public text");
-    assert.deepEqual(client.calls.reactions, ["thinking_face"]);
+    assert.deepEqual(client.calls.reactions, [], "no reaction is added any more");
     assert.equal(db.topGaps(200).length, gapsBefore, "an unanswerable message is not a docs gap");
   } finally {
     restoreAnswers();
@@ -2806,7 +2806,7 @@ test("HELP_ONLY suppresses hand-back clarification questions outside help", asyn
     // reacts with thinking_face and posts nothing.
     assert.equal(handled, false);
     assert.deepEqual(client.posts, [], "an ambient clarifying question posts no public text");
-    assert.deepEqual(client.reacted, ["thinking_face"]);
+    assert.deepEqual(client.reacted, [], "no reaction is added any more");
   } finally {
     restoreAnswers();
     restoreCache();

@@ -1670,7 +1670,7 @@ test("resolve then reopen reconciles card, requester thread, and reaction contro
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(reopened.ticket.status, "reopened");
   assert.ok(updates.some((p) => p.blocks.some((b) => JSON.stringify(b).includes("st_resolve"))));
-  assert.ok(reactions.length >= 2, "reopen must restore the open reaction path");
+  assert.deepEqual(reactions, [], "reopen no longer touches reactions");
 });
 
 test("reconcileTicketUI is idempotent for the same ticket projection", async () => {

@@ -1546,7 +1546,7 @@ test("a helper trigger sends one interpolated macro and dedupes Slack redelivery
   assert.equal(posts.length, 1);
   assert.match(posts[0].text, new RegExp(`<@${requesterId}>`));
   assert.match(posts[0].text, new RegExp(`ticket ${ticketId}`));
-  assert.deepEqual(reactions, [{ channel, timestamp: event.ts, name: "white_check_mark" }]);
+  assert.deepEqual(reactions, [], "a macro send no longer reacts to the message");
   assert.deepEqual(ephemerals, []);
   assert.deepEqual(responded, []);
   assert.equal(db.listTicketEvents(ticketId).filter((row: any) => row.event_type === "macro_sent").length, 1);
@@ -1602,10 +1602,7 @@ test("typing !need-info sends a macro that was saved as ?need-info", async () =>
   });
   assert.equal(posts.length, 1);
   assert.match(posts[0].text, /please share more/);
-  assert.deepEqual(
-    reactions.map((r: any) => r.name),
-    ["white_check_mark"],
-  );
+  assert.deepEqual(reactions, [], "a macro send no longer reacts to the message");
   assert.equal(db.listTicketEvents(ticketId).filter((row: any) => row.event_type === "macro_sent").length, 1);
 });
 
@@ -1664,7 +1661,7 @@ test("unknown macro triggers stay private and list only enabled macros", async (
   assert.match(ephemerals[0].text, /No macro `\?need-inf` for Unknown Acme/);
   assert.match(ephemerals[0].text, /\?need-info/);
   assert.doesNotMatch(ephemerals[0].text, /\?disabled/);
-  assert.deepEqual(reactions, [{ channel, timestamp: "handler-unknown-message", name: "question" }]);
+  assert.deepEqual(reactions, [], "an unknown macro trigger no longer reacts to the message");
 });
 
 test("macros work in any program thread for helpers, like !sum", async () => {
@@ -1755,10 +1752,7 @@ test("macros work in any program thread for helpers, like !sum", async () => {
     assert.equal(posts.length, 1);
     assert.equal(posts[0].thread_ts, "handler-no-ticket");
     assert.equal(posts[0].text, "hi <@U-THREAD-STARTER>, gate");
-    assert.deepEqual(
-      reactions.map((r: any) => r.name),
-      ["white_check_mark"],
-    );
+    assert.deepEqual(reactions, [], "a macro send no longer reacts to the message");
     assert.equal(db.listAuditEvents({ programId }).filter((row: any) => row.action === "macro.sent").length, 1);
   } finally {
     respond.respond = savedRespond;
