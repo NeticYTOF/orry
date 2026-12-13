@@ -16,7 +16,7 @@ if ((process.env.ORRY_SKIP_DOTENV ?? process.env.RIVET_SKIP_DOTENV) !== "1") dot
 
 const ZEN_BASE_URL = "https://opencode.ai/zen/v1";
 const DEFAULT_MODEL = "deepseek-v4-flash-free";
-const DEFAULT_INTENT_MODEL = "gpt-4.1-nano";
+const DEFAULT_INTENT_MODEL = "gpt-5.4-nano";
 
 const DEFAULT_VISION_MODEL = "mimo-v2.5-free";
 const DEFAULT_REFRESH_INTERVAL_MIN = 60;

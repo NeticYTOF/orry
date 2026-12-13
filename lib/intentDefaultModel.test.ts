@@ -36,7 +36,7 @@ test("unprompted intent classification uses the tested fast default with low rea
     llm.complete = savedComplete;
   }
 
-  assert.equal(request.model, "gpt-4.1-nano");
+  assert.equal(request.model, "gpt-5.4-nano");
   assert.equal(request.reasoningEffort, "low");
 });
 
