@@ -25,3 +25,6 @@ rivet-wizard/.next/
 rivet-wizard/out/
 rivet-wizard/*.tsbuildinfo
 rivet-wizard/.vercel
+
+# Instinct session marker: the relay keeps it on disk so the tracker keeps the heartbeat.
+.instinct-session
