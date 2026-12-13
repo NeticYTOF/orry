@@ -521,6 +521,12 @@ UPDATE outbound_messages SET text = NULL, blocks_json = NULL, text_chars = NULL,
   WHERE text IS NOT NULL OR blocks_json IS NOT NULL OR text_chars IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_answer_outcomes_program ON answer_outcomes(program_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_answer_outcomes_created ON answer_outcomes(created_at);
+CREATE TABLE IF NOT EXISTS welcome_dms (
+  program_id TEXT NOT NULL,
+  user_id    TEXT NOT NULL,
+  sent_at    INTEGER NOT NULL,
+  PRIMARY KEY (program_id, user_id)
+);
 `;
 
 export = { SCHEMA, MIGRATIONS, POST_MIGRATION_SCHEMA };
