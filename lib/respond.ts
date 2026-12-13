@@ -103,7 +103,7 @@ function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : String(error);
 }
 
-const MENTION_FALLBACK = "hmm not totally sure about that one — ask a helper if it's something specific :oke:";
+const MENTION_FALLBACK = "hmm not totally sure about that one :oke:";
 const ERROR_FALLBACK = "having trouble thinking rn, try again in a sec :sob:";
 const RATE_LIMITED = "woah slow down a sec — gimme a minute to catch up :pls:";
 const UNCLEAR_MARKER = "UNCLEAR";
@@ -605,18 +605,16 @@ function fallbackTopic(question: string) {
 }
 
 const FALLBACK_WITH_TOPIC: Array<(topic: string) => string> = [
-  (topic) => `Sorry, I can't confirm ${topic} from what I have, but a helper can help you with that.`,
-  (topic) =>
-    `Moin! Leider, I can't confirm ${topic} from what I've mined so far, but a helper can help you with that. Glück auf!`,
-  (topic) =>
-    `Oof, that one's deeper than my tunnels, so I can't confirm ${topic}. A helper can dig it out with you, though. Glück auf!`,
-  (topic) => `Sorry, I can't confirm ${topic} from the tunnels I've searched, but a helper can help you with that.`,
+  (topic) => `Sorry, I can't confirm ${topic} from what I have.`,
+  (topic) => `Moin! Leider, I can't confirm ${topic} from what I've mined so far. Glück auf!`,
+  (topic) => `Oof, that one's deeper than my tunnels, so I can't confirm ${topic}. Glück auf!`,
+  (topic) => `Sorry, I can't confirm ${topic} from the tunnels I've searched.`,
 ];
 const FALLBACK_NO_TOPIC = [
-  "Sorry, I can't confirm that one from what I have, but a helper can help you with it.",
-  "Moin! Leider, I can't confirm that one from what I've mined so far, but a helper can help you with it. Glück auf!",
-  "Oof, that one's deeper than my tunnels, so I can't confirm it. A helper can dig it out with you, though.",
-  "Sorry, that one's still underground for me, so I can't confirm it, but a helper can help you with it.",
+  "Sorry, I can't confirm that one from what I have.",
+  "Moin! Leider, I can't confirm that one from what I've mined so far. Glück auf!",
+  "Oof, that one's deeper than my tunnels, so I can't confirm it.",
+  "Sorry, that one's still underground for me, so I can't confirm it.",
 ];
 
 // Picks one of the stock lines from the question itself, so the same question always gets the same line.

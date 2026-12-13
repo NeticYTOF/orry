@@ -84,7 +84,6 @@ interface TicketDbModule {
   setTicketTriage(...args: unknown[]): unknown;
   snoozeTicket(...args: unknown[]): boolean;
   touchThread(...args: unknown[]): unknown;
-  clearThreadHelperPing(threadTs: string): void;
   unclaimTicket(...args: unknown[]): boolean;
   updatePublicAckTs(...args: unknown[]): boolean;
   updateTicketCardTs(...args: unknown[]): boolean;
@@ -970,109 +969,9 @@ function markWaitingForHelper({
       log.warn("tickets", `auto-assign failed for #${ticketId}: ${errorMessage(e)}`);
     }
   }
-  const mayPing = !autoBlocked && (pol ? pol.pingHelpers : prog && prog.helperPing === true);
-  if (mayPing) {
-    void pingRecommendedHelper({ client, ticket: updated, program: prog, question, role }).catch((e) => {
-      log.warn("tickets", `helper ping failed for #${ticketId}: ${errorMessage(e)}`);
-    });
-  }
   if (!autoBlocked && client && updated.card_ts)
     void syncCard(client, updated, `[Ticket #${updated.id}] Waiting for a helper`).catch(() => {});
   return updated;
-}
-
-async function handOffToHelper({
-  client,
-  program,
-  channel,
-  threadTs,
-  question,
-  ticket = null,
-  requesterId = null,
-  workspaceId = null,
-  role = null,
-}: {
-  client: SlackClient;
-  program: Program | null;
-  channel: string;
-  threadTs: string;
-  question: string;
-  ticket?: Ticket | null;
-  requesterId?: string | null;
-  workspaceId?: string | null;
-  role?: string | null;
-}): Promise<Ticket | string | null> {
-  if (ticket) return markWaitingForHelper({ ticketId: ticket.id, client, program, question, role, explicit: true });
-  if (!program) return null;
-  const pol = policyFor(program, { channel, workspaceId, role });
-  if (pol ? !pol.pingHelpers : program.helperPing !== true) return null;
-  return pingThreadHelper({ client, program, channel, threadTs, question, requesterId, workspaceId, role });
-}
-
-async function pingThreadHelper({
-  client,
-  program,
-  channel,
-  threadTs,
-  question,
-  requesterId = null,
-  workspaceId = null,
-  role = null,
-}: {
-  client: SlackClient;
-  program: Program | null;
-  channel: string;
-  threadTs: string;
-  question: string;
-  requesterId?: string | null;
-  workspaceId?: string | null;
-  role?: string | null;
-}): Promise<string | null> {
-  if (!client || !program || !threadTs || !channel) return null;
-  const pol = policyFor(program, { channel, workspaceId, role });
-  if (pol ? !pol.pingHelpers : program.helperPing !== true) return null;
-  if (programs.isShadow(program)) return null;
-  if (db.isThreadMuted(threadTs) || db.isTakeover(threadTs)) return null;
-  if (db.getThread(threadTs)?.helper_pinged) return null;
-  if (helperMentionedIn(program.id, question)) return null;
-
-  const category = ticketCategory.classify({ question, channel, rules: program.categories });
-  const opts = routingOptions(program, { channel, requester_id: requesterId });
-  const candidates = helperRoute.recommend({ programId: program.id, category, limit: 5, ...opts });
-  const [top] = candidates;
-  const logDecision = (skipReason: string | null, posted = false, selected: string | null = null) =>
-    logRoutingDecision({
-      ticket: { channel, thread_ts: threadTs, program_id: program.id },
-      program,
-      category,
-      candidates,
-      selected,
-      posted,
-      skipReason,
-    });
-  if (!top) return (logDecision("no_eligible_helper"), null);
-
-  db.touchThread(threadTs, channel, { helperPinged: true });
-
-  const ask = `<@${top.userId}> — could you take a look at this one?`;
-  try {
-    await slackMessages.sendProgramMessage({
-      client,
-      program,
-      channel,
-      threadTs,
-      text: reply.plainDashes(ask),
-    });
-  } catch (error) {
-    try {
-      db.clearThreadHelperPing(threadTs);
-    } catch (clearError) {
-      log.debug("tickets", `could not release helper ping guard for ${threadTs}: ${errorMessage(clearError)}`);
-    }
-    throw error;
-  }
-  logDecision(null, true, top.userId);
-  return top.userId;
 }
 
 function logRoutingDecision({
@@ -1166,51 +1065,6 @@ async function pingSpecificHelper({
   });
   logDecision(null, true);
   return userId;
-}
-
-async function pingRecommendedHelper({
-  client,
-  ticket,
-  program,
-  question = null,
-  role = null,
-}: {
-  client: SlackClient | null;
-  ticket: Ticket | null;
-  program: Program | null;
-  question?: string | null;
-  role?: string | null;
-}): Promise<string | null> {
-  if (!client || !ticket || !program) return null;
-  let userId = ticket.assignee_id || null;
-  if (userId && ticket.requester_id && userId === ticket.requester_id) {
-    logRoutingDecision({
-      ticket,
-      program,
-      category: ticket.category,
-      candidates: [],
-      selected: userId,
-      posted: false,
-      skipReason: "assignee_is_requester",
-    });
-    return null;
-  }
-  let candidates: TicketCandidate[] = [];
-  if (!userId) {
-    candidates = helperRoute.recommend({
-      programId: ticket.program_id,
-      category: ticket.category,
-      limit: 5,
-      ...routingOptions(program, ticket),
-    });
-    const [top] = candidates;
-    if (!top) {
-      logRoutingDecision({ ticket, program, category: ticket.category, candidates, skipReason: "no_eligible_helper" });
-      return null;
-    }
-    userId = top.userId;
-  }
-  return pingSpecificHelper({ client, ticket, program, userId, question, source: "ping", candidates, role });
 }
 
 function recordSlackSyncFailure(surface: string, ticket: Ticket | null, err: SlackError): void {
@@ -2234,9 +2088,6 @@ export = {
   syncSupportTicketUI,
   reconcileTicketUI,
   markWaitingForHelper,
-  pingRecommendedHelper,
-  handOffToHelper,
-  pingThreadHelper,
   noteThreadActivity,
   getOrganizerChannel,
   getTicketCardDestination,

@@ -88,10 +88,8 @@ export interface TestTickets {
   ensureSupportTicket(...args: unknown[]): Promise<Ticket | null>;
   getOrCreateOpenTicket(...args: unknown[]): Ticket | null;
   getOrganizerChannel(...args: unknown[]): string | null;
-  handOffToHelper(...args: unknown[]): Promise<Ticket | string | null>;
   markWaitingForHelper(...args: unknown[]): Ticket | null;
   noteThreadActivity(...args: unknown[]): Ticket | null;
-  pingRecommendedHelper(...args: unknown[]): Promise<string | null>;
   publicReopenTicket(...args: unknown[]): Promise<TestActionResult>;
   publicResolveTicket(...args: unknown[]): TestActionResult;
   reconcileTicketUI(...args: unknown[]): Promise<boolean | undefined>;
