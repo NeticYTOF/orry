@@ -1,4 +1,5 @@
 import log = require("./log");
+const outboundLog = require("./outboundLog");
 const botBrand = require("./brand");
 import type { Program, SlackClient } from "./types";
 import type { ChatPostMessageArguments } from "@slack/web-api";
@@ -44,7 +45,7 @@ function recordSendFailure(program: Program | null | undefined, err: SlackError)
 // this wrapper guards the require as well.
 function logSend(entry: Record<string, unknown>): void {
   try {
-    require("./outboundLog").recordPost(entry);
+    outboundLog.recordPost(entry);
   } catch (_) {}
 }
 
@@ -151,7 +152,7 @@ async function sendProgramMessage({
   };
   const failed = (err: unknown) => {
     try {
-      logSend({ ...logBase, status: "failed", error: require("./outboundLog").errorCode(err) });
+      logSend({ ...logBase, status: "failed", error: outboundLog.errorCode(err) });
     } catch (_) {}
     return err;
   };
