@@ -919,7 +919,7 @@ async function handleInternalApi(req: Request, url: URL, method: string): Promis
   return json({ error: "unknown internal route" }, 404);
 }
 
-const SIMPLE_API_ROUTES: Record<string, (ctx: { url: URL }) => unknown> = {
+const SIMPLE_API_ROUTES: Record<string, (ctx: { url: URL; req: Request }) => unknown> = {
   "GET /api/silence": () => api.silenceList(),
   "GET /api/knowledge": () => api.knowledgeInfo(),
   "GET /api/knowledge/corpus": () => api.knowledgeCorpus(),
@@ -931,6 +931,9 @@ const SIMPLE_API_ROUTES: Record<string, (ctx: { url: URL }) => unknown> = {
   "GET /api/report": ({ url }) => api.reportText(Number(url.searchParams.get("week") || "0")),
   "POST /api/report/post": async () => ({ ok: await api.reportPost() }),
   "GET /api/slack/channels": async () => api.slackChannels(),
+  "POST /api/programs": async ({ req }) => api.programSave((await req.json().catch(() => ({}))) as JsonObject),
+  "POST /api/channels/toggle": async ({ req }) => api.channelToggle(await req.json().catch(() => ({}))),
+  "POST /api/channels": async ({ req }) => api.channelAdd(await req.json().catch(() => ({}))),
   "GET /api/queue": () => api.queueList(),
   "GET /api/gaps": () => api.gapsList(),
   "GET /api/health": () => api.healthCheck(),
@@ -1001,7 +1004,7 @@ async function handleApi(req: Request): Promise<Response | null> {
   const simpleRoute = SIMPLE_API_ROUTES[`${method} ${url.pathname}`];
   if (simpleRoute) {
     if (denied) return denied;
-    return json(await simpleRoute({ url }));
+    return json(await simpleRoute({ url, req }));
   }
 
   if (url.pathname.startsWith("/api/cache/") && method === "DELETE") {
@@ -1017,12 +1020,6 @@ async function handleApi(req: Request): Promise<Response | null> {
     const taught = api.handleTeach(body.question, body.answer, adminResult.session.userId, body.programId);
     if (taught && taught.error) return json(taught, 400);
     return json({ ok: true });
-  }
-
-  if (url.pathname === "/api/programs" && method === "POST") {
-    if (denied) return denied;
-    const body = (await req.json().catch(() => ({}))) as JsonObject;
-    return json(api.programSave(body));
   }
 
   if (url.pathname.startsWith("/api/programs/") && method === "DELETE") {
@@ -1051,18 +1048,6 @@ async function handleApi(req: Request): Promise<Response | null> {
     const body = (await req.json().catch(() => ({}))) as JsonObject;
     if (!body.status) return json({ error: "status required" }, 400);
     return json(api.ticketUpdate(id, body.status, body.assigneeId, adminResult.session?.userId || null));
-  }
-
-  if (url.pathname === "/api/channels/toggle" && method === "POST") {
-    if (denied) return denied;
-    const body = await req.json().catch(() => ({}));
-    return json(api.channelToggle(body));
-  }
-
-  if (url.pathname === "/api/channels" && method === "POST") {
-    if (denied) return denied;
-    const body = await req.json().catch(() => ({}));
-    return json(api.channelAdd(body));
   }
 
   if (url.pathname.startsWith("/api/channels/") && method === "DELETE") {
