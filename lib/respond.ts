@@ -637,13 +637,11 @@ function uncertaintyText(
     result = null,
     personalLore = false,
     general = false,
-    programFact = false,
     question = "",
   }: {
     result?: AnswerResult | null;
     personalLore?: boolean;
     general?: boolean;
-    programFact?: boolean;
     question?: string;
   } = {},
 ) {
@@ -678,12 +676,7 @@ function uncertaintyText(
   }
   const sourceRef = sourceName ? (sourceUrl ? `<${sourceUrl}|${sourceName}>` : sourceName) : null;
   const nextStep = sourceRef ? `The closest loaded doc is ${sourceRef}; it may be a useful place to check.` : null;
-  const helper = programFact
-    ? "A helper or organizer can confirm it :oke:"
-    : personalLore || general || !modelLine
-      ? null
-      : "A helper or organizer can confirm it :oke:";
-  return [opener, nextStep, helper].filter(Boolean).join(" ");
+  return [opener, nextStep].filter(Boolean).join(" ");
 }
 
 function isDeterministicAnswer(result: AnswerResult | null) {
@@ -959,7 +952,6 @@ async function respond({
   const kind = plan.kind;
   const answerMode = kind === "general" && role !== "dm" ? "general" : "program";
   const personalLore = isOrryLoreQuestion(`${trimmed}\n${threadContext}`);
-  const programFact = answerMode === "general" && lookup.isAuthoritativeOnlyTopic(trimmed, null);
   const previousQuestion =
     kind === "program" &&
     !pendingQuestion &&
@@ -1306,7 +1298,6 @@ async function respond({
       result,
       personalLore,
       general: answerMode === "general",
-      programFact,
       question: trimmed,
     });
     await publishReply({
