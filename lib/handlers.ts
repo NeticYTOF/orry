@@ -1,3 +1,4 @@
+import type { TeachInput } from "./types";
 import configModule = require("./config");
 import visionModule = require("./vision");
 import intent = require("./intent");
@@ -157,14 +158,7 @@ interface HandlerVision {
 }
 interface HandlerLearn {
   parseTeach(text: string): { question: string; answer: string } | null;
-  teach(input: {
-    question: string;
-    answer: string;
-    authorId: string;
-    threadTs?: string | null;
-    channel?: string | null;
-    programId?: string | null;
-  }): number | null;
+  teach(input: TeachInput): number | null;
 }
 interface HandlerTeachThread {
   summarizeThread(input: {
