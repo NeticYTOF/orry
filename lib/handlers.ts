@@ -11,6 +11,10 @@ import dbModule = require("./db");
 import rateLimitModule = require("./rateLimit");
 import slackMessagesModule = require("./slackMessages");
 import eligibilityModule = require("./eligibility");
+import audit = require("./audit");
+import outboundLog = require("./outboundLog");
+import crisisReply = require("./crisisReply");
+import programModel = require("./programModel");
 import log = require("./log");
 import programsModule = require("./programs");
 import macrosModule = require("./macros");
@@ -361,7 +365,7 @@ function stayOutOfHumanThread({
 
 // Crisis text for this program's configured resources.
 function crisisReplyFor(prog: Program): string {
-  return require("./crisisReply").buildCrisisReply(prog.crisisResources);
+  return crisisReply.buildCrisisReply(prog.crisisResources);
 }
 
 // Sends the crisis text in-thread, adds it to thread history and records the fallback.
@@ -544,7 +548,7 @@ function checkEligibility({
   if (decision.markTakeover && event.thread_ts) {
     db.markTakeover(event.thread_ts, event.channel, event.user);
     try {
-      require("./audit").record({
+      audit.record({
         programId: prog.id,
         actorId: event.user,
         action: "thread.takeover",
@@ -753,7 +757,7 @@ async function handleSumRequest({
         text: `🧵 *Thread Summary* (requested by <@${event.user}>):\n\n${formatted}`,
       };
       const res = await client.chat.postMessage(payload);
-      require("./outboundLog").recordSent(payload, res, "thread_summary");
+      outboundLog.recordSent(payload, res, "thread_summary");
     } else {
       await client.chat.postEphemeral({
         channel: event.channel,
@@ -1264,9 +1268,9 @@ async function onAppMention({ event, client, body }: HandlerArgs): Promise<void>
     prog = programs.shared();
   if (!mentionedOutside && !["help", "main", "organizer"].includes(policy.role)) return;
   if (!prog) return;
-  const selectedSettings = mentionedOutside ? require("./programModel").behaviorFor(prog).main : policy.settings;
+  const selectedSettings = mentionedOutside ? programModel.behaviorFor(prog).main : policy.settings;
   const settings =
-    selectedSettings && require("./programModel").statusFor(prog) === "paused"
+    selectedSettings && programModel.statusFor(prog) === "paused"
       ? { ...selectedSettings, enabled: false }
       : selectedSettings;
   if (settings && settings.enabled === false) return;
