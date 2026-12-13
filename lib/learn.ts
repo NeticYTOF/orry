@@ -48,6 +48,7 @@ function parseTeach(text: string): { question: string; answer: string } | null {
 
 function invalidateCorpus() {
   cache.clearCache();
+  // Inline on purpose: knowledge requires this module, so a top-level import would close the cycle.
   require("./knowledge").invalidate();
 }
 
