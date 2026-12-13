@@ -6,6 +6,7 @@ const answer = require("./answer");
 const teachThread = require("./teachThread");
 const { config } = require("./config");
 const programs = require("./programs");
+const costReport = require("./costReport");
 
 const llm = require("./llm");
 const log = require("./log");
@@ -462,7 +463,6 @@ async function postWeekly(client: SlackClient, programId: string | null = null):
 }
 
 async function postDailyCosts(client: SlackClient): Promise<boolean> {
-  const costReport = require("./costReport");
   const at = new Date();
   const day = costReport.dayKey(at);
   const lease = await jobLease.runOnce(`daily-cost-report:${day}`, 5 * 60 * 1000, async () => {
