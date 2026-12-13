@@ -15,6 +15,8 @@ import audit = require("./audit");
 import outboundLog = require("./outboundLog");
 import crisisReply = require("./crisisReply");
 import programModel = require("./programModel");
+import knowledge = require("./knowledge");
+import messageRedaction = require("./messageRedaction");
 import log = require("./log");
 import programsModule = require("./programs");
 import macrosModule = require("./macros");
@@ -289,7 +291,7 @@ async function handleImage({ event, client, imageFile, program = null }: ImageAr
 
   try {
     context.addToThread(threadTs, "user", `[uploaded image] ${question}`, event.user, event.channel);
-    const docs = question ? require("./knowledge").getContext(question, program?.id || null) : "";
+    const docs = question ? knowledge.getContext(question, program?.id || null) : "";
     const reply = await vision.analyzeImage(
       imageFile.url_private,
       question,
@@ -906,7 +908,7 @@ async function onMessage({ event, client, body }: HandlerArgs): Promise<void> {
   // A participant deleting or editing their message: drop the stored copy.
   // Nothing is posted and the message is never answered.
   if (event.subtype === "message_deleted" || event.subtype === "message_changed") {
-    require("./messageRedaction").handleMessageChange(event, workspace.workspaceOf(event, body));
+    messageRedaction.handleMessageChange(event, workspace.workspaceOf(event, body));
     return;
   }
 
@@ -978,7 +980,7 @@ async function onMessage({ event, client, body }: HandlerArgs): Promise<void> {
       }
       let corpus = "";
       try {
-        corpus = require("./knowledge").getDraftContext(draftProgramId, question);
+        corpus = knowledge.getDraftContext(draftProgramId, question);
       } catch (e: unknown) {
         log.warn("draft", `${baseLog} draft_safety_pass=true suppression_reason=retrieval_error`);
         return;
