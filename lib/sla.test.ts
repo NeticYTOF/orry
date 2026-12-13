@@ -17,7 +17,15 @@ function program(id: string, thresholds: Record<string, unknown> = {}) {
         (id, name, updated_at, sla_unassigned_ms, sla_assigned_ms, sla_waiting_ms, sla_notify_channel)
        VALUES (?, ?, ?, ?, ?, ?, ?)`,
     )
-    .run(id, id, NOW, thresholds.unassigned ?? null, thresholds.assigned ?? null, thresholds.waiting ?? null, thresholds.channel ?? null);
+    .run(
+      id,
+      id,
+      NOW,
+      thresholds.unassigned ?? null,
+      thresholds.assigned ?? null,
+      thresholds.waiting ?? null,
+      thresholds.channel ?? null,
+    );
 }
 
 let threadSeq = 0;

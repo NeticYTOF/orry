@@ -47,7 +47,6 @@ type QuestionGroup = {
 
 const DEFAULT_THRESHOLD = 0.35;
 
-
 const DEFAULT_SINCE_MS = 30 * 24 * 60 * 60 * 1000;
 const DEFAULT_MIN_ASKERS = 2;
 const COVERAGE_THRESHOLD = 0.6;
