@@ -2,6 +2,7 @@
 // never persisted. Logging errors must never break, delay or change a send.
 import db = require("./db");
 import log = require("./log");
+const { parseListWindow, present } = require("./listWindow");
 
 type Surface = "channel" | "thread" | "dm";
 
@@ -268,22 +269,11 @@ interface ListParams {
   ticketId?: string | number | null;
 }
 
-const LIST_DEFAULT_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
-
-function present(value: unknown): boolean {
-  return value !== null && value !== undefined && value !== "";
-}
-
 // Program-scoped read of metadata only, newest first.
 function listForProgram(programId: string, params: ListParams = {}) {
-  if (!programId || !require("./programs").get(programId)) return { error: "unknown program" };
-  const until = present(params.until) ? Number(params.until) : Date.now();
-  const since = present(params.since) ? Number(params.since) : until - LIST_DEFAULT_WINDOW_MS;
-  if (!Number.isFinite(since) || !Number.isFinite(until))
-    return { error: "since and until must be epoch milliseconds" };
-  if (since >= until) return { error: "since must be before until" };
-  const limit = Math.min(Math.max(Math.trunc(Number(params.limit)) || 100, 1), 500);
-  const offset = Math.max(Math.trunc(Number(params.offset)) || 0, 0);
+  const win = parseListWindow(programId, params);
+  if ("error" in win) return win;
+  const { since, until, limit, offset } = win;
   const clauses = ["program_id = ?", "created_at > ?", "created_at <= ?"];
   const values: Array<string | number> = [programId, since, until];
   if (present(params.source)) {

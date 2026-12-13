@@ -3,10 +3,9 @@
 // table can be read by a status site and kept for a year.
 import db = require("./db");
 import log = require("./log");
+const { parseListWindow } = require("./listWindow");
 
 const SAFE = /^[A-Za-z0-9_.:-]{1,64}$/;
-const LIST_DEFAULT_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
-
 interface Location {
   channel?: string | null;
   threadTs?: string | null;
@@ -91,10 +90,6 @@ function record(event: PipelineEvent, where: Location = {}): void {
   }
 }
 
-function present(value: unknown): boolean {
-  return value !== null && value !== undefined && value !== "";
-}
-
 // Program-scoped, newest first, with counts by final action and reason for
 // the whole window (not just the page) so a funnel adds up.
 function listForProgram(
@@ -106,14 +101,9 @@ function listForProgram(
     offset?: string | number | null;
   } = {},
 ) {
-  if (!programId || !require("./programs").get(programId)) return { error: "unknown program" };
-  const until = present(params.until) ? Number(params.until) : Date.now();
-  const since = present(params.since) ? Number(params.since) : until - LIST_DEFAULT_WINDOW_MS;
-  if (!Number.isFinite(since) || !Number.isFinite(until))
-    return { error: "since and until must be epoch milliseconds" };
-  if (since >= until) return { error: "since must be before until" };
-  const limit = Math.min(Math.max(Math.trunc(Number(params.limit)) || 100, 1), 500);
-  const offset = Math.max(Math.trunc(Number(params.offset)) || 0, 0);
+  const win = parseListWindow(programId, params);
+  if ("error" in win) return win;
+  const { since, until, limit, offset } = win;
   const where = "program_id = ? AND created_at > ? AND created_at <= ?";
   const handle = db.handle();
   const groups = handle
