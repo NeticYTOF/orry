@@ -839,6 +839,20 @@ function internalAuth(req: Request): ApiResponse {
   return { ok: false, status: 401, body: { error: "unauthorized" } };
 }
 
+// One gate for every internal ticket action: the caller's program and workspace must
+// match the ticket's, and the actor must be a helper of that program. The order of the
+// three checks is the order the messages have always been reported in.
+function ticketActionDenied(ticket: Ticket, body: TicketActionBody = {}): ApiResponse | null {
+  if (body.programId && body.programId !== ticket.program_id) return { error: "program mismatch" };
+  if (body.workspaceId && ticket.workspace_id && body.workspaceId !== ticket.workspace_id) {
+    return { error: "workspace mismatch" };
+  }
+  if (!ticketActorAllowed(ticket.program_id, body.actorId || null)) {
+    return { error: "actor is not a helper of this program" };
+  }
+  return null;
+}
+
 function ticketActorAllowed(programId: string, actorId: string | null): boolean {
   try {
     return require("../tickets").isActorAllowed(programId, actorId, false);
@@ -1177,16 +1191,9 @@ function internalTicketSearch(params: TicketSearchParams): ApiResponse {
 function internalTicketAction(id: number, action: string, body: TicketActionBody = {}): ApiResponse {
   const ticket = db.getTicket(id);
   if (!ticket) return { error: "ticket not found" };
-  if (body.programId && body.programId !== ticket.program_id) {
-    return { error: "program mismatch" };
-  }
-  if (body.workspaceId && ticket.workspace_id && body.workspaceId !== ticket.workspace_id) {
-    return { error: "workspace mismatch" };
-  }
+  const denied = ticketActionDenied(ticket, body);
+  if (denied) return denied;
   const actorId = body.actorId || null;
-  if (!ticketActorAllowed(ticket.program_id, actorId)) {
-    return { error: "actor is not a helper of this program" };
-  }
 
   const tickets = require("../tickets");
   const base = {
@@ -1294,16 +1301,9 @@ function internalTicketAction(id: number, action: string, body: TicketActionBody
 async function internalTicketReply(id: number, body: TicketActionBody = {}): Promise<ApiResponse> {
   const ticket = db.getTicket(id);
   if (!ticket) return { error: "ticket not found" };
-  if (body.programId && body.programId !== ticket.program_id) {
-    return { error: "program mismatch" };
-  }
-  if (body.workspaceId && ticket.workspace_id && body.workspaceId !== ticket.workspace_id) {
-    return { error: "workspace mismatch" };
-  }
+  const denied = ticketActionDenied(ticket, body);
+  if (denied) return denied;
   const actorId = body.actorId || null;
-  if (!ticketActorAllowed(ticket.program_id, actorId)) {
-    return { error: "actor is not a helper of this program" };
-  }
   if (!slackClient) return { error: "slack client unavailable" };
   const tickets = require("../tickets");
   return tickets.replyToTicket({
@@ -1320,16 +1320,9 @@ async function internalTicketReply(id: number, body: TicketActionBody = {}): Pro
 function internalTicketNote(id: number, body: TicketActionBody = {}): ApiResponse {
   const ticket = db.getTicket(id);
   if (!ticket) return { error: "ticket not found" };
-  if (body.programId && body.programId !== ticket.program_id) {
-    return { error: "program mismatch" };
-  }
-  if (body.workspaceId && ticket.workspace_id && body.workspaceId !== ticket.workspace_id) {
-    return { error: "workspace mismatch" };
-  }
+  const denied = ticketActionDenied(ticket, body);
+  if (denied) return denied;
   const actorId = body.actorId || null;
-  if (!ticketActorAllowed(ticket.program_id, actorId)) {
-    return { error: "actor is not a helper of this program" };
-  }
   const tickets = require("../tickets");
   return tickets.addInternalNote({
     ticketId: id,
