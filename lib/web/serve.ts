@@ -523,11 +523,10 @@ async function handleInternalApi(req: Request, url: URL, method: string): Promis
       res.error === "unknown program" ? 404 : res.error === "slack not connected" ? 503 : res.error ? 400 : 200;
     return json(res, status);
   }
-  if (url.pathname === "/internal/v1/slack/users/info" && method === "GET") {
-    return json(await api.internalUserInfo(url.searchParams.get("user")));
-  }
-  if (url.pathname === "/internal/v1/slack/users/info" && method === "POST") {
-    return json(await api.internalUserInfoBatch(Array.isArray(body?.userIds) ? body.userIds : []));
+  if (url.pathname === "/internal/v1/slack/users/info") {
+    if (method === "GET") return json(await api.internalUserInfo(url.searchParams.get("user")));
+    if (method === "POST")
+      return json(await api.internalUserInfoBatch(Array.isArray(body?.userIds) ? body.userIds : []));
   }
   if (url.pathname === "/internal/v1/tickets" && method === "GET") {
     const res = api.internalTicketSearch({
