@@ -440,11 +440,489 @@ async function handleAuth(req: Request): Promise<Response | null> {
   return null;
 }
 
+// The admin gate returns a status only when the request is refused; every route asks the
+// same question, so they ask it here instead of repeating the two-line check.
+function adminDenied(result: ReturnType<typeof auth.requireAdmin>): Response | null {
+  const status = "status" in result ? result.status : undefined;
+  if (!status) return null;
+  const body = "body" in result ? result.body : undefined;
+  return json(body, status);
+}
+
+async function handleInternalApi(req: Request, url: URL, method: string): Promise<Response> {
+  const gate = api.internalAuth(req);
+  if (!gate.ok) return json(gate.body, gate.status);
+  const body = await readJsonBody(req, method);
+
+  if (url.pathname === "/internal/v1/health" && method === "GET") {
+    return json({ ok: true, time: Date.now() });
+  }
+  if (url.pathname === "/internal/v1/usage" && method === "GET") {
+    return json(api.internalUsage({ days: url.searchParams.get("days") }));
+  }
+  const usageRoute = url.pathname.match(/^\/internal\/v1\/programs\/([^/]+)\/usage$/);
+  if (usageRoute && method === "GET") {
+    const res = api.internalProgramUsage(decodeURIComponent(usageRoute[1]), {
+      from: url.searchParams.get("from"),
+      until: url.searchParams.get("until") || url.searchParams.get("to"),
+      bucket: url.searchParams.get("bucket") || "day",
+      operation: url.searchParams.get("operation"),
+      limit: url.searchParams.get("limit"),
+      offset: url.searchParams.get("offset"),
+    });
+    return json(res, res.error === "unknown program" ? 404 : res.error ? 400 : 200);
+  }
+  if (url.pathname === "/internal/v1/programs" && method === "GET") {
+    return json(api.programsList());
+  }
+  const progSync = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)$/);
+  if (progSync && method === "PUT") {
+    const res = api.internalProgramSync(progSync[1], body);
+    return json(res, res.error ? res.status || 400 : 200);
+  }
+  const testQuestion = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/test-question$/);
+  if (testQuestion && method === "POST") {
+    const res = await api.internalTestQuestion(decodeURIComponent(testQuestion[1]), body);
+    if (!res.error) return json(res);
+    return json(res, res.error === "unknown program" ? 404 : res.status || 400);
+  }
+  const helpersSync = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/helpers$/);
+  if (helpersSync && method === "GET") {
+    return json(require("../db").listHelpers(helpersSync[1]));
+  }
+  if (helpersSync && method === "PUT") {
+    const res = api.internalHelpersSync(helpersSync[1], body);
+    return json(res, res.error ? 403 : 200);
+  }
+  const auditRoute = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/audit$/);
+  if (auditRoute && method === "GET") {
+    const limit = Math.min(Math.max(Number(url.searchParams.get("limit")) || 100, 1), 500);
+    const offset = Math.min(Math.max(Math.trunc(Number(url.searchParams.get("offset"))) || 0, 0), 100000);
+    const action = (url.searchParams.get("action") || "").trim().slice(0, 80) || null;
+    return json(
+      require("../db").listAuditEvents({
+        programId: auditRoute[1],
+        limit,
+        offset,
+        action,
+        since: url.searchParams.get("since"),
+        until: url.searchParams.get("until"),
+      }),
+    );
+  }
+  if (url.pathname === "/internal/v1/slack/channels" && method === "GET") {
+    return json(await api.slackChannels());
+  }
+  if (url.pathname === "/internal/v1/slack/membership" && method === "GET") {
+    return json(await api.internalSlackMembership(url.searchParams.get("channel")));
+  }
+  const membersRoute = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/members$/);
+  if (membersRoute && method === "GET") {
+    const res = await api.internalProgramMembers(decodeURIComponent(membersRoute[1]), url.searchParams.get("channel"));
+    const status =
+      res.error === "unknown program" ? 404 : res.error === "slack not connected" ? 503 : res.error ? 400 : 200;
+    return json(res, status);
+  }
+  if (url.pathname === "/internal/v1/slack/users/info" && method === "GET") {
+    return json(await api.internalUserInfo(url.searchParams.get("user")));
+  }
+  if (url.pathname === "/internal/v1/slack/users/info" && method === "POST") {
+    return json(await api.internalUserInfoBatch(Array.isArray(body?.userIds) ? body.userIds : []));
+  }
+  if (url.pathname === "/internal/v1/tickets" && method === "GET") {
+    const res = api.internalTicketSearch({
+      programId: url.searchParams.get("programId"),
+      status: url.searchParams.get("status"),
+      assigneeId: url.searchParams.get("assigneeId"),
+      requesterId: url.searchParams.get("requesterId"),
+      category: url.searchParams.get("category"),
+      priority: url.searchParams.get("priority"),
+      q: url.searchParams.get("q"),
+      since: url.searchParams.get("since"),
+      until: url.searchParams.get("until"),
+      limit: url.searchParams.get("limit"),
+      offset: url.searchParams.get("offset"),
+    });
+    return json(res, res.error ? 400 : 200);
+  }
+  const ticketRoute = url.pathname.match(/^\/internal\/v1\/tickets\/(\d+)$/);
+  if (ticketRoute && method === "GET") {
+    const detail = api.ticketDetail(Number(ticketRoute[1]), {
+      eventsLimit: url.searchParams.get("eventsLimit"),
+      eventsOffset: url.searchParams.get("eventsOffset"),
+    });
+    if (!detail) return json({ error: "ticket not found" }, 404);
+    if (url.searchParams.get("programId") && url.searchParams.get("programId") !== detail.ticket.program_id) {
+      return json({ error: "program mismatch" }, 403);
+    }
+    return json(detail);
+  }
+  const ticketAction = url.pathname.match(/^\/internal\/v1\/tickets\/(\d+)\/([a-z]+)$/);
+  if (ticketAction && method === "PATCH") {
+    const res = api.internalTicketAction(Number(ticketAction[1]), ticketAction[2], body);
+    return json(res, res.error ? ticketWriteStatus(res.error) : 200);
+  }
+  if (ticketAction && ticketAction[2] === "reply" && method === "POST") {
+    const res = await api.internalTicketReply(Number(ticketAction[1]), body);
+    return json(res, res.error ? ticketWriteStatus(res.error) : 200);
+  }
+  if (ticketAction && ticketAction[2] === "notes" && method === "POST") {
+    const res = api.internalTicketNote(Number(ticketAction[1]), body);
+    return json(res, res.error ? ticketWriteStatus(res.error) : 200);
+  }
+  const copilotRoute = url.pathname.match(/^\/internal\/v1\/copilot\/([a-z]+)$/);
+  if (copilotRoute && method === "POST") {
+    const res = await api.internalCopilot(copilotRoute[1], body);
+    return json(res, res.error ? copilotStatus(res.error) : 200);
+  }
+  const candList = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/knowledge\/candidates$/);
+  if (candList && method === "GET") {
+    const res = api.internalKnowledgeCandidates(candList[1], url.searchParams.get("status"));
+    return json(res, res.error ? 400 : 200);
+  }
+  if (candList && method === "POST") {
+    const res = await api.internalKnowledgePropose(candList[1], body);
+    return json(res, res.error ? helperWriteStatus(res.error) : 200);
+  }
+  const candAction = url.pathname.match(/^\/internal\/v1\/knowledge\/candidates\/(\d+)$/);
+  if (candAction && method === "PATCH") {
+    const res = api.internalKnowledgeCandidateAction(Number(candAction[1]), body);
+    return json(res, res.error ? helperWriteStatus(res.error) : 200);
+  }
+  const gapsRoute = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/gaps\/clusters$/);
+  if (gapsRoute && method === "GET") {
+    const res = api.internalGapClusters(gapsRoute[1], {
+      sinceMs: url.searchParams.get("sinceMs"),
+      minAskers: url.searchParams.get("minAskers"),
+    });
+    return json(res, res.error ? 400 : 200);
+  }
+  if (gapsRoute && method === "POST") {
+    const res = await api.internalFaqPropose(gapsRoute[1], body);
+    return json(res, res.error ? helperWriteStatus(res.error) : 200);
+  }
+  const macroSuggestRoute = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/macros\/suggest$/);
+  if (macroSuggestRoute && method === "GET") {
+    return json(
+      api.internalMacroSuggest(macroSuggestRoute[1], {
+        q: url.searchParams.get("q"),
+        limit: url.searchParams.get("limit"),
+      }),
+    );
+  }
+  const macroTemplatesRoute = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/macros\/templates$/);
+  if (macroTemplatesRoute && method === "GET") {
+    const res = api.internalMacroTemplates(macroTemplatesRoute[1], { actorId: url.searchParams.get("actorId") });
+    return json(res, res.error ? (res.error.includes("not a helper") ? 403 : 400) : 200);
+  }
+  const macroWaitingRoute = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/macros\/waiting$/);
+  if (macroWaitingRoute && method === "GET") {
+    const res = api.internalMacroWaiting(macroWaitingRoute[1], {
+      actorId: url.searchParams.get("actorId"),
+      category: url.searchParams.get("category"),
+    });
+    return json(res, res.error ? (res.error.includes("not a helper") ? 403 : 400) : 200);
+  }
+  const routingRoute = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/routing\/recommend$/);
+  if (routingRoute && method === "GET") {
+    return json(
+      api.internalRoutingRecommend(routingRoute[1], {
+        category: url.searchParams.get("category"),
+        limit: url.searchParams.get("limit"),
+      }),
+    );
+  }
+  const helperStatsRoute = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/helpers\/stats$/);
+  if (helperStatsRoute && method === "GET") {
+    const res = api.internalHelperStats(helperStatsRoute[1], {
+      recentLimit: url.searchParams.get("recentLimit"),
+      since: url.searchParams.get("since"),
+    });
+    return json(res, res.error ? 400 : 200);
+  }
+  const leaderboardRoute = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/leaderboard$/);
+  if (leaderboardRoute && method === "GET") {
+    const res = api.internalLeaderboard(leaderboardRoute[1], { days: url.searchParams.get("days") });
+    return json(res, res.error ? 400 : 200);
+  }
+  const shadowRoute = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/routing\/shadow$/);
+  if (shadowRoute && method === "GET") {
+    const res = api.internalShadowRouting(shadowRoute[1], { limit: url.searchParams.get("limit") });
+    return json(res, res.error ? 400 : 200);
+  }
+  const draftRoute = url.pathname.match(/^\/internal\/v1\/drafts\/([A-Za-z0-9-]+)\/sync$/);
+  if (draftRoute && method === "POST") {
+    const res = await api.internalDraftSync(draftRoute[1], body);
+    return json(res, res.error ? 400 : 200);
+  }
+  const expertiseRoute = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/routing\/expertise$/);
+  if (expertiseRoute && method === "PUT") {
+    const res = api.internalRoutingExpertise(expertiseRoute[1], body);
+    return json(res, res.error ? helperWriteStatus(res.error) : 200);
+  }
+  const dupRoute = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/duplicates$/);
+  if (dupRoute && method === "GET") {
+    return json(
+      api.internalDuplicates(dupRoute[1], {
+        ticketId: url.searchParams.get("ticketId"),
+        q: url.searchParams.get("q"),
+        limit: url.searchParams.get("limit"),
+      }),
+    );
+  }
+  const incidentManualRoute = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/incidents\/manual$/);
+  if (incidentManualRoute && method === "POST") {
+    const res = api.internalIncidentCreate(incidentManualRoute[1], body);
+    return json(res, res.error ? helperWriteStatus(res.error) : 200);
+  }
+  const incidentList = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/incidents$/);
+  if (incidentList && method === "GET") {
+    return json(
+      api.internalIncidents(incidentList[1], {
+        status: url.searchParams.get("status"),
+        limit: url.searchParams.get("limit"),
+      }),
+    );
+  }
+  if (incidentList && method === "POST") {
+    const res =
+      body.action === "create"
+        ? api.internalIncidentCreate(incidentList[1], body)
+        : api.internalIncidentDetect(incidentList[1], body);
+    return json(res, res.error ? helperWriteStatus(res.error) : 200);
+  }
+  const incidentRoute = url.pathname.match(/^\/internal\/v1\/incidents\/(\d+)$/);
+  if (incidentRoute && method === "GET") {
+    const res = api.internalIncidentDetail(Number(incidentRoute[1]));
+    return json(res, res.error ? 404 : 200);
+  }
+  if (incidentRoute && method === "PATCH") {
+    const res = api.internalIncidentAction(Number(incidentRoute[1]), body);
+    return json(res, res.error ? helperWriteStatus(res.error) : 200);
+  }
+  const incidentNotifyRoute = url.pathname.match(/^\/internal\/v1\/incidents\/(\d+)\/notify$/);
+  if (incidentNotifyRoute && method === "POST") {
+    const res = await api.internalIncidentNotify(Number(incidentNotifyRoute[1]), body);
+    return json(res, res.error ? notifyStatus(res.error) : 200);
+  }
+  const incidentAffectedRoute = url.pathname.match(/^\/internal\/v1\/incidents\/(\d+)\/affected$/);
+  if (incidentAffectedRoute && method === "GET") {
+    const res = api.internalIncidentAffected(Number(incidentAffectedRoute[1]), {
+      onlyUnnotified: url.searchParams.get("onlyUnnotified"),
+    });
+    return json(res, res.error ? 404 : 200);
+  }
+  const radarRoute = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/radar$/);
+  if (radarRoute && method === "GET") {
+    const res = api.internalRadarList(radarRoute[1], {
+      status: url.searchParams.get("status"),
+      severity: url.searchParams.get("severity"),
+      limit: url.searchParams.get("limit"),
+    });
+    return json(res, res.error ? 400 : 200);
+  }
+  if (radarRoute && method === "POST") {
+    const res = api.internalRadarEvaluate(radarRoute[1], body);
+    return json(res, res.error ? helperWriteStatus(res.error) : 200);
+  }
+  const radarActionRoute = url.pathname.match(/^\/internal\/v1\/radar\/(\d+)$/);
+  if (radarActionRoute && method === "PATCH") {
+    const res = api.internalRadarAction(Number(radarActionRoute[1]), body);
+    return json(res, res.error ? radarWriteStatus(res.error) : 200);
+  }
+  const healthRoute = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/health$/);
+  if (healthRoute && method === "GET") {
+    const res = api.internalHealthScore(healthRoute[1]);
+    return json(res, res.error ? 400 : 200);
+  }
+  const waitRoute = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/wait$/);
+  if (waitRoute && method === "GET") {
+    return json(
+      api.internalWaitEstimate(waitRoute[1], {
+        category: url.searchParams.get("category"),
+        ticketId: url.searchParams.get("ticketId"),
+      }),
+    );
+  }
+  const analyticsRoute = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/analytics$/);
+  if (analyticsRoute && method === "GET") {
+    return json(api.internalAnalytics(analyticsRoute[1], { days: url.searchParams.get("days") }));
+  }
+  const slaRoute = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/sla$/);
+  if (slaRoute && method === "GET") {
+    return json(api.internalSlaCheck(slaRoute[1]));
+  }
+  const retentionRoute = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/retention$/);
+  if (retentionRoute && method === "GET") {
+    return json(api.internalRetentionPreview(retentionRoute[1]));
+  }
+  if (retentionRoute && method === "POST") {
+    const res = api.internalRetentionSweep(retentionRoute[1], body);
+    return json(res, res.error ? 403 : 200);
+  }
+  if (retentionRoute && method === "PATCH") {
+    const res = api.internalRetentionPolicy(retentionRoute[1], body);
+    return json(res, res.error ? helperWriteStatus(res.error) : 200);
+  }
+  const macrosRoute = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/macros$/);
+  if (macrosRoute && method === "GET") {
+    const res = api.internalMacrosList(macrosRoute[1], {
+      enabledOnly: url.searchParams.get("enabledOnly"),
+      q: url.searchParams.get("q"),
+    });
+    return json(res, res.error ? 400 : 200);
+  }
+  if (macrosRoute && method === "POST") {
+    const res = api.internalMacroCreate(macrosRoute[1], body);
+    return json(res, res.error ? helperWriteStatus(res.error) : 200);
+  }
+  const macroBulkRoute = url.pathname.match(/^\/internal\/v1\/macros\/(\d+)\/bulk$/);
+  if (macroBulkRoute && method === "POST") {
+    const res = await api.internalMacroBulkSend(Number(macroBulkRoute[1]), body);
+    return json(res, res.error ? ticketWriteStatus(res.error) : 200);
+  }
+  const macroRoute = url.pathname.match(/^\/internal\/v1\/macros\/(\d+)$/);
+  if (macroRoute && method === "PATCH") {
+    const res = api.internalMacroUpdate(Number(macroRoute[1]), body);
+    return json(res, res.error ? helperWriteStatus(res.error) : 200);
+  }
+  if (macroRoute && method === "DELETE") {
+    const res = api.internalMacroDelete(Number(macroRoute[1]), body);
+    return json(res, res.error ? helperWriteStatus(res.error) : 200);
+  }
+  if (macroRoute && method === "POST") {
+    const res = await api.internalMacroSend(Number(macroRoute[1]), body);
+    return json(res, res.error ? ticketWriteStatus(res.error) : 200);
+  }
+  {
+    const dashboardApi = require("./dashboardApi");
+    const dashNotFound = (res: JsonObject) =>
+      res && res.error === "unknown program"
+        ? 404
+        : res && res.error === "ticket not found"
+          ? 404
+          : res && res.error === "helper not found"
+            ? 404
+            : null;
+    const dashTicketSearch = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/tickets\/search$/);
+    if (dashTicketSearch && method === "GET") {
+      const res = dashboardApi.ticketSearchScoped(decodeURIComponent(dashTicketSearch[1]), {
+        status: url.searchParams.get("status"),
+        statusGroup: url.searchParams.get("statusGroup"),
+        assigneeId: url.searchParams.get("assigneeId"),
+        unassigned: url.searchParams.get("unassigned"),
+        hasAssignedAt: url.searchParams.get("hasAssignedAt"),
+        visibility: url.searchParams.get("visibility"),
+        requesterId: url.searchParams.get("requesterId"),
+        category: url.searchParams.get("category"),
+        priority: url.searchParams.get("priority"),
+        q: url.searchParams.get("q"),
+        since: url.searchParams.get("since"),
+        until: url.searchParams.get("until"),
+        sort: url.searchParams.get("sort"),
+        dir: url.searchParams.get("dir"),
+        limit: url.searchParams.get("limit"),
+        offset: url.searchParams.get("offset"),
+      });
+      const notFound = dashNotFound(res);
+      return json(res, notFound || (res.error ? 400 : 200));
+    }
+    const dashClosing = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/tickets\/closing$/);
+    if (dashClosing && method === "GET") {
+      const res = dashboardApi.ticketClosing(decodeURIComponent(dashClosing[1]), {
+        since: url.searchParams.get("since"),
+        until: url.searchParams.get("until"),
+        limit: url.searchParams.get("limit"),
+        offset: url.searchParams.get("offset"),
+      });
+      const notFound = dashNotFound(res);
+      return json(res, notFound || (res.error ? 400 : 200));
+    }
+    const dashTicketDetail = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/tickets\/(\d+)$/);
+    if (dashTicketDetail && method === "GET") {
+      const res = dashboardApi.ticketDetailScoped(
+        decodeURIComponent(dashTicketDetail[1]),
+        Number(dashTicketDetail[2]),
+        { eventsLimit: url.searchParams.get("eventsLimit"), eventsOffset: url.searchParams.get("eventsOffset") },
+      );
+      const notFound = dashNotFound(res);
+      return json(res, notFound || (res.error ? 400 : 200));
+    }
+    const outcomesRoute = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/answers\/outcomes$/);
+    if (outcomesRoute && method === "GET") {
+      const res = require("../answerOutcomes").listForProgram(decodeURIComponent(outcomesRoute[1]), {
+        since: url.searchParams.get("since"),
+        until: url.searchParams.get("until"),
+        limit: url.searchParams.get("limit"),
+        offset: url.searchParams.get("offset"),
+      });
+      const notFound = dashNotFound(res);
+      return json(res, notFound || (res.error ? 400 : 200));
+    }
+    const outboundRoute = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/outbound$/);
+    if (outboundRoute && method === "GET") {
+      const res = require("../outboundLog").listForProgram(decodeURIComponent(outboundRoute[1]), {
+        since: url.searchParams.get("since"),
+        until: url.searchParams.get("until"),
+        limit: url.searchParams.get("limit"),
+        offset: url.searchParams.get("offset"),
+        source: url.searchParams.get("source"),
+        channel: url.searchParams.get("channel"),
+        includeBlocks: url.searchParams.get("includeBlocks"),
+      });
+      const notFound = dashNotFound(res);
+      return json(res, notFound || (res.error ? 400 : 200));
+    }
+    const dashMetrics = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/dashboard\/metrics$/);
+    if (dashMetrics && method === "GET") {
+      const res = dashboardApi.metricsOverview(decodeURIComponent(dashMetrics[1]), {
+        days: url.searchParams.get("days"),
+      });
+      const notFound = dashNotFound(res);
+      return json(res, notFound || (res.error ? 400 : 200));
+    }
+    const dashKnowledgeStatus = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/knowledge\/status$/);
+    if (dashKnowledgeStatus && method === "GET") {
+      const res = dashboardApi.knowledgeStatus(decodeURIComponent(dashKnowledgeStatus[1]));
+      const notFound = dashNotFound(res);
+      return json(res, notFound || (res.error ? 400 : 200));
+    }
+    const dashKnowledgeRefresh = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/knowledge\/refresh$/);
+    if (dashKnowledgeRefresh && method === "POST") {
+      const res = dashboardApi.knowledgeRefresh(decodeURIComponent(dashKnowledgeRefresh[1]));
+      const notFound = dashNotFound(res);
+      return json(res, notFound || (res.error ? 400 : 200));
+    }
+    const dashRoster = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/helpers\/roster$/);
+    if (dashRoster && method === "GET") {
+      const res = dashboardApi.helperRoster(decodeURIComponent(dashRoster[1]));
+      const notFound = dashNotFound(res);
+      return json(res, notFound || (res.error ? 400 : 200));
+    }
+    const dashAccess = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/access$/);
+    if (dashAccess && method === "GET") {
+      const res = dashboardApi.userAccess(decodeURIComponent(dashAccess[1]), url.searchParams.get("userId"));
+      const notFound = dashNotFound(res);
+      return json(res, notFound || (res.error ? 400 : 200));
+    }
+    const dashHelperActive = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/helpers\/active$/);
+    if (dashHelperActive && (method === "PATCH" || method === "PUT")) {
+      const res = dashboardApi.helperSetActive(decodeURIComponent(dashHelperActive[1]), body);
+      const notFound = dashNotFound(res);
+      if (notFound) return json(res, notFound);
+      if (res.error) return json(res, res.error === "actor is not a helper of this program" ? 403 : 400);
+      return json(res);
+    }
+  }
+  return json({ error: "unknown internal route" }, 404);
+}
+
 async function handleApi(req: Request): Promise<Response | null> {
   const url = new URL(req.url);
   const method = req.method.toUpperCase();
 
   const adminResult = auth.requireAdmin(req);
+  const denied = adminDenied(adminResult);
 
   if (url.pathname === "/api/pulse" && method === "GET") {
     const session = auth.requireSession(req);
@@ -459,19 +937,19 @@ async function handleApi(req: Request): Promise<Response | null> {
   }
 
   if (url.pathname === "/api/ask" && method === "POST") {
-    if (adminResult.status) return json(adminResult.body, adminResult.status);
+    if (denied) return denied;
     const body = (await req.json().catch(() => ({}))) as JsonObject;
     const result = await api.handleAsk(body.question || "");
     return json(result);
   }
 
   if (url.pathname === "/api/queue" && method === "GET") {
-    if (adminResult.status) return json(adminResult.body, adminResult.status);
+    if (denied) return denied;
     return json(api.queueList());
   }
 
   if (url.pathname.startsWith("/api/queue/") && method === "POST") {
-    if (adminResult.status) return json(adminResult.body, adminResult.status);
+    if (denied) return denied;
     const parts = url.pathname.split("/");
     const id = Number(parts[3]);
     const action = parts[4];
@@ -481,7 +959,7 @@ async function handleApi(req: Request): Promise<Response | null> {
   }
 
   if (url.pathname.startsWith("/api/queue/") && method === "PATCH") {
-    if (adminResult.status) return json(adminResult.body, adminResult.status);
+    if (denied) return denied;
     const id = Number(url.pathname.split("/")[3]);
     const body = (await req.json().catch(() => ({}))) as JsonObject;
     api.queueEdit(id, body.question, body.answer);
@@ -489,12 +967,12 @@ async function handleApi(req: Request): Promise<Response | null> {
   }
 
   if (url.pathname === "/api/gaps" && method === "GET") {
-    if (adminResult.status) return json(adminResult.body, adminResult.status);
+    if (denied) return denied;
     return json(api.gapsList());
   }
 
   if (url.pathname.startsWith("/api/gaps/") && method === "PATCH") {
-    if (adminResult.status) return json(adminResult.body, adminResult.status);
+    if (denied) return denied;
     const parts = url.pathname.split("/");
     const id = Number(parts[3]);
     const body = (await req.json().catch(() => ({}))) as JsonObject;
@@ -503,47 +981,47 @@ async function handleApi(req: Request): Promise<Response | null> {
   }
 
   if (url.pathname.startsWith("/api/gaps/") && url.pathname.endsWith("/rejudge") && method === "POST") {
-    if (adminResult.status) return json(adminResult.body, adminResult.status);
+    if (denied) return denied;
     const id = Number(url.pathname.split("/")[3]);
     const result = await api.gapsRejudge(id);
     return json(result);
   }
 
   if (url.pathname === "/api/silence" && method === "GET") {
-    if (adminResult.status) return json(adminResult.body, adminResult.status);
+    if (denied) return denied;
     return json(api.silenceList());
   }
 
   if (url.pathname === "/api/knowledge" && method === "GET") {
-    if (adminResult.status) return json(adminResult.body, adminResult.status);
+    if (denied) return denied;
     return json(api.knowledgeInfo());
   }
 
   if (url.pathname === "/api/knowledge/corpus" && method === "GET") {
-    if (adminResult.status) return json(adminResult.body, adminResult.status);
+    if (denied) return denied;
     return json(api.knowledgeCorpus());
   }
 
   if (url.pathname === "/api/knowledge/refresh" && method === "POST") {
-    if (adminResult.status) return json(adminResult.body, adminResult.status);
+    if (denied) return denied;
     await api.knowledgeRefresh();
     return json({ ok: true });
   }
 
   if (url.pathname === "/api/cache" && method === "GET") {
-    if (adminResult.status) return json(adminResult.body, adminResult.status);
+    if (denied) return denied;
     return json(api.cacheList());
   }
 
   if (url.pathname.startsWith("/api/cache/") && method === "DELETE") {
-    if (adminResult.status) return json(adminResult.body, adminResult.status);
+    if (denied) return denied;
     const hash = url.pathname.split("/")[3];
     api.cacheBust(hash);
     return json({ ok: true });
   }
 
   if (url.pathname === "/api/teach" && method === "POST") {
-    if (adminResult.status) return json(adminResult.body, adminResult.status);
+    if (denied) return denied;
     const body = (await req.json().catch(() => ({}))) as JsonObject;
     const taught = api.handleTeach(body.question, body.answer, adminResult.session.userId, body.programId);
     if (taught && taught.error) return json(taught, 400);
@@ -551,55 +1029,55 @@ async function handleApi(req: Request): Promise<Response | null> {
   }
 
   if (url.pathname === "/api/report" && method === "GET") {
-    if (adminResult.status) return json(adminResult.body, adminResult.status);
+    if (denied) return denied;
     const week = Number(url.searchParams.get("week") || "0");
     return json(api.reportText(week));
   }
 
   if (url.pathname === "/api/report/post" && method === "POST") {
-    if (adminResult.status) return json(adminResult.body, adminResult.status);
+    if (denied) return denied;
     const ok = await api.reportPost();
     return json({ ok });
   }
 
   if (url.pathname === "/api/health" && method === "GET") {
-    if (adminResult.status) return json(adminResult.body, adminResult.status);
+    if (denied) return denied;
     return json(api.healthCheck());
   }
 
   if (url.pathname === "/api/programs" && method === "GET") {
-    if (adminResult.status) return json(adminResult.body, adminResult.status);
+    if (denied) return denied;
     return json(api.programsList());
   }
 
   if (url.pathname === "/api/programs" && method === "POST") {
-    if (adminResult.status) return json(adminResult.body, adminResult.status);
+    if (denied) return denied;
     const body = (await req.json().catch(() => ({}))) as JsonObject;
     return json(api.programSave(body));
   }
 
   if (url.pathname.startsWith("/api/programs/") && method === "DELETE") {
-    if (adminResult.status) return json(adminResult.body, adminResult.status);
+    if (denied) return denied;
     const id = url.pathname.split("/")[3];
     return json(api.programRemove(id));
   }
 
   if (url.pathname.startsWith("/api/programs/") && url.pathname.endsWith("/posture") && method === "PATCH") {
-    if (adminResult.status) return json(adminResult.body, adminResult.status);
+    if (denied) return denied;
     const id = url.pathname.split("/")[3];
     const body = (await req.json().catch(() => ({}))) as JsonObject;
     return json(api.programSetPosture(id, body.posture));
   }
 
   if (url.pathname === "/api/tickets" && method === "GET") {
-    if (adminResult.status) return json(adminResult.body, adminResult.status);
+    if (denied) return denied;
     const programId = url.searchParams.get("programId") || null;
     const status = url.searchParams.get("status") || null;
     return json(api.ticketsList(programId, status));
   }
 
   if (/^\/api\/tickets\/\d+$/.test(url.pathname) && method === "PATCH") {
-    if (adminResult.status) return json(adminResult.body, adminResult.status);
+    if (denied) return denied;
     const id = Number(url.pathname.split("/")[3]);
     const body = (await req.json().catch(() => ({}))) as JsonObject;
     if (!body.status) return json({ error: "status required" }, 400);
@@ -607,24 +1085,24 @@ async function handleApi(req: Request): Promise<Response | null> {
   }
 
   if (url.pathname === "/api/channels" && method === "GET") {
-    if (adminResult.status) return json(adminResult.body, adminResult.status);
+    if (denied) return denied;
     return json(api.channelsList());
   }
 
   if (url.pathname === "/api/channels/toggle" && method === "POST") {
-    if (adminResult.status) return json(adminResult.body, adminResult.status);
+    if (denied) return denied;
     const body = await req.json().catch(() => ({}));
     return json(api.channelToggle(body));
   }
 
   if (url.pathname === "/api/channels" && method === "POST") {
-    if (adminResult.status) return json(adminResult.body, adminResult.status);
+    if (denied) return denied;
     const body = await req.json().catch(() => ({}));
     return json(api.channelAdd(body));
   }
 
   if (url.pathname.startsWith("/api/channels/") && method === "DELETE") {
-    if (adminResult.status) return json(adminResult.body, adminResult.status);
+    if (denied) return denied;
     const parts = url.pathname.split("/");
     const programId = parts[3];
     const channelId = parts[4];
@@ -632,481 +1110,12 @@ async function handleApi(req: Request): Promise<Response | null> {
   }
 
   if (url.pathname === "/api/slack/channels" && method === "GET") {
-    if (adminResult.status) return json(adminResult.body, adminResult.status);
+    if (denied) return denied;
     return json(await api.slackChannels());
   }
 
   if (url.pathname.startsWith("/internal/v1/")) {
-    const gate = api.internalAuth(req);
-    if (!gate.ok) return json(gate.body, gate.status);
-    const body = await readJsonBody(req, method);
-
-    if (url.pathname === "/internal/v1/health" && method === "GET") {
-      return json({ ok: true, time: Date.now() });
-    }
-    if (url.pathname === "/internal/v1/usage" && method === "GET") {
-      return json(api.internalUsage({ days: url.searchParams.get("days") }));
-    }
-    const usageRoute = url.pathname.match(/^\/internal\/v1\/programs\/([^/]+)\/usage$/);
-    if (usageRoute && method === "GET") {
-      const res = api.internalProgramUsage(decodeURIComponent(usageRoute[1]), {
-        from: url.searchParams.get("from"),
-        until: url.searchParams.get("until") || url.searchParams.get("to"),
-        bucket: url.searchParams.get("bucket") || "day",
-        operation: url.searchParams.get("operation"),
-        limit: url.searchParams.get("limit"),
-        offset: url.searchParams.get("offset"),
-      });
-      return json(res, res.error === "unknown program" ? 404 : res.error ? 400 : 200);
-    }
-    if (url.pathname === "/internal/v1/programs" && method === "GET") {
-      return json(api.programsList());
-    }
-    const progSync = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)$/);
-    if (progSync && method === "PUT") {
-      const res = api.internalProgramSync(progSync[1], body);
-      return json(res, res.error ? res.status || 400 : 200);
-    }
-    const testQuestion = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/test-question$/);
-    if (testQuestion && method === "POST") {
-      const res = await api.internalTestQuestion(decodeURIComponent(testQuestion[1]), body);
-      if (!res.error) return json(res);
-      return json(res, res.error === "unknown program" ? 404 : res.status || 400);
-    }
-    const helpersSync = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/helpers$/);
-    if (helpersSync && method === "GET") {
-      return json(require("../db").listHelpers(helpersSync[1]));
-    }
-    if (helpersSync && method === "PUT") {
-      const res = api.internalHelpersSync(helpersSync[1], body);
-      return json(res, res.error ? 403 : 200);
-    }
-    const auditRoute = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/audit$/);
-    if (auditRoute && method === "GET") {
-      const limit = Math.min(Math.max(Number(url.searchParams.get("limit")) || 100, 1), 500);
-      const offset = Math.min(Math.max(Math.trunc(Number(url.searchParams.get("offset"))) || 0, 0), 100000);
-      const action = (url.searchParams.get("action") || "").trim().slice(0, 80) || null;
-      return json(
-        require("../db").listAuditEvents({
-          programId: auditRoute[1],
-          limit,
-          offset,
-          action,
-          since: url.searchParams.get("since"),
-          until: url.searchParams.get("until"),
-        }),
-      );
-    }
-    if (url.pathname === "/internal/v1/slack/channels" && method === "GET") {
-      return json(await api.slackChannels());
-    }
-    if (url.pathname === "/internal/v1/slack/membership" && method === "GET") {
-      return json(await api.internalSlackMembership(url.searchParams.get("channel")));
-    }
-    const membersRoute = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/members$/);
-    if (membersRoute && method === "GET") {
-      const res = await api.internalProgramMembers(
-        decodeURIComponent(membersRoute[1]),
-        url.searchParams.get("channel"),
-      );
-      const status =
-        res.error === "unknown program" ? 404 : res.error === "slack not connected" ? 503 : res.error ? 400 : 200;
-      return json(res, status);
-    }
-    if (url.pathname === "/internal/v1/slack/users/info" && method === "GET") {
-      return json(await api.internalUserInfo(url.searchParams.get("user")));
-    }
-    if (url.pathname === "/internal/v1/slack/users/info" && method === "POST") {
-      return json(await api.internalUserInfoBatch(Array.isArray(body?.userIds) ? body.userIds : []));
-    }
-    if (url.pathname === "/internal/v1/tickets" && method === "GET") {
-      const res = api.internalTicketSearch({
-        programId: url.searchParams.get("programId"),
-        status: url.searchParams.get("status"),
-        assigneeId: url.searchParams.get("assigneeId"),
-        requesterId: url.searchParams.get("requesterId"),
-        category: url.searchParams.get("category"),
-        priority: url.searchParams.get("priority"),
-        q: url.searchParams.get("q"),
-        since: url.searchParams.get("since"),
-        until: url.searchParams.get("until"),
-        limit: url.searchParams.get("limit"),
-        offset: url.searchParams.get("offset"),
-      });
-      return json(res, res.error ? 400 : 200);
-    }
-    const ticketRoute = url.pathname.match(/^\/internal\/v1\/tickets\/(\d+)$/);
-    if (ticketRoute && method === "GET") {
-      const detail = api.ticketDetail(Number(ticketRoute[1]), {
-        eventsLimit: url.searchParams.get("eventsLimit"),
-        eventsOffset: url.searchParams.get("eventsOffset"),
-      });
-      if (!detail) return json({ error: "ticket not found" }, 404);
-      if (url.searchParams.get("programId") && url.searchParams.get("programId") !== detail.ticket.program_id) {
-        return json({ error: "program mismatch" }, 403);
-      }
-      return json(detail);
-    }
-    const ticketAction = url.pathname.match(/^\/internal\/v1\/tickets\/(\d+)\/([a-z]+)$/);
-    if (ticketAction && method === "PATCH") {
-      const res = api.internalTicketAction(Number(ticketAction[1]), ticketAction[2], body);
-      return json(res, res.error ? ticketWriteStatus(res.error) : 200);
-    }
-    if (ticketAction && ticketAction[2] === "reply" && method === "POST") {
-      const res = await api.internalTicketReply(Number(ticketAction[1]), body);
-      return json(res, res.error ? ticketWriteStatus(res.error) : 200);
-    }
-    if (ticketAction && ticketAction[2] === "notes" && method === "POST") {
-      const res = api.internalTicketNote(Number(ticketAction[1]), body);
-      return json(res, res.error ? ticketWriteStatus(res.error) : 200);
-    }
-    const copilotRoute = url.pathname.match(/^\/internal\/v1\/copilot\/([a-z]+)$/);
-    if (copilotRoute && method === "POST") {
-      const res = await api.internalCopilot(copilotRoute[1], body);
-      return json(res, res.error ? copilotStatus(res.error) : 200);
-    }
-    const candList = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/knowledge\/candidates$/);
-    if (candList && method === "GET") {
-      const res = api.internalKnowledgeCandidates(candList[1], url.searchParams.get("status"));
-      return json(res, res.error ? 400 : 200);
-    }
-    if (candList && method === "POST") {
-      const res = await api.internalKnowledgePropose(candList[1], body);
-      return json(res, res.error ? helperWriteStatus(res.error) : 200);
-    }
-    const candAction = url.pathname.match(/^\/internal\/v1\/knowledge\/candidates\/(\d+)$/);
-    if (candAction && method === "PATCH") {
-      const res = api.internalKnowledgeCandidateAction(Number(candAction[1]), body);
-      return json(res, res.error ? helperWriteStatus(res.error) : 200);
-    }
-    const gapsRoute = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/gaps\/clusters$/);
-    if (gapsRoute && method === "GET") {
-      const res = api.internalGapClusters(gapsRoute[1], {
-        sinceMs: url.searchParams.get("sinceMs"),
-        minAskers: url.searchParams.get("minAskers"),
-      });
-      return json(res, res.error ? 400 : 200);
-    }
-    if (gapsRoute && method === "POST") {
-      const res = await api.internalFaqPropose(gapsRoute[1], body);
-      return json(res, res.error ? helperWriteStatus(res.error) : 200);
-    }
-    const macroSuggestRoute = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/macros\/suggest$/);
-    if (macroSuggestRoute && method === "GET") {
-      return json(
-        api.internalMacroSuggest(macroSuggestRoute[1], {
-          q: url.searchParams.get("q"),
-          limit: url.searchParams.get("limit"),
-        }),
-      );
-    }
-    const macroTemplatesRoute = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/macros\/templates$/);
-    if (macroTemplatesRoute && method === "GET") {
-      const res = api.internalMacroTemplates(macroTemplatesRoute[1], { actorId: url.searchParams.get("actorId") });
-      return json(res, res.error ? (res.error.includes("not a helper") ? 403 : 400) : 200);
-    }
-    const macroWaitingRoute = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/macros\/waiting$/);
-    if (macroWaitingRoute && method === "GET") {
-      const res = api.internalMacroWaiting(macroWaitingRoute[1], {
-        actorId: url.searchParams.get("actorId"),
-        category: url.searchParams.get("category"),
-      });
-      return json(res, res.error ? (res.error.includes("not a helper") ? 403 : 400) : 200);
-    }
-    const routingRoute = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/routing\/recommend$/);
-    if (routingRoute && method === "GET") {
-      return json(
-        api.internalRoutingRecommend(routingRoute[1], {
-          category: url.searchParams.get("category"),
-          limit: url.searchParams.get("limit"),
-        }),
-      );
-    }
-    const helperStatsRoute = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/helpers\/stats$/);
-    if (helperStatsRoute && method === "GET") {
-      const res = api.internalHelperStats(helperStatsRoute[1], {
-        recentLimit: url.searchParams.get("recentLimit"),
-        since: url.searchParams.get("since"),
-      });
-      return json(res, res.error ? 400 : 200);
-    }
-    const leaderboardRoute = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/leaderboard$/);
-    if (leaderboardRoute && method === "GET") {
-      const res = api.internalLeaderboard(leaderboardRoute[1], { days: url.searchParams.get("days") });
-      return json(res, res.error ? 400 : 200);
-    }
-    const shadowRoute = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/routing\/shadow$/);
-    if (shadowRoute && method === "GET") {
-      const res = api.internalShadowRouting(shadowRoute[1], { limit: url.searchParams.get("limit") });
-      return json(res, res.error ? 400 : 200);
-    }
-    const draftRoute = url.pathname.match(/^\/internal\/v1\/drafts\/([A-Za-z0-9-]+)\/sync$/);
-    if (draftRoute && method === "POST") {
-      const res = await api.internalDraftSync(draftRoute[1], body);
-      return json(res, res.error ? 400 : 200);
-    }
-    const expertiseRoute = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/routing\/expertise$/);
-    if (expertiseRoute && method === "PUT") {
-      const res = api.internalRoutingExpertise(expertiseRoute[1], body);
-      return json(res, res.error ? helperWriteStatus(res.error) : 200);
-    }
-    const dupRoute = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/duplicates$/);
-    if (dupRoute && method === "GET") {
-      return json(
-        api.internalDuplicates(dupRoute[1], {
-          ticketId: url.searchParams.get("ticketId"),
-          q: url.searchParams.get("q"),
-          limit: url.searchParams.get("limit"),
-        }),
-      );
-    }
-    const incidentManualRoute = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/incidents\/manual$/);
-    if (incidentManualRoute && method === "POST") {
-      const res = api.internalIncidentCreate(incidentManualRoute[1], body);
-      return json(res, res.error ? helperWriteStatus(res.error) : 200);
-    }
-    const incidentList = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/incidents$/);
-    if (incidentList && method === "GET") {
-      return json(
-        api.internalIncidents(incidentList[1], {
-          status: url.searchParams.get("status"),
-          limit: url.searchParams.get("limit"),
-        }),
-      );
-    }
-    if (incidentList && method === "POST") {
-      const res =
-        body.action === "create"
-          ? api.internalIncidentCreate(incidentList[1], body)
-          : api.internalIncidentDetect(incidentList[1], body);
-      return json(res, res.error ? helperWriteStatus(res.error) : 200);
-    }
-    const incidentRoute = url.pathname.match(/^\/internal\/v1\/incidents\/(\d+)$/);
-    if (incidentRoute && method === "GET") {
-      const res = api.internalIncidentDetail(Number(incidentRoute[1]));
-      return json(res, res.error ? 404 : 200);
-    }
-    if (incidentRoute && method === "PATCH") {
-      const res = api.internalIncidentAction(Number(incidentRoute[1]), body);
-      return json(res, res.error ? helperWriteStatus(res.error) : 200);
-    }
-    const incidentNotifyRoute = url.pathname.match(/^\/internal\/v1\/incidents\/(\d+)\/notify$/);
-    if (incidentNotifyRoute && method === "POST") {
-      const res = await api.internalIncidentNotify(Number(incidentNotifyRoute[1]), body);
-      return json(res, res.error ? notifyStatus(res.error) : 200);
-    }
-    const incidentAffectedRoute = url.pathname.match(/^\/internal\/v1\/incidents\/(\d+)\/affected$/);
-    if (incidentAffectedRoute && method === "GET") {
-      const res = api.internalIncidentAffected(Number(incidentAffectedRoute[1]), {
-        onlyUnnotified: url.searchParams.get("onlyUnnotified"),
-      });
-      return json(res, res.error ? 404 : 200);
-    }
-    const radarRoute = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/radar$/);
-    if (radarRoute && method === "GET") {
-      const res = api.internalRadarList(radarRoute[1], {
-        status: url.searchParams.get("status"),
-        severity: url.searchParams.get("severity"),
-        limit: url.searchParams.get("limit"),
-      });
-      return json(res, res.error ? 400 : 200);
-    }
-    if (radarRoute && method === "POST") {
-      const res = api.internalRadarEvaluate(radarRoute[1], body);
-      return json(res, res.error ? helperWriteStatus(res.error) : 200);
-    }
-    const radarActionRoute = url.pathname.match(/^\/internal\/v1\/radar\/(\d+)$/);
-    if (radarActionRoute && method === "PATCH") {
-      const res = api.internalRadarAction(Number(radarActionRoute[1]), body);
-      return json(res, res.error ? radarWriteStatus(res.error) : 200);
-    }
-    const healthRoute = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/health$/);
-    if (healthRoute && method === "GET") {
-      const res = api.internalHealthScore(healthRoute[1]);
-      return json(res, res.error ? 400 : 200);
-    }
-    const waitRoute = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/wait$/);
-    if (waitRoute && method === "GET") {
-      return json(
-        api.internalWaitEstimate(waitRoute[1], {
-          category: url.searchParams.get("category"),
-          ticketId: url.searchParams.get("ticketId"),
-        }),
-      );
-    }
-    const analyticsRoute = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/analytics$/);
-    if (analyticsRoute && method === "GET") {
-      return json(api.internalAnalytics(analyticsRoute[1], { days: url.searchParams.get("days") }));
-    }
-    const slaRoute = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/sla$/);
-    if (slaRoute && method === "GET") {
-      return json(api.internalSlaCheck(slaRoute[1]));
-    }
-    const retentionRoute = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/retention$/);
-    if (retentionRoute && method === "GET") {
-      return json(api.internalRetentionPreview(retentionRoute[1]));
-    }
-    if (retentionRoute && method === "POST") {
-      const res = api.internalRetentionSweep(retentionRoute[1], body);
-      return json(res, res.error ? 403 : 200);
-    }
-    if (retentionRoute && method === "PATCH") {
-      const res = api.internalRetentionPolicy(retentionRoute[1], body);
-      return json(res, res.error ? helperWriteStatus(res.error) : 200);
-    }
-    const macrosRoute = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/macros$/);
-    if (macrosRoute && method === "GET") {
-      const res = api.internalMacrosList(macrosRoute[1], {
-        enabledOnly: url.searchParams.get("enabledOnly"),
-        q: url.searchParams.get("q"),
-      });
-      return json(res, res.error ? 400 : 200);
-    }
-    if (macrosRoute && method === "POST") {
-      const res = api.internalMacroCreate(macrosRoute[1], body);
-      return json(res, res.error ? helperWriteStatus(res.error) : 200);
-    }
-    const macroBulkRoute = url.pathname.match(/^\/internal\/v1\/macros\/(\d+)\/bulk$/);
-    if (macroBulkRoute && method === "POST") {
-      const res = await api.internalMacroBulkSend(Number(macroBulkRoute[1]), body);
-      return json(res, res.error ? ticketWriteStatus(res.error) : 200);
-    }
-    const macroRoute = url.pathname.match(/^\/internal\/v1\/macros\/(\d+)$/);
-    if (macroRoute && method === "PATCH") {
-      const res = api.internalMacroUpdate(Number(macroRoute[1]), body);
-      return json(res, res.error ? helperWriteStatus(res.error) : 200);
-    }
-    if (macroRoute && method === "DELETE") {
-      const res = api.internalMacroDelete(Number(macroRoute[1]), body);
-      return json(res, res.error ? helperWriteStatus(res.error) : 200);
-    }
-    if (macroRoute && method === "POST") {
-      const res = await api.internalMacroSend(Number(macroRoute[1]), body);
-      return json(res, res.error ? ticketWriteStatus(res.error) : 200);
-    }
-    {
-      const dashboardApi = require("./dashboardApi");
-      const dashNotFound = (res: JsonObject) =>
-        res && res.error === "unknown program"
-          ? 404
-          : res && res.error === "ticket not found"
-            ? 404
-            : res && res.error === "helper not found"
-              ? 404
-              : null;
-      const dashTicketSearch = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/tickets\/search$/);
-      if (dashTicketSearch && method === "GET") {
-        const res = dashboardApi.ticketSearchScoped(decodeURIComponent(dashTicketSearch[1]), {
-          status: url.searchParams.get("status"),
-          statusGroup: url.searchParams.get("statusGroup"),
-          assigneeId: url.searchParams.get("assigneeId"),
-          unassigned: url.searchParams.get("unassigned"),
-          hasAssignedAt: url.searchParams.get("hasAssignedAt"),
-          visibility: url.searchParams.get("visibility"),
-          requesterId: url.searchParams.get("requesterId"),
-          category: url.searchParams.get("category"),
-          priority: url.searchParams.get("priority"),
-          q: url.searchParams.get("q"),
-          since: url.searchParams.get("since"),
-          until: url.searchParams.get("until"),
-          sort: url.searchParams.get("sort"),
-          dir: url.searchParams.get("dir"),
-          limit: url.searchParams.get("limit"),
-          offset: url.searchParams.get("offset"),
-        });
-        const notFound = dashNotFound(res);
-        return json(res, notFound || (res.error ? 400 : 200));
-      }
-      const dashClosing = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/tickets\/closing$/);
-      if (dashClosing && method === "GET") {
-        const res = dashboardApi.ticketClosing(decodeURIComponent(dashClosing[1]), {
-          since: url.searchParams.get("since"),
-          until: url.searchParams.get("until"),
-          limit: url.searchParams.get("limit"),
-          offset: url.searchParams.get("offset"),
-        });
-        const notFound = dashNotFound(res);
-        return json(res, notFound || (res.error ? 400 : 200));
-      }
-      const dashTicketDetail = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/tickets\/(\d+)$/);
-      if (dashTicketDetail && method === "GET") {
-        const res = dashboardApi.ticketDetailScoped(
-          decodeURIComponent(dashTicketDetail[1]),
-          Number(dashTicketDetail[2]),
-          { eventsLimit: url.searchParams.get("eventsLimit"), eventsOffset: url.searchParams.get("eventsOffset") },
-        );
-        const notFound = dashNotFound(res);
-        return json(res, notFound || (res.error ? 400 : 200));
-      }
-      const outcomesRoute = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/answers\/outcomes$/);
-      if (outcomesRoute && method === "GET") {
-        const res = require("../answerOutcomes").listForProgram(decodeURIComponent(outcomesRoute[1]), {
-          since: url.searchParams.get("since"),
-          until: url.searchParams.get("until"),
-          limit: url.searchParams.get("limit"),
-          offset: url.searchParams.get("offset"),
-        });
-        const notFound = dashNotFound(res);
-        return json(res, notFound || (res.error ? 400 : 200));
-      }
-      const outboundRoute = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/outbound$/);
-      if (outboundRoute && method === "GET") {
-        const res = require("../outboundLog").listForProgram(decodeURIComponent(outboundRoute[1]), {
-          since: url.searchParams.get("since"),
-          until: url.searchParams.get("until"),
-          limit: url.searchParams.get("limit"),
-          offset: url.searchParams.get("offset"),
-          source: url.searchParams.get("source"),
-          channel: url.searchParams.get("channel"),
-          includeBlocks: url.searchParams.get("includeBlocks"),
-        });
-        const notFound = dashNotFound(res);
-        return json(res, notFound || (res.error ? 400 : 200));
-      }
-      const dashMetrics = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/dashboard\/metrics$/);
-      if (dashMetrics && method === "GET") {
-        const res = dashboardApi.metricsOverview(decodeURIComponent(dashMetrics[1]), {
-          days: url.searchParams.get("days"),
-        });
-        const notFound = dashNotFound(res);
-        return json(res, notFound || (res.error ? 400 : 200));
-      }
-      const dashKnowledgeStatus = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/knowledge\/status$/);
-      if (dashKnowledgeStatus && method === "GET") {
-        const res = dashboardApi.knowledgeStatus(decodeURIComponent(dashKnowledgeStatus[1]));
-        const notFound = dashNotFound(res);
-        return json(res, notFound || (res.error ? 400 : 200));
-      }
-      const dashKnowledgeRefresh = url.pathname.match(
-        /^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/knowledge\/refresh$/,
-      );
-      if (dashKnowledgeRefresh && method === "POST") {
-        const res = dashboardApi.knowledgeRefresh(decodeURIComponent(dashKnowledgeRefresh[1]));
-        const notFound = dashNotFound(res);
-        return json(res, notFound || (res.error ? 400 : 200));
-      }
-      const dashRoster = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/helpers\/roster$/);
-      if (dashRoster && method === "GET") {
-        const res = dashboardApi.helperRoster(decodeURIComponent(dashRoster[1]));
-        const notFound = dashNotFound(res);
-        return json(res, notFound || (res.error ? 400 : 200));
-      }
-      const dashAccess = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/access$/);
-      if (dashAccess && method === "GET") {
-        const res = dashboardApi.userAccess(decodeURIComponent(dashAccess[1]), url.searchParams.get("userId"));
-        const notFound = dashNotFound(res);
-        return json(res, notFound || (res.error ? 400 : 200));
-      }
-      const dashHelperActive = url.pathname.match(/^\/internal\/v1\/programs\/([A-Za-z0-9-]+)\/helpers\/active$/);
-      if (dashHelperActive && (method === "PATCH" || method === "PUT")) {
-        const res = dashboardApi.helperSetActive(decodeURIComponent(dashHelperActive[1]), body);
-        const notFound = dashNotFound(res);
-        if (notFound) return json(res, notFound);
-        if (res.error) return json(res, res.error === "actor is not a helper of this program" ? 403 : 400);
-        return json(res);
-      }
-    }
-    return json({ error: "unknown internal route" }, 404);
+    return handleInternalApi(req, url, method);
   }
 
   return null;
