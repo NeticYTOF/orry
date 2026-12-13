@@ -37,6 +37,7 @@ db.open(":memory:");
 answer.getGroundedAnswer = async () => null;
 answer.getAnswerOrChat = async () => null;
 let realComplete: typeof llm.complete;
+let realClassify: typeof intent.classifyIntent;
 let savedFaq: string[];
 before(() => {
   savedFaq = config.slack.faqChannels || [];
@@ -55,8 +56,15 @@ before(() => {
   ];
   realComplete = llm.complete;
   llm.complete = async () => ({ text: "NONE", finishReason: "stop" });
+  // A working classifier that calls every message a program question. The real
+  // one needs a model, and an unreachable classifier is now silence, so tests
+  // about the reply path need this healthy default; tests about chatter or an
+  // outage override it.
+  realClassify = intent.classifyIntent;
+  intent.classifyIntent = async () => intent.HELP_NEEDED;
 });
 after(() => {
+  intent.classifyIntent = realClassify;
   llm.complete = realComplete;
   config.slack.faqChannels = savedFaq;
 });
@@ -351,8 +359,13 @@ function stubNoCache() {
 
 test("respond streams the answer into the placeholder instead of waiting for all of it", async () => {
   const client = fakeClient();
-  const originalIntent = intent.classifyIntent;
-  intent.classifyIntent = async () => intent.CASUAL_CHAT;
+  // A general request is only ever a verdict of the JEV classifier; the legacy
+  // three-verdict classifier cannot produce one.
+  const jevDecision = require("./jevDecision");
+  const originalEnabled = jevDecision.isEnabled;
+  const originalEvaluate = jevDecision.evaluateSupportDecision;
+  jevDecision.isEnabled = () => true;
+  jevDecision.evaluateSupportDecision = async () => ({ action: "engage", intent: "addressed_general_request" });
 
   const original = answer.getAnswerOrChatStream;
   answer.getAnswerOrChatStream = async (_q: string, _corpus: string, _ctx: string, { onText }: StreamOptions = {}) => {
@@ -381,7 +394,8 @@ test("respond streams the answer into the placeholder instead of waiting for all
     assert.match(client.calls.updates[client.calls.updates.length - 1], /chips/);
   } finally {
     answer.getAnswerOrChatStream = original;
-    intent.classifyIntent = originalIntent;
+    jevDecision.isEnabled = originalEnabled;
+    jevDecision.evaluateSupportDecision = originalEvaluate;
   }
 });
 
@@ -597,7 +611,7 @@ test("a gate that errors stays quiet rather than guessing", async () => {
   }
 });
 
-test("a gate outage cannot silence someone who addressed orry directly", async () => {
+test("a gate outage is silence, even for someone who addressed orry directly", async () => {
   const client = fakeClient();
   const originalIntent = intent.classifyIntent;
 
@@ -616,8 +630,8 @@ test("a gate outage cannot silence someone who addressed orry directly", async (
       mode: respond.ALWAYS,
     });
 
-    assert.equal(replied, true);
-    assert.match(client.calls.posts.join(" "), /canvas size/);
+    assert.equal(replied, false);
+    assert.deepEqual(client.calls.posts, [], "a guess must not go out when the gate cannot decide");
   } finally {
     restoreAnswers();
     intent.classifyIntent = originalIntent;
@@ -1524,11 +1538,13 @@ test("sensitive-category questions get no model call, no ticket and no public po
   }
 });
 
-test("a classifier outage in a help channel keeps the support ticket but pings no helper", async () => {
+test("a classifier outage in a help channel is silence: no reply, no ticket, no helper", async () => {
   const db = require("./db");
   const savedHelp = config.slack.helpChannel;
   config.slack.helpChannel = "C0OUTAGE";
   const client = fakeClient();
+  const originalIntent = intent.classifyIntent;
+  intent.classifyIntent = async () => null;
   try {
     const replied = await respond.respond({
       client,
@@ -1539,11 +1555,10 @@ test("a classifier outage in a help channel keeps the support ticket but pings n
       mode: respond.HELP_ONLY,
     });
     assert.equal(replied, false);
-    const ticket = db.getTicketByThreadTs("t-outage-1");
-    assert.ok(ticket, "the outage must not swallow the support request");
-    assert.equal(ticket.status, "open");
-    assert.ok(!client.calls.posts.some((t: string) => /helper/i.test(t) && !/help you soon/i.test(t)));
+    assert.equal(db.getTicketByThreadTs("t-outage-1"), null);
+    assert.deepEqual(client.calls.posts, []);
   } finally {
+    intent.classifyIntent = originalIntent;
     config.slack.helpChannel = savedHelp;
   }
 });
@@ -1717,7 +1732,7 @@ test("prevent public reasoning and instruction leak in respond()", async () => {
   const client = fakeClient();
   const originalIntent = intent.classifyIntent;
 
-  intent.classifyIntent = async () => intent.CASUAL_CHAT;
+  intent.classifyIntent = async () => intent.HELP_NEEDED;
   const restoreAnswers = stubAnswers(async () => ({
     source: null,
     answer:
@@ -2178,7 +2193,7 @@ test("a program's reply signature ends its genuine answers (grounded and convers
   await withHelpProgram({ id: "hw-sig-chat", replySignature: SIG }, async (programId: string, channel: string) => {
     const client = richClient();
     const oi = intent.classifyIntent;
-    intent.classifyIntent = async () => intent.CASUAL_CHAT;
+    intent.classifyIntent = async () => intent.HELP_NEEDED;
     const restoreAnswers = stubAnswers(async () => ({
       source: null,
       answer: "yeah the iCE40 board handles that fine",
@@ -2296,7 +2311,7 @@ test("reply signature stays scoped to its program — an unsigned program never 
   });
 });
 
-test("chatter addressed in a help channel gets a conversational reply but opens no ticket", async () => {
+test("chatter addressed in a help channel gets no reply and opens no ticket", async () => {
   const db = require("./db");
   await withHelpProgram({ id: "chatter" }, async (programId: string, channel: string) => {
     const client = richClient();
@@ -2312,10 +2327,10 @@ test("chatter addressed in a help channel gets a conversational reply but opens 
         question: "sam are you coming to the call?",
         mode: respond.ALWAYS,
       });
-      assert.equal(handled, true);
+      assert.equal(handled, false);
       const ticket = db.getTicketByThreadTs("t-chatter-1");
       assert.equal(ticket, null, "chatter is not a support request, so no ticket");
-      assert.match(client.posts.map((p: SlackPost) => p.text || "").join(" "), /haha yeah/);
+      assert.deepEqual(client.posts, [], "chatter is not a question, so Orry says nothing");
     } finally {
       restoreAnswers();
       intent.classifyIntent = originalIntent;
@@ -2514,7 +2529,7 @@ test("HELP_ONLY answers HELP_NEEDED, drops on CASUAL_CHAT", async () => {
   });
 });
 
-test("HELP_ONLY classifier failure still tickets, and answers when grounded", async () => {
+test("HELP_ONLY classifier failure is silence: no reply and no ticket", async () => {
   await withHelpProgram({ id: "charnull" }, async (programId: string, channel: string) => {
     const originalIntent = intent.classifyIntent;
     const restoreAnswers = stubAnswers(async () => ({ source: "Docs", answer: "a docs answer" }));
@@ -2530,12 +2545,9 @@ test("HELP_ONLY classifier failure still tickets, and answers when grounded", as
         question: "how do i submit",
         mode: respond.HELP_ONLY,
       });
-      assert.equal(handled, true, "a classifier outage must not swallow a help support request");
-      assert.ok(db.getTicketByThreadTs("t-char-null-1"), "the ticket path needs no AI");
-      assert.ok(
-        client.posts.some((p: SlackPost) => /a docs answer/.test(p.text || "")),
-        "a grounded answer still posts",
-      );
+      assert.equal(handled, false, "when the gate cannot decide, nothing is said");
+      assert.equal(db.getTicketByThreadTs("t-char-null-1"), null);
+      assert.deepEqual(client.posts, []);
     } finally {
       restoreAnswers();
       restoreCache();
@@ -2607,7 +2619,7 @@ test("OFF_TOPIC in a help channel stays silent", async () => {
   });
 });
 
-test("ALWAYS replies conversationally to chatter without opening a ticket", async () => {
+test("ALWAYS mode still says nothing to chatter, and opens no ticket", async () => {
   await withHelpProgram({ id: "charworthy" }, async (programId: string, channel: string) => {
     const originalIntent = intent.classifyIntent;
     const restoreAnswers = stubAnswers(async () => ({ source: null, answer: "haha yeah" }));
@@ -2622,13 +2634,9 @@ test("ALWAYS replies conversationally to chatter without opening a ticket", asyn
         question: "sam are you coming to the call?",
         mode: respond.ALWAYS,
       });
-      assert.equal(handled, true, "ALWAYS mode always replies");
-      assert.equal(
-        db.getTicketByThreadTs("t-char-worthy-1"),
-        null,
-        "chatter is a general reply, not a support request",
-      );
-      assert.ok(client.posts.some((p: SlackPost) => /haha yeah/.test(p.text || "")));
+      assert.equal(handled, false, "chatter is not a question, even when addressed");
+      assert.equal(db.getTicketByThreadTs("t-char-worthy-1"), null, "chatter is not a support request");
+      assert.deepEqual(client.posts, []);
     } finally {
       restoreAnswers();
       intent.classifyIntent = originalIntent;
@@ -2922,7 +2930,7 @@ test("answerOrChat is the single call shared by the mention path and --ask", () 
   assert.equal(respond.answerOrChat, lookup.answerOrChat, "--ask must print what Slack would get");
 });
 
-test("cache serves a grounded answer in help even when the classifier failed", async () => {
+test("a cached answer is not served when the classifier failed", async () => {
   await withHelpProgram({ id: "charcache" }, async (programId: string, channel: string) => {
     const originalIntent = intent.classifyIntent;
     const originalKnown = lookup.knownAnswer;
@@ -2950,9 +2958,9 @@ test("cache serves a grounded answer in help even when the classifier failed", a
         question: "cached question here",
         mode: respond.HELP_ONLY,
       });
-      assert.equal(handled, true, "a grounded cached answer still serves the help request");
-      assert.ok(db.getTicketByThreadTs("t-char-cache-1"), "the ticket path needs no AI");
-      assert.ok(client.posts.some((p: SlackPost) => /cached answer here/.test(p.text || "")));
+      assert.equal(handled, false, "the gate decides before the cache is consulted");
+      assert.equal(db.getTicketByThreadTs("t-char-cache-1"), null);
+      assert.deepEqual(client.posts, []);
     } finally {
       lookup.knownAnswer = originalKnown;
       intent.classifyIntent = originalIntent;

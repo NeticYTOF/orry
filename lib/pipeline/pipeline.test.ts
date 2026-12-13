@@ -623,11 +623,11 @@ test("addressed: a cookie recipe gets a general-purpose answer", async () => {
   expect(answerCalls[0].allowWebSearch).toBe(true);
 });
 
-test("addressed: banter that @mentions Orry gets a conversational reply, not 'couldn't verify'", async () => {
+test("addressed: banter that @mentions Orry is silence, not a chat reply and not 'couldn't verify'", async () => {
   const text = "@ricky if you had to save @orry or @pixorpheus who would you save?";
-  expect(await send({ channel: "C_ACME_MAIN", text, addressed: true })).toBe(true);
-  expect(postedText()).toContain("Pixorpheus can swim");
-  expect(postedText()).not.toMatch(/couldn't verify/i);
+  expect(await send({ channel: "C_ACME_MAIN", text, addressed: true })).toBe(false);
+  expect(posts).toHaveLength(0);
+  expect(answerCalls).toHaveLength(0);
   expect(handOffs).toHaveLength(0);
 });
 
@@ -645,16 +645,14 @@ test("addressed: program questions never use web search", async () => {
   expect(answerCalls[0].allowWebSearch).toBe(false);
 });
 
-test("addressed: classifier outage still answers, docs or not", async () => {
+test("addressed: a classifier outage is silence, even for a real question", async () => {
   jevMode = "error";
-  expect(await send({ channel: "C_ACME_MAIN", text: "what is restoration energy?", addressed: true })).toBe(true);
-  expect(postedText()).toContain("Restoration Energy");
-  posts = [];
+  expect(await send({ channel: "C_ACME_MAIN", text: "what is restoration energy?", addressed: true })).toBe(false);
   expect(await send({ channel: "C_ACME_MAIN", text: "give me a chocolate chip cookie recipe", addressed: true })).toBe(
-    true,
+    false,
   );
-  expect(postedText()).toContain("bake at 180C");
-  expect(postedText()).not.toMatch(/couldn't verify/i);
+  expect(posts).toHaveLength(0);
+  expect(answerCalls).toHaveLength(0);
 });
 
 test("addressed: 'who are you' needs no classifier call", async () => {
@@ -697,10 +695,11 @@ test("help: chatter creates no ticket and pings nobody", async () => {
   expect(posts).toHaveLength(0);
 });
 
-test("help: classifier outage still opens the support ticket but pings no helper", async () => {
+test("help: a classifier outage is silence: no reply, and nothing is opened or pinged", async () => {
   jevMode = "error";
-  await send({ channel: "C_ACME_HELP", text: "how do i get my personal grant code?" });
-  expect(ticketCalls).toHaveLength(1);
+  expect(await send({ channel: "C_ACME_HELP", text: "how do i get my personal grant code?" })).toBe(false);
+  expect(posts).toHaveLength(0);
+  expect(ticketCalls).toHaveLength(0);
   expect(handOffs).toHaveLength(0);
 });
 

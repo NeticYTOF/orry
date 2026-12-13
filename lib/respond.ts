@@ -828,7 +828,8 @@ async function respond({
     settings,
     addressed: isAddressed,
     addressedHow,
-    engagement: { engage: true, intent: null },
+    // A placeholder question: this pass only checks the channel gates.
+    engagement: { engage: true, intent: "support_question" },
   });
   if (!early.proceed && early.reason !== "ambient_chatter" && early.reason !== "help_chatter") {
     trace.finish({ finalAction: "silence", reason: early.reason });
@@ -1346,7 +1347,7 @@ export = {
   handleMute,
   handleSensitiveMatch,
   handleLookupFailure,
-  isIdentityOrSmalltalk: engagement.isIdentityOrSmalltalk,
+  isIdentityQuestion: engagement.isIdentityQuestion,
   uncertaintyText,
   questionTopic,
   publishReply,
