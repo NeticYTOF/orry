@@ -1875,6 +1875,16 @@ function hasHelpInviteOptedOut(programId: string, userId: string): boolean {
   );
 }
 
+// One welcome DM per member per program, even when Slack redelivers the join.
+function claimWelcomeDm(programId: string, userId: string): boolean {
+  const changes = query("INSERT OR IGNORE INTO welcome_dms (program_id, user_id, sent_at) VALUES (?, ?, ?)").run(
+    programId,
+    userId,
+    now(),
+  );
+  return changes.changes > 0;
+}
+
 // action matches exactly, or as a prefix when it ends in "*" ("ticket.*").
 // since/until bound created_at (since exclusive, until inclusive).
 function listAuditEvents({
@@ -2101,6 +2111,7 @@ export = {
   recordAuditEvent,
   optOutOfHelpInvites,
   hasHelpInviteOptedOut,
+  claimWelcomeDm,
   listAuditEvents,
   syncHelper,
   removeHelper,

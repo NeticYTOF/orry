@@ -592,12 +592,11 @@ async function forgetCommand({ command, ack, respond: sendEphemeral }: CommandAr
   }
 }
 
-function welcomeText() {
-  const prog = programs.all()[0] || null;
-  const links = prog?.links || {};
-  const help = prog?.helpChannel ? `<#${prog.helpChannel}>` : "the help channel";
+function welcomeText(program: Program | null = programs.all()[0] || null) {
+  const links = program?.links || {};
+  const help = program?.helpChannel ? `<#${program.helpChannel}>` : "the help channel";
   return [
-    `hey! welcome to ${prog?.name || "this program"} :yay:`,
+    `hey! welcome to ${program?.name || "this program"} :yay:`,
     "",
     `i'm ${brand.name()} — a helper bot for configured programs. you can:`,
     "• ping me in any channel",
@@ -618,9 +617,19 @@ async function onMemberJoined({ event, body, client }: MemberJoinedArgs): Promis
   if (!channel || !user || !client) return;
 
   const { program, role } = require("./channelPolicy").resolve(channel, body?.team_id || event.team || null);
-  if (role !== "main" || !program?.autoInviteToHelp || !program.helpChannel || program.channels?.[0] !== channel) {
-    return;
+  // Only the program's primary channel is a first hello; a join anywhere else
+  // (a test channel, the help channel) is not.
+  if (role !== "main" || !program || program.channels?.[0] !== channel) return;
+
+  if (db.claimWelcomeDm(program.id, user)) {
+    try {
+      await client.chat.postMessage({ channel: user, text: welcomeText(program) });
+    } catch (error: unknown) {
+      log.warn("commands", `could not send the welcome DM to ${user}: ${errorMessage(error)}`);
+    }
   }
+
+  if (!program.autoInviteToHelp || !program.helpChannel) return;
   if (db.hasHelpInviteOptedOut(program.id, user)) return;
 
   try {

@@ -173,16 +173,26 @@ test("a new member of the configured main channel is invited to help, but test/h
   });
 
   const invites: any[] = [];
-  const client = { conversations: { invite: async (args: any) => void invites.push(args) } };
+  const dms: any[] = [];
+  const client = {
+    conversations: { invite: async (args: any) => void invites.push(args) },
+    chat: { postMessage: async (args: any) => void dms.push(args) },
+  };
   try {
     await commands.onMemberJoined({ event: { channel: "C-AUTO-MAIN", user: "U-NEW" }, client });
     await commands.onMemberJoined({ event: { channel: "C-AUTO-TEST", user: "U-TEST" }, client });
     await commands.onMemberJoined({ event: { channel: "C-AUTO-HELP", user: "U-HELP" }, client });
 
     assert.deepEqual(invites, [{ channel: "C-AUTO-HELP", users: "U-NEW" }]);
+    assert.equal(dms.length, 1, "only the primary channel greets a new member");
+    assert.equal(dms[0].channel, "U-NEW", "the welcome goes to the member, not the channel");
+    assert.match(dms[0].text, /welcome to Auto Help Test/);
+    assert.match(dms[0].text, /C-AUTO-HELP|the help channel/);
+
     commands.onMemberLeft({ event: { channel: "C-AUTO-HELP", user: "U-NEW" } });
     await commands.onMemberJoined({ event: { channel: "C-AUTO-MAIN", user: "U-NEW" }, client });
     assert.deepEqual(invites, [{ channel: "C-AUTO-HELP", users: "U-NEW" }]);
+    assert.equal(dms.length, 1, "a redelivered join does not send a second welcome");
   } finally {
     channelPolicy.resolve = originalResolve;
   }
