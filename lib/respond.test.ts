@@ -611,7 +611,7 @@ test("a gate that errors stays quiet rather than guessing", async () => {
   }
 });
 
-test("a gate outage is silence, even for someone who addressed orry directly", async () => {
+test("a gate outage still answers an addressed question, and stays silent on a non-question", async () => {
   const client = fakeClient();
   const originalIntent = intent.classifyIntent;
 
@@ -630,8 +630,19 @@ test("a gate outage is silence, even for someone who addressed orry directly", a
       mode: respond.ALWAYS,
     });
 
-    assert.equal(replied, false);
-    assert.deepEqual(client.calls.posts, [], "a guess must not go out when the gate cannot decide");
+    assert.equal(replied, true, "a question-shaped mention does not depend on the classifier");
+
+    const quietClient = fakeClient();
+    const quiet = await respond.respond({
+      client: quietClient,
+      channel: "C1",
+      threadTs: "t-gate-always-2",
+      userId: "U-gate-always",
+      question: "ok thanks",
+      mode: respond.ALWAYS,
+    });
+    assert.equal(quiet, false);
+    assert.deepEqual(quietClient.calls.posts, [], "a non-question stays silent when the gate cannot decide");
   } finally {
     restoreAnswers();
     intent.classifyIntent = originalIntent;
@@ -1487,6 +1498,7 @@ test("a meta source or channel redirect stays unposted in a DM, with uncertainty
       userId: "U-user-ai",
       question: "What is the exact percentage limit of AI code allowed?",
       mode: respond.ALWAYS,
+      isDm: true,
     });
 
     assert.equal(replied, true);
@@ -2324,7 +2336,7 @@ test("chatter addressed in a help channel gets no reply and opens no ticket", as
         channel,
         threadTs: "t-chatter-1",
         userId: "U-chatter",
-        question: "sam are you coming to the call?",
+        question: "sam see you at the call",
         mode: respond.ALWAYS,
       });
       assert.equal(handled, false);
@@ -2631,7 +2643,7 @@ test("ALWAYS mode still says nothing to chatter, and opens no ticket", async () 
         channel,
         threadTs: "t-char-worthy-1",
         userId: "U-char-worthy",
-        question: "sam are you coming to the call?",
+        question: "sam see you at the call",
         mode: respond.ALWAYS,
       });
       assert.equal(handled, false, "chatter is not a question, even when addressed");

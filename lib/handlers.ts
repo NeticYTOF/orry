@@ -1166,6 +1166,7 @@ async function onMessage({ event, client, body }: HandlerArgs): Promise<void> {
       messageTs: event.ts,
       mode: respond.ALWAYS,
       addressedHow: "dm",
+      isDm: true,
       seedClient: event.thread_ts ? client : null,
       scope: event.channel,
       dm: true,

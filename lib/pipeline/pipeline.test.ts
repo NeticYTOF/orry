@@ -183,7 +183,7 @@ beforeEach(() => {
     if (veyMode === "throw") throw new Error("unexpected Vey error");
     return { action: "existing", intent: null, errorKind: null };
   });
-  stub(jevDecision, "isEnabled", () => true);
+  stub(jevDecision, "isEnabled", () => jevMode !== "off");
   stub(jevDecision, "evaluateSupportDecision", async (args: DecisionArgs) => {
     jevCalls.push(args);
     if (jevMode === "throw") throw new Error("Jev request failed");
@@ -193,6 +193,14 @@ beforeEach(() => {
   });
   stub(intent, "classifyIntentContext", async () => {
     legacyCalls += 1;
+    if (legacyMode === "offtopic")
+      return {
+        verdict: intent.OFF_TOPIC,
+        addressedToOrry: false,
+        directedAtHuman: false,
+        recentOrryParticipation: false,
+        programRelevance: "none",
+      };
     return legacyMode === "help"
       ? {
           verdict: intent.HELP_NEEDED,
@@ -645,13 +653,38 @@ test("addressed: program questions never use web search", async () => {
   expect(answerCalls[0].allowWebSearch).toBe(false);
 });
 
-test("addressed: a classifier outage is silence, even for a real question", async () => {
+test("addressed: a classifier outage still answers a question, and is silent on a non-question", async () => {
   jevMode = "error";
-  expect(await send({ channel: "C_ACME_MAIN", text: "what is restoration energy?", addressed: true })).toBe(false);
-  expect(await send({ channel: "C_ACME_MAIN", text: "give me a chocolate chip cookie recipe", addressed: true })).toBe(
-    false,
-  );
+  expect(await send({ channel: "C_ACME_MAIN", text: "ok", addressed: true })).toBe(false);
   expect(posts).toHaveLength(0);
+  expect(answerCalls).toHaveLength(0);
+  expect(await send({ channel: "C_ACME_MAIN", text: "what is restoration energy?", addressed: true })).toBe(true);
+  expect(answerCalls).toHaveLength(1);
+});
+
+test("addressed, JEV off: a mention asking for a recipe answers", async () => {
+  jevMode = "off";
+  legacyMode = "offtopic";
+  const text = "give me a chocolate chip cookie recipe";
+  expect(await send({ channel: "C_ACME_MAIN", text, addressed: true })).toBe(true);
+  expect(postedText()).toMatch(/bake at 180C/);
+  expect(jevCalls).toHaveLength(0);
+});
+
+test("addressed, JEV off: a mention saying 'ok' posts nothing", async () => {
+  jevMode = "off";
+  legacyMode = "offtopic";
+  expect(await send({ channel: "C_ACME_MAIN", text: "ok", addressed: true })).toBe(false);
+  expect(posts).toHaveLength(0);
+  expect(answerCalls).toHaveLength(0);
+});
+
+test("a mention in a channel the bot does not own posts nothing and opens no ticket", async () => {
+  jevMode = "off";
+  legacyMode = "offtopic";
+  expect(await send({ channel: "C_UNCLAIMED", text: "how do i get my grant code?", addressed: true })).toBe(false);
+  expect(posts).toHaveLength(0);
+  expect(ticketCalls).toHaveLength(0);
   expect(answerCalls).toHaveLength(0);
 });
 

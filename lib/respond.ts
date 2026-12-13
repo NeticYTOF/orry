@@ -794,7 +794,7 @@ async function respond({
   const policy = channelPolicy.resolve(channel, workspaceId, { isDm: explicitDm });
   const prog = programOverride === undefined ? policy.program : programOverride;
   const programId = prog ? prog.id : null;
-  const role = policy.role === "none" && mode === ALWAYS ? "dm" : policy.role;
+  const role = policy.role;
   const settings = programSettings || policy.settings;
   const inHelpChannel = role === "help";
   const isAddressed = addressed || mode === ALWAYS || role === "dm";
