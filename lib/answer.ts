@@ -1,4 +1,5 @@
 const { config, requireGroundedAnswer } = require("./config");
+const { stripChannelMentions } = require("./channelText");
 const programs = require("./programs");
 const llm = require("./llm");
 const grounding = require("./grounding");
@@ -81,15 +82,6 @@ const CASUAL_EMOJI = ((process.env.ORRY_EMOJI ?? process.env.RIVET_EMOJI) || DEF
 const MD_BOLD = /\*\*([^*\n]+)\*\*/g;
 const MD_UNDERSCORE_BOLD = /__([^_\n]+)__/g;
 const PASSAGE_CITATION = /\[(E\d+)\]/g;
-
-function stripChannelMentions(text: string) {
-  if (!text) return "";
-  return text
-    .replace(/<#[A-Z0-9]+(?:\|[^>]+)?>/gi, "")
-    .replace(/#[-a-zA-Z0-9_]+/gi, (m: string) => (/^#+$/.test(m) ? m : ""))
-    .replace(/\s{2,}/g, " ")
-    .trim();
-}
 
 function linkifyHelpChannel(text: string, program: ProgramRef = null) {
   const resolved = resolveProgram(program);

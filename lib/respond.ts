@@ -7,6 +7,7 @@ const db = require("./db");
 const log = require("./log");
 const brand = require("./brand");
 const { config } = require("./config");
+const { stripChannelMentions } = require("./channelText");
 const programs = require("./programs");
 const relatedThreads = require("./relatedThreads");
 const jevDecision = require("./jevDecision");
@@ -229,15 +230,6 @@ function previousAnsweredQuestion(
   )
     return null;
   return question.text;
-}
-
-function stripChannelMentions(text: string) {
-  if (!text) return "";
-  return text
-    .replace(/<#[A-Z0-9]+(?:\|[^>]+)?>/gi, "")
-    .replace(/#[-a-zA-Z0-9_]+/gi, (m: string) => (/^#+$/.test(m) ? m : ""))
-    .replace(/\s{2,}/g, " ")
-    .trim();
 }
 
 // A grounded reply may only point at a channel through the program's own help-channel link, and only
