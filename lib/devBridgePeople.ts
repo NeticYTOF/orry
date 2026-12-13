@@ -1,7 +1,7 @@
-// The invented program and people for scripts/dev-bridge.ts. Dev only: the
-// bot never imports this file. No imports, so the dev bridge can read the
-// admin list before anything loads lib/config.ts. The people and their Slack
-// ids mirror the status site's fixtures (orry-site/lib/data/fixtures/people.ts).
+// The invented program and people used by the dev fixtures. Dev only: the bot
+// never imports this file. No imports, so a harness can read the admin list
+// before anything loads lib/config.ts. Every person and Slack id here is made
+// up.
 
 const PROGRAM_ID = "loadout";
 const WORKSPACE_ID = "T0DEVWS01";

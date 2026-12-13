@@ -1,7 +1,5 @@
-// Invented data for scripts/dev-bridge.ts. Dev only: the bot never imports
-// this file. Every name, id and message here is made up. The people and
-// their Slack ids mirror the status site's fixtures
-// (orry-site/lib/data/fixtures/people.ts) so both sides agree on who is who.
+// Invented data for the dev fixtures. Dev only: the bot never imports this
+// file. Every name, id and message here is made up.
 import db = require("./db");
 import people = require("./devBridgePeople");
 
@@ -101,7 +99,7 @@ function slackTs(ms: number, salt: number): string {
   return `${Math.floor(ms / 1000)}.${String(salt % 1000000).padStart(6, "0")}`;
 }
 
-// What scripts/dev-bridge.ts puts in RIVET_PROGRAMS_JSON.
+// The program row the dev fixtures put in the programs env.
 function programConfig() {
   return {
     id: PROGRAM_ID,
