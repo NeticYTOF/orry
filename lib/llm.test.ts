@@ -245,7 +245,7 @@ test("completeStream requests and records terminal usage once with stable reques
       ])(_input, init);
     };
     await withFetch(response, () =>
-      llm.completeStream({ ...REQUEST, model: "gpt-4.1-nano", telemetry: { requestId: "stable" } }, () => {}),
+      llm.completeStream({ ...REQUEST, model: "gpt-5.4-nano", telemetry: { requestId: "stable" } }, () => {}),
     );
   } finally {
     db.recordLlmUsage = original;
@@ -256,7 +256,7 @@ test("completeStream requests and records terminal usage once with stable reques
   assert.equal(entries[0].completionTokens, 2);
   assert.equal(entries[0].attempt, 1);
   assert.equal(entries[0].retryCount, 0);
-  assert.ok(Math.abs(Number(entries[0].costUsd) - 0.0000018) < 1e-15);
+  assert.ok(Math.abs(Number(entries[0].costUsd) - 0.0000045) < 1e-15);
   assert.deepEqual(requestBody?.stream_options, { include_usage: true });
 });
 
