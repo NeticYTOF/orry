@@ -2,6 +2,7 @@ const db = require("../db");
 const programs = require("../programs");
 const log = require("../log");
 const ticketMetrics = require("../ticketMetrics");
+const { publicSourceUrl } = require("./sourceUrl");
 import type { Ticket } from "../types";
 
 interface DashboardParams {
@@ -559,20 +560,6 @@ function metricsOverview(programId: string, query: DashboardParams = {}) {
     grounding: { blocked, byReason, answered, blockRate: rate(blocked, blocked + answered) },
     helpers,
   };
-}
-
-function publicSourceUrl(value: unknown): string | null {
-  if (!value) return null;
-  try {
-    const url = new URL(String(value));
-    url.username = "";
-    url.password = "";
-    url.search = "";
-    url.hash = "";
-    return url.toString();
-  } catch (_) {
-    return String(value).split(/[?#]/, 1)[0];
-  }
 }
 
 const SOURCE_STATUSES = new Set(["Pending", "Fetching", "Processing", "Ready", "Error", "Stale"]);
