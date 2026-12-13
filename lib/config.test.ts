@@ -59,9 +59,9 @@ test("zenStandby names Zen and the given model for a self-hosted gateway", () =>
 });
 
 test("zenStandby preserves a task-specific model when building a provider fallback", () => {
-  const standby = zenStandby("http://custom-gateway.internal/v1", "gpt-4.1-nano");
+  const standby = zenStandby("http://custom-gateway.internal/v1", "some-task-model");
   assert.equal(standby.baseUrl, ZEN_BASE_URL);
-  assert.equal(standby.model, "gpt-4.1-nano");
+  assert.equal(standby.model, "some-task-model");
 });
 
 test("the built-in model defaults are names Zen serves", () => {

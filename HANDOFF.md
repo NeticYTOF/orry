@@ -16,7 +16,7 @@ helpers, and learns from resolutions.
   `#loadout-development` (weekly report + `@`-mentions only)
 - Suite: **101/101 core + 20/20 wizard green**, typecheck + prettier clean
 - Model: answers `deepseek/deepseek-v4-flash-0731`, intent
-  `openai/gpt-4.1-nano`, both via Hack Club AI (`HCAI_API_KEY`)
+  `openai/gpt-5.4-nano`, both via Hack Club AI (`HCAI_API_KEY`)
 
 ## Local process state
 
@@ -40,7 +40,7 @@ update the display name to Orry the ore Maulwürf.
   `SLACK_CLIENT_SECRET` (dashboard OpenID only), `ORRY_DASHBOARD_PASSCODE`,
   `ORRY_ANSWER_API_KEY` / `ORRY_ANSWER_BASE_URL` / `ORRY_MODEL` (route the
   hardwired 9Router help/ping tiers through HCAI), `INTENT_CLASSIFIER_*`
-  (base URL, key, `openai/gpt-4.1-nano`; `INTENT_TIMEOUT_MS=45000`),
+  (base URL, key, `openai/gpt-5.4-nano`; `INTENT_TIMEOUT_MS=45000`),
   `ORRY_REPORT_CHANNEL` (weekly report target), `VEY_ENABLED=0`
   (sidecar stopped; see below).
 - `config/` — **gitignored** live deployment: `programs.json` with the real
