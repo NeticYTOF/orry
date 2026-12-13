@@ -113,12 +113,6 @@ function looksLikeCode(text: string) {
   return CODE_BLOCK.test(text || "") || STACK_TRACE.test(text || "");
 }
 
-function isExplicitIdeasRequest(text: string) {
-  return /\b(?:give|share|suggest|brainstorm|list|any)\b[^?.!\n]{0,50}\b(?:ideas?|project ideas?|things to build|examples?)\b/i.test(
-    String(text || ""),
-  );
-}
-
 function resolveProgram(program: ProgramRef): ProgramLike | null {
   if (!program) return null;
   if (typeof program === "object") return program;
@@ -766,24 +760,6 @@ function parseAnswerOrChat(raw: unknown, program: ProgramRef = null): ParsedAnsw
   };
 }
 
-function ownedSourceName(program: ProgramRef) {
-  let record = resolveProgram(program);
-  if (record && !Array.isArray(record.sources)) {
-    const id = typeof program === "string" ? program : record.id;
-    if (id) {
-      try {
-        record = programs.get(id) || record;
-      } catch (_error: unknown) {
-        record = record;
-      }
-    }
-  }
-  const sources = Array.isArray(record?.sources)
-    ? record.sources.filter((s): s is { name: string } => Boolean(s && typeof s === "object" && "name" in s && s.name))
-    : [];
-  return sources.length === 1 ? sources[0].name : null;
-}
-
 function selectAnswerTier({ isPing = false, inHelpChannel = false }: AnswerOptions = {}): AnswerTier {
   if (isPing && !inHelpChannel) {
     return (config.pingAnswer || config.answer) as AnswerTier;
@@ -1091,7 +1067,6 @@ export = {
   getAnswerOrChatStream,
   parseReply,
   parseAnswerOrChat,
-  ownedSourceName,
   expandSearchQueries,
   sanitizeAnswer,
   systemPrompt,
@@ -1099,7 +1074,6 @@ export = {
   normalizeEmoji,
   linkifyHelpChannel,
   looksLikeCode,
-  isExplicitIdeasRequest,
   NONE_MARKER,
   UNCLEAR_MARKER,
   VOICE,

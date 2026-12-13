@@ -432,12 +432,6 @@ function isShadow(program: string | ProgramRecord | null) {
   return !!p && p.shadowMode === true;
 }
 
-function isSupportActive(programId: string | null) {
-  const p = get(programId);
-  if (!p) return true;
-  return p.supportActive !== false;
-}
-
 function ticketsEnabled(programId: string | null) {
   const p = get(programId);
   if (!p) return true;
@@ -614,7 +608,6 @@ export = {
   posture,
   deploymentMode,
   isShadow,
-  isSupportActive,
   ticketsEnabled,
   aiAnswersEnabled,
   scope,

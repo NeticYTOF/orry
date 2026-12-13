@@ -213,16 +213,6 @@ function maxProb(probs: Record<string, unknown> | undefined): number | undefined
   return vals.length > 0 ? Math.max(...vals) : undefined;
 }
 
-function fallbackDecision() {
-  return {
-    intent: null,
-    shouldEngage: false,
-    confidence: {},
-    probabilities: {},
-    source: "fallback",
-  };
-}
-
 const PROGRAM_INTENT = new Set(["support_question", "direct_program_question"]);
 const ADDRESSED_INTENT = new Set(["addressed_general_request", "addressed_smalltalk"]);
 const SILENT_INTENT = new Set(["unrelated_chatter", "human_conversation"]);
@@ -569,7 +559,6 @@ export = {
   decideAction,
   isEnabled,
   effectiveConfig,
-  fallbackDecision,
   classifyError,
   JEV_MODEL_DEFAULT,
   JEV_BASE_URL_DEFAULT,
