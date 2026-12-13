@@ -1,6 +1,7 @@
 const axios = require("axios");
 const https = require("https");
 const log = require("./log");
+const { stripThinkBlocks } = require("./textCleanup");
 const db = require("./db");
 const crypto = require("crypto");
 import type { ProviderTier } from "./types";
@@ -209,11 +210,7 @@ function thinkingFor(model: string, thinking: unknown) {
 
 function stripThinking(text: string) {
   if (!text) return "";
-  let clean = text
-    .replace(/<(?:think|thinking|thought|scratchpad)>[\s\S]*?<\/(?:think|thinking|thought|scratchpad)>/gi, "")
-    .replace(/^[\s\S]*?<\/(?:think|thinking|thought|scratchpad)>/gi, "")
-    .replace(/<(?:think|thinking|thought|scratchpad)>[\s\S]*$/gi, "")
-    .trim();
+  let clean = stripThinkBlocks(text);
 
   while (true) {
     const next = clean
