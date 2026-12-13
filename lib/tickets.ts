@@ -5,10 +5,13 @@ import slackMessagesModule = require("./slackMessages");
 import configModule = require("./config");
 import programsModule = require("./programs");
 import auditModule = require("./audit");
+import eligibilityModule = require("./eligibility");
+import outboundLogModule = require("./outboundLog");
 import helperRouteModule = require("./helperRoute");
 import assignmentLifecycleModule = require("./assignmentLifecycle");
 import ticketCategoryModule = require("./ticketCategory");
 import resolutionPipelineModule = require("./resolutionPipeline");
+import shadowRoutingModule = require("./shadowRouting");
 import policy = require("./tickets/policy");
 import type { ChannelRole, Program, SlackClient, Ticket } from "./types";
 import type {
@@ -397,7 +400,7 @@ function buildTicketCardBlocks(
         if (!list || list.length === 0) {
           const bot = (() => {
             try {
-              return require("./config").config?.slack?.botUserId || null;
+              return configModule.config?.slack?.botUserId || null;
             } catch (_) {
               return null;
             }
@@ -423,7 +426,7 @@ function buildTicketCardBlocks(
     }
     const botId = (() => {
       try {
-        return require("./config").config?.slack?.botUserId || null;
+        return configModule.config?.slack?.botUserId || null;
       } catch (_) {
         return null;
       }
@@ -661,7 +664,7 @@ async function syncSupportTicketUI(
         blocks: reply.plainDashesInBlocks(view.thread.blocks),
       };
       await client.chat.update(payload);
-      require("./outboundLog").recordEdited(payload, "ticket_thread_card", ticket.program_id);
+      outboundLogModule.recordEdited(payload, "ticket_thread_card", ticket.program_id);
     } catch (e) {
       recordSlackSyncFailure("thread", ticket, e as SlackError);
       synced = false;
@@ -867,7 +870,7 @@ async function ensureSupportTicket(options: EnsureSupportTicketOptions): Promise
       } else if (res?.ts) {
         await client.chat
           .delete({ channel, ts: res.ts })
-          .then(() => require("./outboundLog").recordDelete({ channel, ts: res.ts, source: "duplicate_thread_card" }))
+          .then(() => outboundLogModule.recordDelete({ channel, ts: res.ts, source: "duplicate_thread_card" }))
           .catch(() => {});
       }
     } catch (e) {
@@ -900,7 +903,7 @@ function hasHelperReplied(ticketId: number): boolean {
 
 function helperMentionedIn(programId: string, text: string | null): boolean {
   if (!programId || !text) return false;
-  const eligibility = require("./eligibility");
+  const eligibility = eligibilityModule;
   const mentions = eligibility.otherMentions(text, config?.slack?.botUserId);
   return mentions.some((m: string) => {
     const id = (m.match(/<@([A-Z0-9]+)/) || [])[1];
@@ -944,7 +947,7 @@ function markWaitingForHelper({
     }
   }
   try {
-    require("./shadowRouting").snapshotForTicket(updated);
+    shadowRoutingModule.snapshotForTicket(updated);
   } catch (e) {
     log.warn("tickets", `shadow routing snapshot failed for #${ticketId}: ${errorMessage(e)}`);
   }
@@ -1040,7 +1043,7 @@ async function pingSpecificHelper({
   if (CLOSED.includes(ticket.status)) return (logDecision("ticket_closed"), null);
   if (programs.isShadow(program)) return (logDecision("shadow_mode"), null);
   try {
-    const bot = require("./config").config?.slack?.botUserId;
+    const bot = configModule.config?.slack?.botUserId;
     if (bot && userId === bot) return (logDecision("bot_user"), null);
   } catch (_) {}
   if (db.isThreadMuted(ticket.thread_ts)) return (logDecision("thread_muted"), null);
@@ -1101,7 +1104,7 @@ async function syncSlack(
       blocks: reply.plainDashesInBlocks(blocks),
     };
     await client.chat.update(payload);
-    require("./outboundLog").recordEdited(payload, "ticket_card", ticket ? ticket.program_id : null);
+    outboundLogModule.recordEdited(payload, "ticket_card", ticket ? ticket.program_id : null);
     return true;
   } catch (e) {
     recordSlackSyncFailure("card", ticket, e as SlackError);
@@ -1170,7 +1173,7 @@ async function postCard({
           await client.chat
             .delete({ channel: organizerChannel, ts: res.ts })
             .then(() =>
-              require("./outboundLog").recordDelete({
+              outboundLogModule.recordDelete({
                 channel: organizerChannel,
                 ts: res.ts,
                 source: "duplicate_card",
@@ -1327,6 +1330,7 @@ function noteThreadActivity({
     }
   }
   try {
+    // Inline on purpose: resolutionWatcher requires this module, so a top-level import would close the cycle.
     require("./resolutionWatcher").schedule({ ticketId: updated.id, client, program: prog });
   } catch (e) {
     log.debug("tickets", `resolution watcher schedule failed for #${updated.id}: ${errorMessage(e)}`);
@@ -1888,6 +1892,7 @@ async function replyToTicket({
   const refreshed = db.getTicket(ticketId);
   recordTransition(refreshed, authorId, "helper_reply", { ts, text: clean });
   try {
+    // Inline on purpose: resolutionWatcher requires this module, so a top-level import would close the cycle.
     require("./resolutionWatcher").schedule({ ticketId, client, program: prog });
   } catch (e) {
     log.debug("tickets", `resolution watcher schedule failed for #${ticketId}: ${errorMessage(e)}`);
