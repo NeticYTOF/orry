@@ -4,7 +4,7 @@ const log = require("./log");
 const programs = require("./programs");
 const retrieve = require("./retrieve");
 const { config } = require("./config");
-const llm = require("./llm");
+const { completeJudge, JUDGE_MAX_TOKENS, JUDGE_TIMEOUT_MS } = require("./judgeRequest");
 
 interface Fact {
   id: number;
@@ -26,8 +26,6 @@ const TEACH_SEPARATOR = "::";
 
 const MIN_CAPTURE_LENGTH = 25;
 const MAX_CAPTURE_LENGTH = 1500;
-const JUDGE_MAX_TOKENS = 5;
-const JUDGE_TIMEOUT_MS = 10000;
 
 const CORPUS_FACT_LIMIT = 50;
 
@@ -134,21 +132,7 @@ function judgeMessages(question: string, replyText: string): Array<{ role: strin
 
 async function judgeAnswer(question: string, replyText: string): Promise<boolean> {
   try {
-    const { text } = await llm.complete(
-      {
-        baseUrl: config.intent.baseUrl,
-        apiKey: config.intent.apiKey,
-        model: config.intent.model,
-        fallback: config.intent.fallback,
-        onRateLimited: config.intent.onRateLimited,
-        maxTokens: JUDGE_MAX_TOKENS,
-        temperature: 0,
-        thinking: { type: "disabled" },
-        timeout: JUDGE_TIMEOUT_MS,
-        messages: judgeMessages(question, replyText),
-      },
-      "learn",
-    );
+    const text = await completeJudge(judgeMessages(question, replyText), "learn");
     return text?.trim().toUpperCase().startsWith("YES") === true;
   } catch (e) {
     log.debug("learn", `capture judge failed: ${e instanceof Error ? e.message : String(e)}`);
