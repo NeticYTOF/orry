@@ -489,10 +489,6 @@ test("read-only token: GET routes and users/info only; writes are 403; the full 
     );
     assert.equal(write.status, 403);
     assert.equal(require("../db").isHelper("ro-token-prog", "U-ro-sneak"), false);
-    const importStart = await serve.handleRequest(
-      new Request("http://localhost/internal/v1/programs/ro-token-prog/history-import", { method: "POST", headers: R }),
-    );
-    assert.equal(importStart.status, 403, "the history-import route shares the same gate");
     const ticketWrite = await serve.handleRequest(
       new Request("http://localhost/internal/v1/tickets/1/resolve", { method: "PATCH", headers: R }),
     );

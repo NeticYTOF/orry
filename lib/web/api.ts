@@ -852,21 +852,6 @@ function internalAuth(req: Request): ApiResponse {
   return { ok: false, status: 401, body: { error: "unauthorized" } };
 }
 
-function internalHistoryImportProgress(programId: string): ApiResponse {
-  const missing = needProgram(programId);
-  if (missing) return missing;
-  return require("../ticketBackfill").getProgress(programId);
-}
-
-function internalHistoryImportStart(programId: string): ApiResponse {
-  const missing = needProgram(programId);
-  if (missing) return missing;
-  if (!slackClient) return { error: "Slack client unavailable" };
-  const backfill = require("../ticketBackfill");
-  void backfill.startProgramImport(programId, slackClient);
-  return { ok: true, started: true, progress: backfill.getProgress(programId) };
-}
-
 function ticketActorAllowed(programId: string, actorId: string | null): boolean {
   try {
     return require("../tickets").isActorAllowed(programId, actorId, false);
@@ -2312,8 +2297,6 @@ export = {
   internalUserInfo,
   internalUserInfoBatch,
   internalAuth,
-  internalHistoryImportProgress,
-  internalHistoryImportStart,
   ticketDetail,
   internalProgramSync,
   internalTestQuestion,

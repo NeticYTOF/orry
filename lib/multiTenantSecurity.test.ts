@@ -134,7 +134,8 @@ test("ticket cards NEVER go to public help channels — only organizer channels"
   );
   assert.equal(tickets.getOrganizerChannel(progWithOrg), "C_PRIVATE_ORGANIZERS", "Organizer channel must be returned");
 
-  const ticket = await tickets.escalateTicket({
+  const ticket = await tickets.ensureSupportTicket({
+    paging: true,
     program: progWithOrg,
     channel: "C_PUBLIC_HELP",
     threadTs: "thread-sec-1",
@@ -244,7 +245,7 @@ test("idempotent message claiming: redelivered Slack messages are rejected", () 
   assert.equal(db.claimMessage("1725700000.000300", "C_OTHER_CHANNEL"), true);
 });
 
-test("escalateTicket is idempotent on threadTs duplicate calls", async () => {
+test("ensureSupportTicket is idempotent on threadTs duplicate calls", async () => {
   const posted: Array<Record<string, TestAny>> = [];
   const client = {
     chat: {
@@ -263,7 +264,8 @@ test("escalateTicket is idempotent on threadTs duplicate calls", async () => {
     organizerChannel: "C_ORG_IDEM",
   };
 
-  const t1 = await tickets.escalateTicket({
+  const t1 = await tickets.ensureSupportTicket({
+    paging: true,
     program: prog,
     channel: "C_HELP_IDEM",
     threadTs: "thread-idem-dup",
@@ -272,7 +274,8 @@ test("escalateTicket is idempotent on threadTs duplicate calls", async () => {
     client,
   });
 
-  const t2 = await tickets.escalateTicket({
+  const t2 = await tickets.ensureSupportTicket({
+    paging: true,
     program: prog,
     channel: "C_HELP_IDEM",
     threadTs: "thread-idem-dup",
@@ -281,7 +284,8 @@ test("escalateTicket is idempotent on threadTs duplicate calls", async () => {
     client,
   });
 
-  const t3 = await tickets.escalateTicket({
+  const t3 = await tickets.ensureSupportTicket({
+    paging: true,
     program: prog,
     channel: "C_HELP_IDEM",
     threadTs: "thread-idem-dup",
@@ -386,9 +390,7 @@ test("grounded answer and escalation are mutually exclusive (grounded -> no esca
     const allText = [...client.calls.posts, ...client.calls.updates].join(" ");
     assert.match(allText, /resubmit returned projects/i);
 
-    const ticket = db.getTicketByThreadTs("t-grounded-100");
-    assert.ok(ticket, "The help-channel support ticket remains available");
-    assert.equal(ticket.status, "open");
+    assert.equal(db.getTicketByThreadTs("t-grounded-100"), null, "a grounded answer files no ticket");
   } finally {
     answer.getAnswerOrChatStream = origGetAnswer;
     answer.getAnswerOrChat = origGetAnswerPlain;
@@ -402,7 +404,7 @@ test("grounded answer and escalation are mutually exclusive (grounded -> no esca
   }
 });
 
-test("grounded answer and escalation are mutually exclusive (unanswerable -> silent, support ticket only, no hallucination)", async () => {
+test("grounded answer and escalation are mutually exclusive (unanswerable -> silent, no ticket, no hallucination)", async () => {
   const posted: Array<Record<string, TestAny>> = [];
   const reactions: Array<Record<string, TestAny>> = [];
   const client = {
@@ -466,54 +468,18 @@ test("grounded answer and escalation are mutually exclusive (unanswerable -> sil
     });
 
     assert.equal(handled, false, "An ungrounded unaddressed question stays silent: no answer, no hand-back");
-    const helpChannelMsgs = posted.filter((p: TestAny) => p.channel === "C_GAP_HELP");
-    assert.ok(
-      helpChannelMsgs.filter((message: TestAny) => message.text?.includes("Someone will be here to help you soon"))
-        .length >= 1,
-      "Requester ticket UI is posted",
-    );
-    const ackMsg = helpChannelMsgs.find((message: TestAny) =>
-      message.text?.includes("Someone will be here to help you soon"),
-    );
-    assert.ok(ackMsg, "Help channel message is the open ticket UI");
-    if (!ackMsg) throw new Error("missing help acknowledgement");
-    const ackActionIds = (ackMsg.blocks || [])
-      .filter((b: TestAny) => b.type === "actions")
-      .flatMap((b: TestAny) => b.elements.map((e: TestAny) => e.action_id));
-    assert.deepEqual(
-      ackActionIds,
-      ["st_resolve"],
-      "The thread UI carries only the Mark as resolved button — no organizer triage",
-    );
-
-    const ticket = db.getTicketByThreadTs("t-gap-200");
-    assert.ok(ticket, "Ticket MUST be created for unanswered help request");
-    assert.equal(ticket.program_id, "prog-gap");
-
-    const cardMsg = posted.find((p: TestAny) => p.channel === "C_GAP_ORG");
-    assert.ok(cardMsg, "Ticket card must be sent to organizer channel");
-    const organizerOnlyActionIds = [
-      "claim_ticket",
-      "resolve_ticket",
-      "unclaim_ticket",
-      "close_ticket",
-      "reopen_ticket",
-      "reassign_select",
-      "reply_ticket_button",
-    ];
-    const helpChannelOrganizerActions = posted
-      .filter((p: TestAny) => p.channel === "C_GAP_HELP")
-      .flatMap((p: TestAny) =>
-        (p.blocks || [])
-          .filter((b: TestAny) => b.type === "actions")
-          .flatMap((b: TestAny) => b.elements.map((e: TestAny) => e.action_id)),
-      )
-      .filter((id: TestAny) => organizerOnlyActionIds.includes(id));
     assert.equal(
-      helpChannelOrganizerActions.length,
+      posted.filter((p: TestAny) => p.channel === "C_GAP_HELP").length,
       0,
-      "Organizer-only ticket triage actions must never appear in the help channel",
+      "nothing is posted to the help channel: no answer, no ticket UI",
     );
+    assert.equal(
+      posted.filter((p: TestAny) => p.channel === "C_GAP_ORG").length,
+      0,
+      "no ticket card reaches the organizer channel",
+    );
+    assert.deepEqual(reactions, [], "no reaction is added either");
+    assert.equal(db.getTicketByThreadTs("t-gap-200"), null, "an unanswered help request files no ticket");
   } finally {
     answer.getAnswerOrChatStream = origGetAnswer;
     answer.getAnswerOrChat = origGetAnswerPlain;

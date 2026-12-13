@@ -47,8 +47,25 @@ function pings(posts) {
   return posts.filter((p) => /could you take a look/.test(p.text || ""));
 }
 
+// Fixture: a ticket that has been created and paged, built from the public
+// functions that remain now that escalateTicket is gone.
+async function escalateAndPage(options: Record<string, unknown> & { role?: string | null }) {
+  const ticket = await tickets.ensureSupportTicket({ ...options, paging: true });
+  if (!ticket) return null;
+  return (
+    tickets.markWaitingForHelper({
+      ticketId: ticket.id,
+      client: options.client,
+      program: options.program,
+      question: options.question,
+      role: options.role ?? null,
+      explicit: true,
+    }) || ticket
+  );
+}
+
 async function escalate(program, threadTs, requesterId, client, question = "help, human please") {
-  return tickets.escalateTicket({
+  return escalateAndPage({
     program,
     channel: program.helpChannel,
     threadTs,

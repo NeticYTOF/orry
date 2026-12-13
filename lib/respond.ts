@@ -351,7 +351,7 @@ async function replyFromCache({
       channel,
       threadTs,
       text: reply.plainDashes(reply.withReplySignature(result.answer, program)),
-      blocks: reply.plainDashesInBlocks(reply.blocksFor(text, { program, channel, threadTs })),
+      blocks: reply.plainDashesInBlocks(reply.blocksFor(text)),
     });
   } catch (error: unknown) {
     log.debug("respond", `cached post failed, falling through: ${errorMessage(error)}`);
@@ -961,30 +961,9 @@ async function respond({
       ? previousAnsweredQuestion(priorMessages, userId, channel, workspaceId)
       : null;
 
-  const tickets = require("./tickets");
   const requireGrounded =
     (process.env.ORRY_REQUIRE_GROUNDED_ANSWER ?? process.env.RIVET_REQUIRE_GROUNDED_ANSWER) === "1" ||
     prog?.requireGroundedAnswer;
-  const isRootMessage = !messageTs || messageTs === threadTs;
-  const supportTicketReady =
-    plan.support && isRootMessage && !programs.isShadow(prog)
-      ? tickets
-          .ensureSupportTicket({
-            program: prog,
-            channel,
-            threadTs,
-            requesterId: userId,
-            question: trimmed,
-            client,
-            workspaceId,
-            role,
-          })
-          .catch((error: unknown) => {
-            log.warn("respond", `support ticket ensure failed: ${errorMessage(error)}`);
-            return null;
-          })
-      : Promise.resolve(null);
-  trace.set({ ticketRequested: Boolean(plan.support && isRootMessage) });
 
   const aiOff = !programs.aiAnswersEnabled(programId) || (role === "help" && settings?.aiReplies === false);
   if (aiOff && kind === "program") {
@@ -1136,7 +1115,6 @@ async function respond({
     } catch (settleError: unknown) {
       log.debug("respond", `stream settlement failed after lookup error: ${errorMessage(settleError)}`);
     }
-    await supportTicketReady;
     trace.finish({
       finalAction: isAddressed ? "error_reply" : "silence",
       reason: "lookup_error",
@@ -1233,8 +1211,6 @@ async function respond({
     return true;
   }
 
-  await supportTicketReady;
-
   if (action === "reply") {
     const text = reply.withReplySignature(`${assumptionLine(result)}${result.answer}`, prog);
     await publishReply({
@@ -1244,7 +1220,7 @@ async function respond({
       threadTs,
       placeholder: placeholder(),
       text,
-      blocks: reply.blocksFor(text, { program: prog, channel, threadTs }),
+      blocks: reply.blocksFor(text),
       program: prog,
     });
     recordSpokenReply({

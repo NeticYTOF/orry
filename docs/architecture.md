@@ -52,9 +52,13 @@ delivery in `core_sync_state`; a daily cron (`0 9 * * *`) re-sends anything not 
     `NONE`, no hedge phrases, no `UNCLEAR`) → `messagePolicy.finalAction` returns
     `reply | uncertain | escalate | escalate_and_uncertain | escalate_and_reply_chat | silence`.
     `ORRY_REQUIRE_GROUNDED_ANSWER` additionally disables streaming and chat replies.
-11. **Escalate** — `lib/tickets.ts` `ensureSupportTicket` files a ticket from the thread,
-    `lib/helperRoute.ts` ranks helpers (expertise match, load, recency, ping fatigue),
-    `lib/assignmentLifecycle.ts` tracks offer/claim/decline/release/timeout epochs.
+11. **No escalation** — the message path files no ticket and pings no helper: `respond.ts`
+    and the help-channel handlers do not create tickets, and `tickets.escalateTicket`, the
+    "Ask a helper" button and the ticket history import are gone. A question Orry cannot ground
+    gets an honest decline when it was addressed to her and silence when it was not; a provider
+    outage is silent for unaddressed messages. Only the private draft-sandbox path
+    (`lib/draftSandbox.ts`) still records a ticket. `lib/tickets.ts`, `lib/helperRoute.ts` and
+    `lib/assignmentLifecycle.ts` remain for tickets that already exist and for the dashboard.
 12. **Close the loop** — `lib/resolutionWatcher.ts` auto-resolves when a helper's reply
     satisfies the questioner; `lib/activeLearning.ts` + `lib/learn.ts` extract the fact into
     `learned_facts`, which busts the answer cache and knowledge index so it is effective in

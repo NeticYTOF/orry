@@ -210,9 +210,8 @@ test("onAppMention analyses an attached image instead of replying blind", async 
     config.slack.helpChannel = savedHelp;
   }
 
-  assert.equal(posted.length, 2, "the image answer and help ticket are both posted");
-  assert.ok(posted.some((message: any) => /breadboard/.test(message.text)));
-  assert.ok(posted.some((message: any) => /Someone will be here to help you soon/i.test(message.text)));
+  assert.equal(posted.length, 1, "only the image answer is posted; no help ticket is filed");
+  assert.match(posted[0].text, /breadboard/);
   assert.equal(visionSawQuestion, "bruda cant u see the IMAGE");
 });
 
@@ -274,7 +273,7 @@ test("help channel still answers a top-level post", async () => {
   assert.ok(calls[0].seedClient);
 });
 
-test("explicit human review requests escalate once without calling the provider", async () => {
+test("explicit human review requests file no ticket and never reach the provider", async () => {
   const programs = require("./programs");
   const savedForChannel = programs.forChannel;
   const savedIsHelp = programs.isHelpChannel;
@@ -292,8 +291,9 @@ test("explicit human review requests escalate once without calling the provider"
   };
   programs.forChannel = () => program;
   programs.isHelpChannel = (channel: any) => channel === HELP_CHANNEL;
+  let respondCalls = 0;
   respond.respond = async () => {
-    throw new Error("terminal human review must not call provider");
+    respondCalls += 1;
   };
   const client = {
     chat: {
@@ -318,16 +318,12 @@ test("explicit human review requests escalate once without calling the provider"
     programs.isHelpChannel = savedIsHelp;
     respond.respond = savedRespond;
   }
-  const ticket = db.getTicketByThreadTs(event.ts, event.team);
-  assert.ok(ticket);
-  assert.equal(posted.length, 2, "one public acknowledgement and one organizer card");
-  assert.equal(posted.filter((p: any) => p.channel === HELP_CHANNEL).length, 1);
-  assert.equal(posted.filter((p: any) => p.channel === "C0ORGANIZER").length, 1);
-  assert.match(posted.find((p: any) => p.channel === HELP_CHANNEL).text, /Someone will be here to help you soon/);
-  assert.match(posted.find((p: any) => p.channel === "C0ORGANIZER").text, new RegExp(`Ticket #${ticket.id}`));
+  assert.equal(db.getTicketByThreadTs(event.ts, event.team), null, "no ticket is filed");
+  assert.equal(posted.length, 0, "no acknowledgement, no organizer card, no helper ping");
+  assert.equal(respondCalls, 0, "the provider is never reached for a terminal human review request");
 });
 
-test("a casual help-channel root stays silent but still opens the required ticket", async () => {
+test("a casual help-channel root stays silent and files no ticket", async () => {
   const programs = require("./programs");
   const savedForChannel = programs.forChannel;
   const savedIsHelp = programs.isHelpChannel;
@@ -367,14 +363,13 @@ test("a casual help-channel root stays silent but still opens the required ticke
     programs.isHelpChannel = savedIsHelp;
     respond.respond = savedRespond;
   }
-  const ticket = db.getTicketByThreadTs("qg-1", "T-QG");
-  assert.ok(ticket, "every help-channel root message gets a ticket");
-  assert.equal(ticket.question, "hi");
+  assert.equal(db.getTicketByThreadTs("qg-1", "T-QG"), null, "a help-channel root files no ticket");
   assert.equal(responded, false, "the eligibility gate keeps Orry from answering a greeting");
-  assert.equal(posts.length, 2, "one public acknowledgement and one organizer card are posted once");
+  assert.equal(postsAfterFirstDelivery, 0, "a greeting gets no acknowledgement and no organizer card");
+  assert.equal(posts.length, 0, "a redelivered greeting stays silent too");
 });
 
-test("a substantive help-channel root opens its ticket and routes through respond", async () => {
+test("a substantive help-channel root routes through respond and files no ticket", async () => {
   const calls: any[] = [];
   const savedHelp = config.slack.helpChannel;
   const savedRespond = respond.respond;
@@ -398,7 +393,7 @@ test("a substantive help-channel root opens its ticket and routes through respon
   }
   assert.equal(calls.length, 1);
   assert.equal(calls[0].mode, respond.HELP_ONLY);
-  assert.ok(db.getTicketByThreadTs(event.ts, event.team), "ticket creation happens before answer routing");
+  assert.equal(db.getTicketByThreadTs(event.ts, event.team), null, "answer routing files no ticket");
 });
 
 test("isolated app_mention ignores bot and self events", async () => {
@@ -745,29 +740,16 @@ test("a broadcast thread reply routes once like a normal thread reply", async ()
   assert.equal(calls[0].mode, respond.HELP_ONLY);
 });
 
-test("a broadcast can never file a second ticket for its thread", async () => {
-  const tickets = require("./tickets");
-  const nope = { chat: { postMessage: async () => ({ ts: "card-1" }) } };
-  const prog = { id: "bc", name: "Bc", posture: "active", helpChannel: "C-BC" };
-  const first = await tickets.escalateTicket({
-    program: prog,
-    channel: "C-BC",
-    threadTs: "bc-1",
-    requesterId: "U1",
-    question: "help",
-    client: nope,
-    workspaceId: "TBC",
+test("a broadcast thread reply files no ticket for the thread", async () => {
+  await routeHelpMessage({ ts: "bc-1", text: "how do i submit my project" });
+  await routeHelpMessage({
+    ts: "bc-2",
+    thread_ts: "bc-1",
+    subtype: "thread_broadcast",
+    text: "tried that, still getting the same error, what next?",
   });
-  const second = await tickets.escalateTicket({
-    program: prog,
-    channel: "C-BC",
-    threadTs: "bc-1",
-    requesterId: "U1",
-    question: "help",
-    client: nope,
-    workspaceId: "TBC",
-  });
-  assert.equal(first.id, second.id);
+  const rows = db.handle().query("SELECT id FROM tickets WHERE thread_ts IN (?, ?)").all("bc-1", "bc-2");
+  assert.equal(rows.length, 0);
 });
 
 test("message edits and deletes stay silent and file nothing", async () => {
@@ -1490,15 +1472,10 @@ test("a pinged sensitive message with no ticket possible still gets a reply", as
   const tickets = require("./tickets");
   const savedFaq = config.slack.faqChannels;
   const savedBot = config.slack.botUserId;
-  const savedEscalate = tickets.escalateTicket;
   const savedHandOff = tickets.handOffToHelper;
   config.slack.faqChannels = [FAQ_CHANNEL];
   config.slack.botUserId = "UORRY";
   let humanCalls = 0;
-  tickets.escalateTicket = async () => {
-    humanCalls += 1;
-    return null;
-  };
   tickets.handOffToHelper = async () => {
     humanCalls += 1;
     return null;
@@ -1520,14 +1497,14 @@ test("a pinged sensitive message with no ticket possible still gets a reply", as
   } finally {
     config.slack.faqChannels = savedFaq;
     config.slack.botUserId = savedBot;
-    tickets.escalateTicket = savedEscalate;
     tickets.handOffToHelper = savedHandOff;
   }
   assert.equal(posted.length, 1);
   assert.match(posted[0].text, /won't guess/);
   assert.doesNotMatch(posted[0].text, /helper|team will|pinged/i);
   assert.equal(posted[0].thread_ts, "7300.1");
-  assert.equal(humanCalls, 0, "a sensitive message neither opens a ticket nor pings a helper");
+  assert.equal(humanCalls, 0, "a sensitive message never pings a helper");
+  assert.equal(db.getTicketByThreadTs("7300.1"), null, "a sensitive message files no ticket");
 });
 
 test("a helper trigger sends one interpolated macro and dedupes Slack redelivery", async () => {

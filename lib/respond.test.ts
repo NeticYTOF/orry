@@ -1221,7 +1221,7 @@ test("every documented stop/leave phrasing is recognized, and 'stop' alone is an
   assert.equal(respond.isMuteRequest("orry is stopping by later"), false);
 });
 
-test("help channel hands an unclear question to a helper with the escalated uncertainty text", async () => {
+test("help channel answers an unclear question with the uncertainty text and files no ticket", async () => {
   const originalIntent = intent.classifyIntent;
 
   const restoreAnswers = stubAnswers(async () => ({
@@ -1251,9 +1251,11 @@ test("help channel hands an unclear question to a helper with the escalated unce
       assert.match(said, /can't verify the prize amount yet/);
       assert.match(said, /<https:\/\/docs\.example\.org\/rewards\|Loadout, rewards>/);
       assert.doesNotMatch(said, /flagged it for a helper/);
-      const ticket = db.getTicketByThreadTs("t-help-unclear");
-      assert.ok(ticket, "the support ticket is still opened by the support path");
-      assert.equal(ticket.status, "open", "but nobody is handed the thread");
+      assert.equal(
+        db.getTicketByThreadTs("t-help-unclear"),
+        null,
+        "no ticket is filed and nobody is handed the thread",
+      );
     } finally {
       restoreAnswers();
       restoreCache();
@@ -1262,7 +1264,7 @@ test("help channel hands an unclear question to a helper with the escalated unce
   });
 });
 
-test("a ping in the help channel gets the answer and still goes to a helper", async () => {
+test("a ping in the help channel gets the answer and files no ticket", async () => {
   const originalIntent = intent.classifyIntent;
 
   const restoreAnswers = stubAnswers(async () => ({ source: null, answer: "you can use wokwi simulator" }));
@@ -1285,9 +1287,7 @@ test("a ping in the help channel gets the answer and still goes to a helper", as
       const said = client.posts.map((p: SlackPost) => p.text || "").join(" ");
       assert.match(said, /wokwi simulator/);
       assert.doesNotMatch(said, /couldn't verify|can't confirm/);
-      const ticket = db.getTicketByThreadTs("t-help-firmware");
-      assert.ok(ticket);
-      assert.equal(ticket.status, "open", "answered in place, not handed to a helper");
+      assert.equal(db.getTicketByThreadTs("t-help-firmware"), null, "answered in place, no ticket, no helper");
     } finally {
       restoreAnswers();
       restoreCache();
@@ -1325,7 +1325,7 @@ test("help channel stays quiet when gate returns OFF_TOPIC in thread", async () 
   }
 });
 
-test("an ungrounded answer in help hands off with uncertainty even when ORRY_REQUIRE_GROUNDED_ANSWER is set", async () => {
+test("an ungrounded answer in help declines with uncertainty even when ORRY_REQUIRE_GROUNDED_ANSWER is set", async () => {
   const originalIntent = intent.classifyIntent;
   const origEnv = process.env.ORRY_REQUIRE_GROUNDED_ANSWER ?? process.env.RIVET_REQUIRE_GROUNDED_ANSWER;
 
@@ -1353,7 +1353,7 @@ test("an ungrounded answer in help hands off with uncertainty even when ORRY_REQ
       const said = client.posts.map((p: SlackPost) => p.text || "").join(" ");
       assert.doesNotMatch(said, /grant amounts/);
       assert.match(said, /can't confirm/);
-      assert.ok(db.getTicketByThreadTs("t-help-ungrounded"));
+      assert.equal(db.getTicketByThreadTs("t-help-ungrounded"), null, "declining files no ticket");
     } finally {
       restoreAnswers();
       restoreCache();
@@ -1612,7 +1612,7 @@ test("shadow mode evaluates but sends nothing publicly", async () => {
   }
 });
 
-test("a support question in an active help channel opens a ticket that stays OPEN when Orry answers it", async () => {
+test("a support question in an active help channel gets the answer and files no ticket", async () => {
   const db = require("./db");
   const originalIntent = intent.classifyIntent;
   const restoreAnswers = stubAnswers(async () => ({
@@ -1638,12 +1638,8 @@ test("a support question in an active help channel opens a ticket that stays OPE
 
       const said = client.posts.map((p: SlackPost) => p.text || "").join(" ");
       assert.match(said, /here is how to get started/);
-      assert.match(said, /Someone will be here to help you soon/);
-
-      const ticket = db.getTicketByThreadTs(threadTs);
-      assert.ok(ticket, "an eligible support question MUST create a ticket");
-      assert.equal(ticket.status, "open", "a Orry answer does not resolve or re-status the ticket");
-      assert.equal(ticket.assignee_id, null);
+      assert.doesNotMatch(said, /Someone will be here to help you soon/);
+      assert.equal(db.getTicketByThreadTs(threadTs), null, "answering a support question files no ticket");
     } finally {
       restoreAnswers();
       restoreCache();
@@ -1683,7 +1679,7 @@ test("rate limiting posts limit message but does not create tickets or leave stu
   );
 });
 
-test("answer generation throwing still leaves an open, usable ticket in the thread", async () => {
+test("answer generation throwing gives an addressed question an honest decline and files no ticket", async () => {
   const db = require("./db");
   const originalStream = answer.getAnswerOrChatStream;
   const originalIntent = intent.classifyIntent;
@@ -1707,10 +1703,10 @@ test("answer generation throwing still leaves an open, usable ticket in the thre
         mode: respond.ALWAYS,
       });
 
-      const ticket = db.getTicketByThreadTs(threadTs);
-      assert.ok(ticket, "the ticket is the reliable baseline — it exists even when answer generation throws");
-      assert.ok(["open", "waiting_for_helper", "assigned"].includes(ticket.status));
-      assert.match(client.posts.map((p: SlackPost) => p.text || "").join(" "), /Someone will be here to help you soon/);
+      assert.equal(db.getTicketByThreadTs(threadTs), null, "a failed answer files no ticket");
+      const said = client.posts.map((p: SlackPost) => p.text || "").join(" ");
+      assert.match(said, /can't confirm your pcb won't power on/, "an addressed question still gets an honest decline");
+      assert.doesNotMatch(said, /Someone will be here to help you soon/);
     } finally {
       answer.getAnswerOrChatStream = originalStream;
       intent.classifyIntent = originalIntent;
@@ -1965,7 +1961,7 @@ test("grounded HELP_ONLY support still answers when tickets are disabled", async
   );
 });
 
-test("an accepted support question with no grounded answer stays quiet and leaves its ticket open", async () => {
+test("an accepted support question with no grounded answer stays quiet and files no ticket", async () => {
   const lookup = require("./lookup");
   await withHelpProgram({ id: "no-grounding" }, async (programId: string, channel: string) => {
     const client = richClient();
@@ -1983,7 +1979,8 @@ test("an accepted support question with no grounded answer stays quiet and leave
         mode: respond.HELP_ONLY,
       });
       assert.equal(handled, false);
-      assert.equal(db.getTicketByThreadTs("t-no-grounding").status, "open");
+      assert.equal(client.posts.length, 0, "nothing is posted");
+      assert.equal(db.getTicketByThreadTs("t-no-grounding"), null, "no ticket is filed");
     } finally {
       lookup.answerOrChat = originalLookup;
       intent.classifyIntent = originalIntent;
@@ -1991,7 +1988,7 @@ test("an accepted support question with no grounded answer stays quiet and leave
   });
 });
 
-test("persisted aiAnswers=false skips answer generation without disabling tickets", async () => {
+test("persisted aiAnswers=false skips answer generation and stays silent with no ticket", async () => {
   const lookup = require("./lookup");
   await withHelpProgram({ id: "answers-off", aiAnswers: false }, async (programId: string, channel: string) => {
     const client = richClient();
@@ -2014,7 +2011,8 @@ test("persisted aiAnswers=false skips answer generation without disabling ticket
       });
       assert.equal(handled, false);
       assert.equal(answerCalls, 0);
-      assert.ok(db.getTicketByThreadTs("t-answers-off"), "ticketing remains enabled independently");
+      assert.equal(client.posts.length, 0, "nothing is posted");
+      assert.equal(db.getTicketByThreadTs("t-answers-off"), null, "no ticket is filed either");
     } finally {
       lookup.answerOrChat = originalLookup;
       intent.classifyIntent = originalIntent;
@@ -2022,9 +2020,8 @@ test("persisted aiAnswers=false skips answer generation without disabling ticket
   });
 });
 
-test("a grounded answer opens a ticket that stays OPEN with a Mark as resolved button; resolve then reopen then resolve works", async () => {
+test("a grounded answer in help files no ticket and carries no ticket buttons", async () => {
   const db = require("./db");
-  const tickets = require("./tickets");
   await withHelpProgram({ id: "grounded" }, async (programId: string, channel: string) => {
     const client = richClient();
     const originalIntent = intent.classifyIntent;
@@ -2040,49 +2037,16 @@ test("a grounded answer opens a ticket that stays OPEN with a Mark as resolved b
         mode: respond.HELP_ONLY,
       });
       assert.equal(handled, true);
+      assert.match(answerText(client), /export as PNG/);
 
-      const ticket = db.getTicketByThreadTs("t-grounded-1");
-      assert.ok(ticket);
-      assert.equal(ticket.status, "open", "answering never resolves or re-statuses the ticket");
-
-      const uiMsg = client.posts.find((p: SlackPost) => /Someone will be here to help you soon/.test(p.text || ""));
-      assert.ok(uiMsg, "the thread carries the open ticket UI");
-      const resolveBtn = uiMsg?.blocks
-        ?.find((b: SlackBlock) => b.type === "actions")
-        ?.elements?.find((e: SlackElement) => e.action_id === "st_resolve");
-      assert.ok(resolveBtn, "open state has one Mark as resolved button");
-
-      const r1 = await tickets.publicResolveTicket({ ticketId: ticket.id, actorId: "U-grounded", client });
-      assert.equal(r1.ok, true);
-      assert.equal(db.getTicket(ticket.id).status, "resolved");
-      assert.equal(db.getTicket(ticket.id).resolved_by, "U-grounded");
-      const afterResolve = client.posts.filter((p: SlackPost) => p.isUpdate).at(-1);
-      assert.match(
-        afterResolve?.blocks?.map((b: SlackBlock) => JSON.stringify(b)).join(""),
-        /Resolved by <@U-grounded>/,
-      );
+      assert.equal(db.getTicketByThreadTs("t-grounded-1"), null, "a grounded answer files no ticket");
+      const everyBlock = client.posts.flatMap((p: SlackPost) => p.blocks || []);
       assert.ok(
-        afterResolve?.blocks
-          ?.find((b: SlackBlock) => b.type === "actions")
-          ?.elements?.find((e: SlackElement) => e.action_id === "st_reopen"),
-        "resolved state swaps in a Reopen button",
-      );
-      assert.ok(
-        !afterResolve?.blocks?.some((b: SlackBlock) =>
-          (b.elements || []).some((e: SlackElement) => e.action_id === "st_resolve"),
+        !everyBlock.some((b: SlackBlock) =>
+          (b.elements || []).some((e: SlackElement) => ["st_resolve", "st_reopen"].includes(e.action_id || "")),
         ),
-        "no stale Mark as resolved button after resolve",
+        "the answer carries no ticket buttons",
       );
-
-      const ro = await tickets.publicReopenTicket({ ticketId: ticket.id, actorId: "U-grounded", client });
-      assert.equal(ro.ok, true);
-      assert.equal(db.getTicket(ticket.id).status, "reopened");
-      assert.equal(db.getTicket(ticket.id).reopen_count, 1);
-      assert.match(client.posts.map((p: SlackPost) => p.text || "").join(" "), /Ticket reopened by <@U-grounded>/);
-
-      const r2 = await tickets.publicResolveTicket({ ticketId: ticket.id, actorId: "U-grounded", client });
-      assert.equal(r2.ok, true);
-      assert.equal(db.getTicket(ticket.id).status, "resolved");
     } finally {
       restoreAnswers();
       intent.classifyIntent = originalIntent;
@@ -2099,15 +2063,15 @@ test("resolving twice records one transition and posts one confirmation; an unau
     const restoreAnswers = stubAnswers(async () => ({ source: "Docs", answer: "ok" }));
     intent.classifyIntent = async () => intent.HELP_NEEDED;
     try {
-      await respond.respond({
-        client,
+      // respond no longer files tickets; seed one the way history or the dashboard would.
+      const ticketId = db.createTicket({
+        programId,
         channel,
         threadTs: "t-dbl-1",
-        userId: "U-owner",
+        requesterId: "U-owner",
         question: "how do rewards work?",
-        mode: respond.HELP_ONLY,
       });
-      const ticket = db.getTicketByThreadTs("t-dbl-1");
+      const ticket = db.getTicket(ticketId);
 
       const stranger = await tickets.publicResolveTicket({ ticketId: ticket.id, actorId: "U-random-nobody", client });
       assert.equal(stranger.error, "not_authorized");
@@ -2127,7 +2091,7 @@ test("resolving twice records one transition and posts one confirmation; an unau
   });
 });
 
-test("an unanswerable help question keeps its one ticket open and unassigned: no specialist routing without a handoff", async () => {
+test("an unanswerable help question stays silent and files no ticket: no specialist routing", async () => {
   const db = require("./db");
   await withHelpProgram(
     { id: "escreuse", autoAssign: true, organizerChannel: "C-escreuse-org" },
@@ -2150,9 +2114,8 @@ test("an unanswerable help question keeps its one ticket open and unassigned: no
         assert.equal(handled, false);
 
         const allTickets = db.handle().query("SELECT * FROM tickets WHERE channel = ?").all(channel);
-        assert.equal(allTickets.length, 1, "exactly one ticket for this thread, not two");
-        assert.ok(!allTickets[0].assignee_id, "nothing hands the thread to a specialist any more");
-        assert.equal(allTickets[0].status, "open");
+        assert.equal(allTickets.length, 0, "no ticket is filed, so nothing can be routed to a specialist");
+        assert.equal(client.posts.length, 0, "nothing is posted");
       } finally {
         restoreAnswers();
         restoreCache();
@@ -2383,7 +2346,7 @@ test("an off-topic question in a program scoped to itself stays silent and creat
   }
 });
 
-test("two tenants asking the identical question in their own help channels get separate, tenant-scoped tickets", async () => {
+test("two tenants asking the identical question in their own help channels are each answered in their own channel with no ticket", async () => {
   const db = require("./db");
   const programs = require("./programs");
   const saved = process.env.ORRY_PROGRAMS_JSON ?? process.env.RIVET_PROGRAMS_JSON;
@@ -2414,13 +2377,11 @@ test("two tenants asking the identical question in their own help channels get s
       mode: respond.HELP_ONLY,
     });
 
-    const ticketA = db.getTicketByThreadTs("t-tenant-a-1");
-    const ticketB = db.getTicketByThreadTs("t-tenant-b-1");
-    assert.ok(ticketA);
-    assert.ok(ticketB);
-    assert.notEqual(ticketA.id, ticketB.id);
-    assert.equal(ticketA.program_id, "tenant-a");
-    assert.equal(ticketB.program_id, "tenant-b");
+    const postedChannels = client.posts.map((p: SlackPost) => p.channel);
+    assert.ok(postedChannels.includes("C-tenant-a"), "tenant A is answered in its own help channel");
+    assert.ok(postedChannels.includes("C-tenant-b"), "tenant B is answered in its own help channel");
+    assert.equal(db.getTicketByThreadTs("t-tenant-a-1"), null, "tenant A files no ticket");
+    assert.equal(db.getTicketByThreadTs("t-tenant-b-1"), null, "tenant B files no ticket");
   } finally {
     restoreAnswers();
     intent.classifyIntent = originalIntent;
@@ -2456,7 +2417,7 @@ test("public_tickets_enabled=false: Orry still answers, but no ticket is created
   });
 });
 
-test("public_tickets_enabled=true (default): a same-thread follow-up reuses the existing ticket rather than opening a second one", async () => {
+test("public_tickets_enabled=true (default): a same-thread follow-up is answered and still files no ticket", async () => {
   const db = require("./db");
   await withHelpProgram({ id: "dedupe" }, async (programId: string, channel: string) => {
     const client = richClient();
@@ -2473,8 +2434,7 @@ test("public_tickets_enabled=true (default): a same-thread follow-up reuses the 
         question: "my board won't boot up at all",
         mode: respond.HELP_ONLY,
       });
-      const first = db.getTicketByThreadTs("t-dedupe-1");
-      assert.ok(first);
+      assert.equal(db.getTicketByThreadTs("t-dedupe-1"), null, "the first message files no ticket");
 
       answerText = "a follow-up clarifying answer";
       await respond.respond({
@@ -2487,8 +2447,10 @@ test("public_tickets_enabled=true (default): a same-thread follow-up reuses the 
       });
 
       const rows = db.handle().query("SELECT id FROM tickets WHERE thread_ts = ?").all("t-dedupe-1");
-      assert.equal(rows.length, 1, "the same thread must never produce a second ticket");
-      assert.equal(rows[0].id, first.id);
+      assert.equal(rows.length, 0, "a follow-up in the same thread files no ticket either");
+      const said = client.posts.map((p: SlackPost) => p.text || "").join(" ");
+      assert.match(said, /first answer/);
+      assert.match(said, /a follow-up clarifying answer/, "the follow-up is still answered");
     } finally {
       restoreAnswers();
       intent.classifyIntent = originalIntent;
@@ -2514,7 +2476,7 @@ test("HELP_ONLY answers HELP_NEEDED, drops on CASUAL_CHAT", async () => {
       assert.equal(handledOk, true);
       assert.ok(clientOk.posts.length >= 1);
       assert.ok(clientOk.posts.some((p: SlackPost) => /held answer text/.test(p.text || "")));
-      assert.ok(db.getTicketByThreadTs("t-char-hold-1"), "an engaged help question opens a ticket");
+      assert.equal(db.getTicketByThreadTs("t-char-hold-1"), null, "an engaged help question files no ticket");
       restoreAnswers();
 
       restoreAnswers = stubAnswers(async () => ({ source: null, answer: "should never surface" }));
@@ -2656,7 +2618,7 @@ test("ALWAYS mode still says nothing to chatter, and opens no ticket", async () 
   });
 });
 
-test("chatter addressed at orry opens no ticket; a real support question still does", async () => {
+test("neither chatter addressed at orry nor a real support question files a ticket", async () => {
   await withHelpProgram({ id: "charground" }, async (programId: string, channel: string) => {
     const originalIntent = intent.classifyIntent;
     const restoreAnswers = stubAnswers(async () => ({ source: "Docs", answer: "export as PNG at native size" }));
@@ -2683,9 +2645,8 @@ test("chatter addressed at orry opens no ticket; a real support question still d
         question: "how do i export my sprite",
         mode: respond.ALWAYS,
       });
-      const ticket = db.getTicketByThreadTs("t-char-ground-3");
-      assert.ok(ticket);
-      assert.equal(ticket.status, "open");
+      assert.match(answerText(client2), /export as PNG/, "the real support question is answered");
+      assert.equal(db.getTicketByThreadTs("t-char-ground-3"), null, "and files no ticket");
     } finally {
       restoreAnswers();
       intent.classifyIntent = originalIntent;
@@ -2719,17 +2680,10 @@ test("shadow program evaluates but posts nothing publicly", async () => {
 
 test("sensitive match makes zero model calls and files no ticket", async () => {
   const elig = require("./eligibility");
-  const tickets = require("./tickets");
   const originalSensitive = elig.sensitiveHit;
-  const originalEscalate = tickets.escalateTicket;
   const originalStream = answer.getAnswerOrChatStream;
   let modelCalls = 0;
-  let escalated = false;
   elig.sensitiveHit = () => true;
-  tickets.escalateTicket = async () => {
-    escalated = true;
-    return { id: 9999 };
-  };
   answer.getAnswerOrChatStream = async () => {
     modelCalls += 1;
     return { source: "Docs", answer: "must not happen" };
@@ -2745,15 +2699,14 @@ test("sensitive match makes zero model calls and files no ticket", async () => {
       mode: respond.ALWAYS,
     });
     assert.equal(modelCalls, 0, "defense-in-depth: no model call on sensitive");
-    assert.equal(escalated, false, "sensitive no longer files a ticket via escalateTicket");
+    assert.equal(db.getTicketByThreadTs("t-char-sens-1"), null, "a sensitive message files no ticket");
   } finally {
     elig.sensitiveHit = originalSensitive;
-    tickets.escalateTicket = originalEscalate;
     answer.getAnswerOrChatStream = originalStream;
   }
 });
 
-test("accepted support with model outage keeps the ticket, stays quiet and claims no helper", async () => {
+test("accepted support with model outage files no ticket, stays quiet and claims no helper", async () => {
   await withHelpProgram({ id: "charoutage" }, async (programId: string, channel: string) => {
     const original = answer.getAnswerOrChatStream;
     const originalLookup = lookup.answerOrChat;
@@ -2781,7 +2734,7 @@ test("accepted support with model outage keeps the ticket, stays quiet and claim
         mode: respond.HELP_ONLY,
       });
       assert.equal(handled, false, "an unaddressed outage in help is quiet, like main");
-      assert.ok(db.getTicketByThreadTs("t-char-outage-1"), "outage must not swallow the support request");
+      assert.equal(db.getTicketByThreadTs("t-char-outage-1"), null, "an outage files no ticket either");
       const said = client.posts.map((post: SlackPost) => post.text || "").join(" ");
       assert.doesNotMatch(said, /answer gears slipped|flagged it for a helper|pinged a helper/i);
     } finally {

@@ -360,32 +360,6 @@ test("finalize keeps an answer to a ping in a thread that was already taken over
   }
 });
 
-test("the answer block gets an Ask a helper button only when the program has a help channel", () => {
-  const plain = reply.blocksFor("an answer");
-  assert.equal(plain.length, 1, "no options keeps the plain section");
-
-  const noHelp = reply.blocksFor("an answer", {
-    program: { id: "acme", helpChannel: null },
-    channel: "C-MAIN",
-    threadTs: "1700000000.000100",
-  });
-  assert.equal(noHelp.length, 1, "no help channel, no button");
-
-  const withHelp = reply.blocksFor("an answer", {
-    program: { id: "acme", helpChannel: "C-HELP" },
-    channel: "C-MAIN",
-    threadTs: "1700000000.000100",
-  });
-  assert.equal(withHelp[0].type, "section");
-  assert.equal(withHelp[0].text?.text, "an answer", "the section block is unchanged");
-  assert.equal(withHelp.length, 2);
-  const actions = withHelp[1];
-  assert.equal(actions.type, "actions");
-  assert.equal(actions.elements?.[0].action_id, "orry_ask_helper");
-  assert.equal(actions.elements?.[0].value, "C-MAIN|1700000000.000100");
-  assert.equal((actions.elements?.[0].text as { text?: string })?.text, "Ask a helper");
-});
-
 test("finalize still drops the answer when the thread goes quiet mid-answer", async () => {
   const db = require("./db");
   const deletes: number[] = [];

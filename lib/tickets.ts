@@ -6,7 +6,6 @@ import configModule = require("./config");
 import programsModule = require("./programs");
 import auditModule = require("./audit");
 import helperRouteModule = require("./helperRoute");
-import incidentsModule = require("./incidents");
 import assignmentLifecycleModule = require("./assignmentLifecycle");
 import ticketCategoryModule = require("./ticketCategory");
 import resolutionPipelineModule = require("./resolutionPipeline");
@@ -14,7 +13,6 @@ import policy = require("./tickets/policy");
 import type { ChannelRole, Program, SlackClient, Ticket } from "./types";
 import type {
   FinishResolveOptions,
-  IncidentCheckOptions,
   ParsedTicketAction,
   SlackBlock,
   SlackError,
@@ -131,11 +129,6 @@ interface HelperRouteModule {
   recordResolution(...args: unknown[]): unknown;
 }
 
-interface IncidentsModule {
-  matchActiveIncident(...args: unknown[]): (TicketDatabaseRow & { public_message?: string; title?: string }) | null;
-  recordAffectedReport(...args: unknown[]): unknown;
-}
-
 interface AssignmentLifecycleModule {
   helpersWhoPassed(...args: unknown[]): Set<string>;
   nextEligibleHelper(...args: unknown[]): TicketCandidate | null;
@@ -170,7 +163,6 @@ const slackMessages = slackMessagesModule as SlackMessagesModule;
 const programs = programsModule as ProgramsModule;
 const audit = auditModule as AuditModule;
 const helperRoute: HelperRouteModule = helperRouteModule as never;
-const incidents = incidentsModule as IncidentsModule;
 const assignmentLifecycle: AssignmentLifecycleModule = assignmentLifecycleModule as never;
 const ticketCategory = ticketCategoryModule as TicketCategoryModule;
 const resolutionPipeline = resolutionPipelineModule as ResolutionPipelineModule;
@@ -1267,66 +1259,6 @@ async function syncCard(client: SlackClient, ticket: Ticket, text: string): Prom
   await reconcileTicketUI({ client, ticket, cardText: text });
 }
 
-function resolveProg({
-  program,
-  channel,
-  workspaceId,
-}: {
-  program: Program | null;
-  channel: string;
-  workspaceId: string | null;
-}): { prog: Program | null; programId: string; resolvedWorkspaceId: string | null } {
-  const prog = program || (channel ? programs.forChannel(channel, workspaceId) : null);
-  const programId = prog ? prog.id : "";
-  const resolvedWorkspaceId = workspaceId || (prog ? prog.workspaceId || prog.workspace_id || null : null);
-  return { prog, programId, resolvedWorkspaceId };
-}
-
-async function checkIncident(options: IncidentCheckOptions): Promise<TicketActionResult> {
-  const {
-    prog,
-    programId,
-    question,
-    ticket,
-    client,
-    channel,
-    threadTs,
-    requesterId,
-    resolvedWorkspaceId,
-    placeholder,
-    bypassIncidentMatch,
-  } = options;
-  if (bypassIncidentMatch) return { done: false };
-  const incidentMode = prog?.incidentMode || "ANSWER_AND_TRACK";
-  if (incidentMode === "NORMAL_TICKET" || !client) return { done: false };
-  let matched = null;
-  try {
-    matched = incidents.matchActiveIncident({ programId, question });
-  } catch (e) {
-    log.debug("tickets", `incident match failed: ${errorMessage(e)}`);
-  }
-  if (!matched) return { done: false };
-  const text = reply.plainDashes(
-    matched.public_message ||
-      `We're currently aware of an issue with "${matched.title}". The team is investigating — I'll update this thread when there's a confirmed resolution.`,
-  );
-  try {
-    if (placeholder) {
-      await reply.finalize(client, channel, threadTs, placeholder, text, { program: prog });
-    } else {
-      await slackMessages.sendProgramMessage({ client, program: prog, channel, threadTs, text });
-    }
-    if (incidentMode === "ANSWER_AND_TRACK") {
-      incidents.recordAffectedReport({ incidentId: matched.id, programId, requesterId, channel, threadTs });
-    }
-    log.info("tickets", `posted active incident #${matched.id} note to the thread (${programId})`);
-    return { done: true, ticket: ticket ? db.getTicket(ticket.id) : null };
-  } catch (e) {
-    log.warn("tickets", `incident-aware reply failed, falling back to a normal escalation: ${errorMessage(e)}`);
-    return { done: false };
-  }
-}
-
 async function postCard({
   prog,
   programId,
@@ -1402,71 +1334,6 @@ async function postCard({
     }
   }
   return ticket;
-}
-
-async function escalateTicket({
-  program,
-  channel,
-  threadTs,
-  requesterId,
-  question,
-  client,
-  workspaceId = null,
-  placeholder = null,
-  bypassIncidentMatch = false,
-  role = null,
-}: {
-  program: Program | null;
-  channel: string;
-  threadTs: string;
-  requesterId: string;
-  question: string;
-  client: SlackClient;
-  workspaceId?: string | null;
-  placeholder?: string | null;
-  bypassIncidentMatch?: boolean;
-  role?: string | null;
-}): Promise<Ticket | null> {
-  const { prog, programId, resolvedWorkspaceId } = resolveProg({ program, channel, workspaceId });
-  const existing = db.getTicketByThreadTs(threadTs, resolvedWorkspaceId, prog?.id || null);
-
-  const inc = await checkIncident({
-    prog,
-    programId,
-    question,
-    ticket: existing,
-    client,
-    channel,
-    threadTs,
-    requesterId,
-    resolvedWorkspaceId,
-    placeholder,
-    bypassIncidentMatch,
-  });
-  if (inc.done) return inc.ticket || existing || null;
-
-  const ticket = await ensureSupportTicket({
-    program: prog,
-    channel,
-    threadTs,
-    requesterId,
-    question,
-    client,
-    workspaceId: resolvedWorkspaceId,
-    paging: true,
-    role,
-  });
-  if (!ticket) {
-    if (placeholder) await reply.discardPlaceholder(client, channel, placeholder);
-    return null;
-  }
-
-  const promoted = CLOSED.includes(ticket.status)
-    ? ticket
-    : markWaitingForHelper({ ticketId: ticket.id, client, program: prog, question, role, explicit: true });
-  if (placeholder) await reply.discardPlaceholder(client, channel, placeholder);
-  log.info("tickets", `escalated ticket #${ticket.id} for ${programId} in ${channel}`);
-  return promoted || ticket;
 }
 
 function getOrCreateOpenTicket({
@@ -2362,7 +2229,6 @@ function registerActions(app: TicketActionApp): void {
 
 export = {
   buildTicketCardBlocks,
-  escalateTicket,
   ensureSupportTicket,
   supportTicketBlocks,
   syncSupportTicketUI,

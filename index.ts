@@ -33,54 +33,6 @@ function startKeepAlive() {
   }, KEEPALIVE_INTERVAL_MS);
 }
 
-interface AskHelperArgs {
-  ack: () => Promise<void>;
-  body: { user?: { id?: string }; team?: { id?: string } };
-  action: { value?: string };
-  client: SlackClient;
-}
-
-// "Ask a helper" on a grounded answer. Opens the ticket through the existing
-// escalateTicket path, then confirms in the thread.
-async function askHelperAction({ ack, body, action, client }: AskHelperArgs): Promise<void> {
-  await ack();
-  try {
-    const [channel, threadTs] = String(action.value || "").split("|");
-    if (!channel || !threadTs) return;
-    const workspaceId = body.team?.id ?? null;
-    const prog = programs.forChannel(channel, workspaceId);
-    if (!prog?.helpChannel) return;
-
-    let question = "Asked for a helper from a bot answer";
-    try {
-      const history = await client.conversations.replies({ channel, ts: threadTs, limit: 1 });
-      const parent = history.messages?.[0]?.text;
-      if (parent) question = parent;
-    } catch (error: unknown) {
-      log.debug("tickets", `ask-a-helper could not read the thread: ${errorText(error)}`);
-    }
-
-    const tickets = require("./lib/tickets");
-    const ticket = await tickets.escalateTicket({
-      program: prog,
-      channel,
-      threadTs,
-      requesterId: body.user?.id || "unknown",
-      question,
-      client,
-      workspaceId,
-    });
-    if (!ticket) return;
-    await client.chat.postMessage({
-      channel,
-      thread_ts: threadTs,
-      text: "I've asked a helper to take a look.",
-    });
-  } catch (error: unknown) {
-    log.warn("tickets", `ask-a-helper failed: ${errorText(error)}`);
-  }
-}
-
 // Loads persisted sandbox and draft state, then starts the sweeper.
 function restorePersistedState() {
   db.open();
@@ -127,7 +79,6 @@ function registerSlackHandlers(app: any) {
   app.event("app_mention", handlers.onAppMention);
   app.event("reaction_added", handlers.onReactionAdded);
   app.event("reaction_removed", handlers.onReactionRemoved);
-  app.action(require("./lib/reply").ASK_HELPER_ACTION, askHelperAction);
   commands.register(app);
 
   app.error(async (error: Error) => {
@@ -196,17 +147,12 @@ async function joinPublicChannels(client: SlackClient) {
   }
 }
 
-// Starts the resolution watcher and the ticket history backfill; a failure in either is only logged.
+// Starts the resolution watcher; a failure is only logged.
 function startSideWatchers(client: SlackClient) {
   try {
     require("./lib/resolutionWatcher").start(client);
   } catch (e) {
     log.error("resolution", "watcher failed to start:", errorText(e));
-  }
-  try {
-    require("./lib/ticketBackfill").start(client);
-  } catch (e) {
-    log.error("ticketBackfill", "history import failed to start:", errorText(e));
   }
 }
 

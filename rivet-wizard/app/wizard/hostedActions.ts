@@ -34,7 +34,6 @@ const coreRadarAction = rivetCore.coreRadarAction;
 const coreRetentionPolicy = rivetCore.coreRetentionPolicy;
 const coreRetentionSweep = rivetCore.coreRetentionSweep;
 const coreTestQuestion = rivetCore.coreTestQuestion ?? (async () => ({}));
-const coreHistoryImportStart = rivetCore.coreHistoryImportStart ?? (async () => { throw new Error("History import is unavailable."); });
 import { HELPER_TAGS } from "@/lib/onboardingDraft";
 import { validateActivationGuards, isValidSlackChannelId } from "@/lib/activationGuards";
 import { BEHAVIOR_FIELDS, behaviorFlag, effectiveBehavior } from "@/lib/types";
@@ -468,19 +467,6 @@ export async function saveHostedSettings(_prev: ActionState, formData: FormData)
   revalidatePath(`/programs/${programId}/settings`);
   revalidatePath(`/programs/${programId}`);
   return { error: null };
-}
-
-export async function runHistoryImportAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const programId = String(formData.get("programId") ?? "").trim();
-  if (!programId) return { error: "Program is required." };
-  try {
-    await requireProgramOwnerOrAdmin(programId);
-    const progress = await coreHistoryImportStart(programId);
-    revalidatePath(`/programs/${programId}/settings`);
-    return { error: null, ok: true, data: progress };
-  } catch (err) {
-    return { error: err instanceof Error ? err.message : "History import failed." };
-  }
 }
 
 export async function saveHostedSources(_prev: ActionState, formData: FormData): Promise<ActionState> {
