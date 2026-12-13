@@ -39,6 +39,10 @@ jobs:
       # nothing. A bare `bun install` here would read bun.lock instead.
       - run: npm ci
         working-directory: rivet-wizard
+      # Nothing else looks at the wizard's dependency tree, so a critical
+      # advisory could sit in it forever without failing a build.
+      - run: npm audit --audit-level=high
+        working-directory: rivet-wizard
       - run: bun run typecheck
         working-directory: rivet-wizard
       # NOT `bun test`: `mock.module("@/lib/rivetCore", ...)` is process-wide, so
