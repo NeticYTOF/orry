@@ -5,6 +5,7 @@ const knowledge = require("./knowledge");
 const answer = require("./answer");
 const teachThread = require("./teachThread");
 const { config } = require("./config");
+const programs = require("./programs");
 
 const llm = require("./llm");
 const log = require("./log");
@@ -44,7 +45,7 @@ interface ReportBlock {
 
 function programName() {
   try {
-    const progs = require("./programs").all();
+    const progs = programs.all();
     if (progs.length === 1 && progs[0].name) return progs[0].name;
   } catch (e) {}
   return "the configured program";
@@ -411,8 +412,6 @@ function reportText(weeksAgo = 0, programId: string | null = null): string {
 function reportBlocks(weeksAgo = 0, programId: string | null = null): ReportBlock[] {
   return [{ type: "section", text: { type: "mrkdwn", text: reportText(weeksAgo, programId) } }];
 }
-
-const programs = require("./programs");
 
 function reportChannel(programId: string | null = null): string | null {
   if (config.reportChannel) return config.reportChannel;
