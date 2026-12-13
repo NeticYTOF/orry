@@ -3,72 +3,50 @@ import db = require("./db");
 const WINDOW_MS = 60 * 1000;
 const MAX_PER_WINDOW = Number(process.env.ORRY_RATE_LIMIT_MAX ?? process.env.RIVET_RATE_LIMIT_MAX) || 8;
 
+// The one user-facing sentence for a rate limit. Callers import this instead of
+// keeping their own copy, so an edit lands in every surface at once.
+const RATE_LIMIT_NOTICE = "woah slow down a sec \u2014 gimme a minute to catch up :pls:";
+
 interface RateLimitIdentity {
   userId?: string | null;
-  user_id?: string | null;
-  id?: string | null;
   scope?: string | null;
-  channelId?: string | null;
-  channel_id?: string | null;
 }
 interface RateLimitOptions {
   windowMs?: number;
   max?: number;
-  scope?: string | null;
   dm?: boolean;
-  isDm?: boolean;
-  requireIdentity?: boolean;
 }
 
 function decision(allowed: boolean, retryInMs: number, reason: string) {
   return { allowed, retryInMs, reason };
 }
 
-function resolveIdentity(
-  identity: string | RateLimitIdentity | null,
-  { scope = null }: { scope?: string | null } = {},
-): { userId: string | null; scope: string } {
+function resolveIdentity(identity: string | RateLimitIdentity | null): { userId: string | null; scope: string } {
   if (identity && typeof identity === "object") {
-    const userId: string | null = identity.userId || identity.user_id || identity.id || null;
-    const identityScope = identity.scope || identity.channelId || identity.channel_id || scope;
-    return { userId, scope: identityScope || "global" };
+    return { userId: identity.userId || null, scope: identity.scope || "global" };
   }
-  return { userId: typeof identity === "string" ? identity : null, scope: scope || "global" };
+  return { userId: typeof identity === "string" ? identity : null, scope: "global" };
 }
 
-function reservationKey(
-  identity: string | RateLimitIdentity | null,
-  resolved: { userId: string | null; scope: string },
-  scope: string | null,
-) {
-  // Legacy user key
-  const hasScope = Boolean(
-    scope ||
-    (identity && typeof identity === "object" && (identity.scope || identity.channelId || identity.channel_id)),
-  );
-  return hasScope ? `${resolved.scope}:${resolved.userId}` : resolved.userId;
+function reservationKey(userId: string, scope: string) {
+  // A scoped reservation is keyed by its channel; an unscoped one keeps the bare
+  // user key it has always used, so the rows already in the table still count.
+  return scope === "global" ? userId : `${scope}:${userId}`;
 }
 
 function check(
   identity: string | RateLimitIdentity | null,
-  {
-    windowMs = WINDOW_MS,
-    max = MAX_PER_WINDOW,
-    scope = null,
-    dm = false,
-    isDm = false,
-    requireIdentity = false,
-  }: RateLimitOptions = {},
+  { windowMs = WINDOW_MS, max = MAX_PER_WINDOW, dm = false }: RateLimitOptions = {},
 ) {
-  const resolved = resolveIdentity(identity, { scope });
-  const dmIdentityRequired = dm || isDm || requireIdentity;
+  const resolved = resolveIdentity(identity);
+  const userId = resolved.userId;
 
-  if (!resolved.userId) {
-    return dmIdentityRequired ? decision(false, 0, "missing_identity") : decision(true, 0, "no_identity");
+  if (!userId) {
+    return dm ? decision(false, 0, "missing_identity") : decision(true, 0, "no_identity");
   }
 
-  const key = reservationKey(identity, resolved, scope);
-  const legacyKey = resolved.userId;
+  const key = reservationKey(userId, resolved.scope);
+  const legacyKey = userId;
   const now = Date.now();
   const result = db
     .handle()
@@ -83,4 +61,4 @@ function check(
   return result.changes > 0 ? decision(true, 0, "reserved") : decision(false, windowMs, "limit");
 }
 
-export = { check, WINDOW_MS, MAX_PER_WINDOW };
+export = { check, RATE_LIMIT_NOTICE, WINDOW_MS, MAX_PER_WINDOW };

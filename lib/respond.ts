@@ -105,7 +105,7 @@ function errorMessage(error: unknown) {
 
 const MENTION_FALLBACK = "hmm not totally sure about that one :oke:";
 const ERROR_FALLBACK = "having trouble thinking rn, try again in a sec :sob:";
-const RATE_LIMITED = "woah slow down a sec — gimme a minute to catch up :pls:";
+const RATE_LIMITED = rateLimit.RATE_LIMIT_NOTICE;
 const UNCLEAR_MARKER = "UNCLEAR";
 
 const DOCS_ONLY: AnswerMode = "docs-only";
@@ -838,7 +838,7 @@ async function respond({
   const limit = rateLimitReserved
     ? { allowed: true, reason: "reserved" }
     : explicitDm
-      ? rateLimit.check({ userId, scope: channel }, { isDm: true, scope: channel })
+      ? rateLimit.check({ userId, scope: channel }, { dm: true })
       : rateLimit.check(userId);
   if (!limit.allowed) {
     log.debug("respond", `rate limited ${userId}`);
