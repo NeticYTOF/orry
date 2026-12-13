@@ -858,12 +858,6 @@ function needProgramActor(programId: string | null, actorId: string | null): Api
   return null;
 }
 
-function ticketTenantError(ticket: Ticket, body: TicketActionBody = {}): string | null {
-  if (body.programId && body.programId !== ticket.program_id) return "program mismatch";
-  if (body.workspaceId && ticket.workspace_id && body.workspaceId !== ticket.workspace_id) return "workspace mismatch";
-  return null;
-}
-
 function ticketDetail(
   id: number,
   page: { eventsLimit?: string | null; eventsOffset?: string | null } = {},
