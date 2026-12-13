@@ -1,0 +1,42 @@
+# FACTS
+
+Real paths and commands for this checkout. Names only for secrets, never values. Keep this file current in the same commit as any change that makes a line stale.
+
+## Where things are
+- Repo root: `C:\Users\aarav\orry` (remote `https://github.com/NeticYTOF/orry`, branch `main`).
+- Local database: `C:\Users\aarav\orry\rivet.db` (SQLite; override with `ORRY_DB_PATH`).
+- Environment file: `.env` at the repo root, not in git. Template: `.env.example`.
+- Deploy files: `Dockerfile`, `railway.json`, `deploy/`, `.railwayignore`, `.dockerignore`.
+- Docs: `docs/` (architecture, deployment, self-hosting, slack-setup, staging, migrating-to-shared, ORRY, setting-up-a-bot).
+- Notes owned by the agent: `C:\Users\aarav\.instinct\notes\` (`orry.md` holds decisions and open items; `index.md` is the table).
+- There is no separate build output directory. `bun index.ts` runs the source directly.
+
+## Run and check
+- `bun install --frozen-lockfile` to install.
+- `bun index.ts` starts the bot and the web server. `bun run ask` opens the local ask prompt.
+- Web server listens on port 4100 by default (`ORRY_WEB_PORT`, then `RIVET_WEB_PORT`, then 4100). Base URL `http://localhost:4100`.
+- `bun run typecheck` runs `tsc -p tsconfig.json`. Green today.
+- `bun run test` runs `scripts/run-tests.mjs`: 106 test files, all passing today.
+- `bun run format` and `bun run format:check` cover `index.ts` and `lib/**/*.ts` only.
+- `bun test lib/<file>.test.ts` runs one file.
+- `bun run smoke` runs `scripts/smoke-test.js`. `bun run test:wizard` and `bun run test:all` are the wider runs. `bun run manifest`, `bun run migrate:check|write|dump` are the migration tools. None of those four has been run from this machine by the agent.
+
+## Environment variables (names only)
+- Required by `lib/envContract.cjs`: `OPENCODE_API_KEY`, `SLACK_BOT_TOKEN`, `SLACK_APP_TOKEN`, `SLACK_FAQ_CHANNELS`.
+- Optional, all listed in `lib/envContract.cjs`: Slack and web (`SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`, `SLACK_HELP_CHANNEL`, `ORRY_WEB_PORT`, `ORRY_WEB_HOST`, `ORRY_WEB_URL`, `ORRY_WEB_BASE_URL`, `ORRY_DASHBOARD_PASSCODE`, `ORRY_SESSION_SECRET`, `SESSION_SECRET`, `ORRY_INTERNAL_TOKEN`, `ORRY_INTERNAL_READ_TOKEN`, `PORT`, `BASE_URL`), storage (`DATABASE_URL`, `ORRY_DB_PATH`), models and providers (`ORRY_MODEL`, `ORRY_VISION_MODEL`, `ORRY_FALLBACK_MODEL`, `ORRY_ANSWER_API_KEY`, `ORRY_ANSWER_BASE_URL`, `OPENROUTER_*`, `GROQ_*`, `HCAI_*`, `OPENCODE_BASE_URL`, `INTENT_CLASSIFIER_*`, `JEV_*`, `VEY_*`, `VISION_API_KEY`), identity and behaviour (`ORRY_BOT_NAME`, `ORRY_BOT_SLUG`, `ORRY_BOT_ALIASES`, `ORRY_ADMIN_USER_IDS`, `ORRY_WORKSPACE_ID`, `ORRY_EMOJI`, `ORRY_FEEDBACK_REACTIONS`, `ORRY_TICKET_REACTION`, `ORRY_TICKET_RESOLVED_REACTION`, `ORRY_ESCALATE_REACTION`, `ORRY_REQUIRE_GROUNDED_ANSWER`, `ORRY_RESOLUTION_PIPELINE`, `ORRY_RATE_LIMIT_MAX`, `ORRY_REPORT_CHANNEL`, `ORRY_REPO_URL`, `ORRY_PROGRAMS_JSON`, `ORRY_LLM_PRICING_JSON`, `ORRY_RADAR_CHECK_MIN`, `ORRY_SLA_CHECK_MIN`, `ORRY_WIZARD_*`), plus `FIRECRAWL_API_KEY`, `EXPERIENTIAL_API_KEY`, `HCA_CLIENT_ID`, `HCA_CLIENT_SECRET`, `CRON_SECRET`, `REFRESH_INTERVAL_MIN`, `NODE_ENV`.
+- `ORRY_REQUIRE_GROUNDED_ANSWER` is read through `config.requireGroundedAnswer()`; `ORRY_*` wins over the old `RIVET_*` name and only `"1"` is true.
+- Secrets live in `.env` on this machine and in the deploy environment. This file names them and never holds a value.
+
+## Subsystems
+- Slack bot entry (`index.ts`, Bolt): unverified here. It needs the real `.env`, which the agent does not read.
+- Web dashboard and API (`lib/web/serve.ts`, `lib/web/api.ts`, `lib/web/dashboardApi.ts`): covered by tests in the suite, green. Not exercised against a live server by the agent.
+- Answer path (`lib/answer.ts`, `lib/respond.ts`, `lib/handlers.ts`): covered by tests, green.
+- Tickets (`lib/tickets.ts`): covered by tests, green.
+- Database (`lib/db.ts`, SQLite): tests run against a temporary database; the real `rivet.db` is unverified.
+- Stats (`lib/stats.ts`) and SLA (`lib/sla.ts`): no tests. The stats arithmetic and the SLA breach rules are unverified.
+- Radar (`lib/radar.ts`), copilot (`lib/copilot.ts`), knowledge and learning (`lib/knowledge.ts`, `lib/learn.ts`): covered by tests, green.
+- Wizard (`rivet-wizard/`): unverified. `bun run test:wizard` has not been run here.
+- Migration tools (`scripts/migrate-railway.mjs`): unverified against a real database.
+
+## Last verified
+2026-12-14, commit 6abef6a: `bun run typecheck` exit 0, `bun run format:check` clean, `bun run test` 106/106 files passing.
