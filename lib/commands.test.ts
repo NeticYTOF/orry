@@ -294,7 +294,7 @@ test("/orry ask parity — docs hit answers ephemerally, miss chats, error falls
       return { source: "Docs", answer: "docs answer here" };
     };
     await commands.askCommand({
-      command: { text: "how do i join", user_id: "U1", channel_id: "C1" },
+      command: { text: "how do i join the slack", user_id: "U1", channel_id: "C1" },
       ack: async () => {},
       respond: sendEphemeral,
     });
@@ -320,7 +320,7 @@ test("/orry ask parity — docs hit answers ephemerally, miss chats, error falls
     respond.lookupAnswer = async () => null;
     chat.getChatReply = async () => "chat reply here";
     await commands.askCommand({
-      command: { text: "what should i build", user_id: "U1", channel_id: "C1" },
+      command: { text: "what should i build for my project", user_id: "U1", channel_id: "C1" },
       ack: async () => {},
       respond: sendEphemeral,
     });
@@ -331,7 +331,7 @@ test("/orry ask parity — docs hit answers ephemerally, miss chats, error falls
       throw new Error("boom");
     };
     await commands.askCommand({
-      command: { text: "what is anything", user_id: "U1", channel_id: "C1" },
+      command: { text: "what is anything in the shop", user_id: "U1", channel_id: "C1" },
       ack: async () => {},
       respond: sendEphemeral,
     });
@@ -371,8 +371,11 @@ test("/orry ok gets the nudge and never reaches the answer path; a question stil
     await run("ok");
     assert.match(sent[0].text, /ask me something/);
     assert.equal(lookups, 0);
-    await run("how do i unlock the next region");
+    await run("how do i unlock the next track level");
     assert.match(sent[1].text, /docs answer here/);
+    await run("give me a cookie recipe");
+    assert.match(sent[2].text, /ask me something/);
+    assert.equal(lookups, 1, "an off-topic question gets the nudge, not an answer");
   } finally {
     respond.lookupAnswer = origLookup;
     chat.getChatReply = origChat;
@@ -403,7 +406,7 @@ test("/orry ask uses the resolved program in an allowed general fallback", async
   };
   try {
     await commands.askCommand({
-      command: { text: "what is the rule", user_id: "U1", channel_id: "C-GROUNDED" },
+      command: { text: "what is the grant rule", user_id: "U1", channel_id: "C-GROUNDED" },
       ack: async () => {},
       respond: async (payload: any) => sent.push(payload),
     });

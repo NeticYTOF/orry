@@ -54,19 +54,56 @@ test("a classifier that is down is silence unless the message is addressed and q
   }
 });
 
-test("an addressed question-shaped message is answered without a program verdict; ambient is not", async () => {
+test("an addressed question-shaped message is answered only when topical, and ambient is not", async () => {
   const offTopic = { verdict: intent.OFF_TOPIC, directedAtHuman: false };
   const recipe = "give me a chocolate chip cookie recipe";
-  const addressed = await engagement.classify({ message: recipe, program: null, role: "main", addressed: true });
-  assert.equal(addressed.engage, true);
-  assert.equal(addressed.intent, "addressed_general_request");
-  assert.equal(addressed.source, "shape");
-  assert.equal((await gate(recipe, "main", true, offTopic)).proceed, true);
+  const grant = await engagement.classify({
+    message: "how do i get my grant code",
+    program: null,
+    role: "main",
+    addressed: true,
+  });
+  assert.equal(grant.engage, true);
+  assert.equal(grant.intent, "addressed_general_request");
+  assert.equal(grant.source, "shape");
+  assert.equal((await gate(recipe, "main", true, offTopic)).proceed, false);
   assert.equal((await gate(recipe, "main", false, offTopic)).proceed, false);
   assert.equal((await gate("how do i get my grant code", "main", true, offTopic)).proceed, true);
-  assert.equal((await gate("my build broke?", "main", true, offTopic)).proceed, true);
+  assert.equal((await gate("my submission broke?", "main", true, offTopic)).proceed, true);
   assert.equal((await gate("ok", "main", true, offTopic)).proceed, false);
   assert.equal((await gate("thanks!", "main", true, offTopic)).proceed, false);
+});
+
+test("looksTopical: Loadout and Hack Club terms and the program name, not everyday questions", () => {
+  const program = { id: "acme", name: "Acme" };
+  for (const text of [
+    "how do i earn bolts",
+    "when does the next event start",
+    "what is my grant code",
+    "<@U1> what is acme?",
+  ]) {
+    assert.equal(engagement.looksTopical(text, program), true, text);
+  }
+  for (const text of [
+    "give me a cookie recipe",
+    "which language should i learn",
+    "why is the sky blue",
+    "what happened before",
+  ]) {
+    assert.equal(engagement.looksTopical(text, program), false, text);
+  }
+});
+
+test("looksTopical: the outage fallback needs an owned channel, an error and an interrogative", () => {
+  const q = "what is restoration energy?";
+  assert.equal(engagement.looksTopical(q, null, { role: "main", error: "unavailable" }), true);
+  assert.equal(engagement.looksTopical(q, null, { role: "main", error: null }), false);
+  assert.equal(engagement.looksTopical(q, null, { role: "dm", error: "unavailable" }), false);
+  assert.equal(engagement.looksTopical(q, null, { role: "none", error: "unavailable" }), false);
+  assert.equal(
+    engagement.looksTopical("give me a chocolate chip cookie recipe", null, { role: "main", error: "unavailable" }),
+    false,
+  );
 });
 
 test("looksLikeQuestion strips the mention and reads the first word or trailing mark", () => {

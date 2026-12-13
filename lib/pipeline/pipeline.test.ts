@@ -45,6 +45,7 @@ type SendArgs = {
   threadTs?: string | null;
   messageTs?: string | null;
   seedClient?: unknown;
+  isDm?: boolean;
 };
 type MatrixWant = {
   spoke?: boolean;
@@ -242,6 +243,7 @@ async function send({
   threadTs = null,
   messageTs = null,
   seedClient = null,
+  isDm = false,
 }: SendArgs) {
   seq += 1;
   const ts = messageTs || `${1000 + seq}.000`;
@@ -255,6 +257,7 @@ async function send({
     mode: addressed ? respond.ALWAYS : respond.HELP_ONLY,
     addressed,
     seedClient,
+    isDm,
   });
 }
 
@@ -613,7 +616,7 @@ test("addressed URL fetch starts before classification finishes", async () => {
     expect(
       await send({
         channel: "C_ACME_MAIN",
-        text: "check this https://example.com",
+        text: "check this https://example.com for my project",
         addressed: true,
       }),
     ).toBe(true);
@@ -623,12 +626,34 @@ test("addressed URL fetch starts before classification finishes", async () => {
   }
 });
 
-test("addressed: a cookie recipe gets a general-purpose answer", async () => {
-  expect(await send({ channel: "C_ACME_MAIN", text: "give me a chocolate chip cookie recipe", addressed: true })).toBe(
+const RECIPE = "give me a chocolate chip cookie recipe";
+
+function expectNothingHappened() {
+  expect(posts).toHaveLength(0);
+  expect(answerCalls).toHaveLength(0);
+  expect(ticketCalls).toHaveLength(0);
+  expect(handOffs).toHaveLength(0);
+}
+
+test("addressed: an off-topic question is silence", async () => {
+  // JEV calls the recipe a general request; the topical gate rejects it.
+  expect(await send({ channel: "C_ACME_MAIN", text: RECIPE, addressed: true })).toBe(false);
+  expectNothingHappened();
+});
+
+test("an off-topic question is silence in main, in a thread, in a DM, and ambient", async () => {
+  expect(await send({ channel: "C_ACME_MAIN", text: RECIPE, addressed: true })).toBe(false);
+  expect(await send({ channel: "C_ACME_MAIN", text: RECIPE, addressed: true, threadTs: "8000.000" })).toBe(false);
+  expect(await send({ channel: "D_ACME", text: RECIPE, addressed: true, isDm: true })).toBe(false);
+  expect(await send({ channel: "C_ACME_MAIN", text: RECIPE })).toBe(false);
+  expectNothingHappened();
+});
+
+test("a Loadout-style question in a DM is answered", async () => {
+  expect(await send({ channel: "D_ACME", text: "what is restoration energy?", addressed: true, isDm: true })).toBe(
     true,
   );
-  expect(postedText()).toContain("butter");
-  expect(answerCalls[0].allowWebSearch).toBe(true);
+  expect(answerCalls).toHaveLength(1);
 });
 
 test("addressed: banter that @mentions Orry is silence, not a chat reply and not 'couldn't verify'", async () => {
@@ -660,14 +685,16 @@ test("addressed: a classifier outage still answers a question, and is silent on 
   expect(answerCalls).toHaveLength(0);
   expect(await send({ channel: "C_ACME_MAIN", text: "what is restoration energy?", addressed: true })).toBe(true);
   expect(answerCalls).toHaveLength(1);
+  expect(await send({ channel: "C_ACME_MAIN", text: RECIPE, addressed: true })).toBe(false);
+  expect(answerCalls).toHaveLength(1);
 });
 
-test("addressed, JEV off: a mention asking for a recipe answers", async () => {
+test("addressed, JEV off: a mention asking for a recipe is silence; a grant code question answers", async () => {
   jevMode = "off";
   legacyMode = "offtopic";
-  const text = "give me a chocolate chip cookie recipe";
-  expect(await send({ channel: "C_ACME_MAIN", text, addressed: true })).toBe(true);
-  expect(postedText()).toMatch(/bake at 180C/);
+  expect(await send({ channel: "C_ACME_MAIN", text: RECIPE, addressed: true })).toBe(false);
+  expectNothingHappened();
+  expect(await send({ channel: "C_ACME_MAIN", text: "how do i get my grant code", addressed: true })).toBe(true);
   expect(jevCalls).toHaveLength(0);
 });
 

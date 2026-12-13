@@ -383,7 +383,7 @@ test("respond streams the answer into the placeholder instead of waiting for all
       channel: "C1",
       threadTs: "t-stream",
       userId: "U-stream",
-      question: "orry, give me a chocolate chip cookie recipe",
+      question: "orry, give me a hackatime recipe",
       mode: respond.ALWAYS,
     });
 
