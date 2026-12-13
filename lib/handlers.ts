@@ -414,101 +414,8 @@ async function postCrisisReply({
   }
 }
 
-// Opens the sensitive-escalation ticket when allowed; a failure is logged and leaves no ticket.
-async function escalateToTicket({
-  event,
-  client,
-  prog,
-  workspaceId,
-  threadTs,
-  question,
-  allowTicket,
-}: {
-  event: HandlerEvent;
-  client: SlackClient;
-  prog: Program;
-  workspaceId: string | null;
-  threadTs: string;
-  question: string;
-  allowTicket: boolean;
-}): Promise<unknown> {
-  let ticket = null;
-  try {
-    if (allowTicket) {
-      ticket = await require("./tickets").escalateTicket({
-        program: prog,
-        channel: event.channel,
-        threadTs,
-        requesterId: event.user,
-        question,
-        client,
-        workspaceId,
-      });
-    }
-  } catch (e: unknown) {
-    log.warn("handlers", `sensitive escalation ticket failed: ${errorMessage(e)}`);
-  }
-  return ticket;
-}
-
-// A ticket exists: self-harm still gets the crisis reply, and the event is logged as silent.
-async function closeTicketedEscalation({
-  client,
-  prog,
-  event,
-  threadTs,
-  selfHarm,
-}: {
-  client: SlackClient;
-  prog: Program;
-  event: HandlerEvent;
-  threadTs: string;
-  selfHarm: boolean;
-}): Promise<void> {
-  const elig = require("./eligibility");
-  if (selfHarm) await postCrisisReply({ client, prog, event, threadTs });
-  db.recordMetric("silent", null, `eligibility:${selfHarm ? elig.SELF_HARM : "sensitive_escalation"}`, prog.id);
-}
-
-// Pings a helper about the thread; a failed ping is logged and yields no helper.
-async function handOffQuietly({
-  client,
-  prog,
-  event,
-  threadTs,
-  question,
-  workspaceId,
-}: {
-  client: SlackClient;
-  prog: Program;
-  event: HandlerEvent;
-  threadTs: string;
-  question: string;
-  workspaceId: string | null;
-}): Promise<unknown> {
-  let helper = null;
-  try {
-    helper = await require("./tickets").handOffToHelper({
-      client,
-      program: prog,
-      channel: event.channel,
-      threadTs,
-      question,
-      requesterId: event.user,
-      workspaceId,
-    });
-  } catch (e: unknown) {
-    log.warn("handlers", `sensitive escalation helper ping failed: ${errorMessage(e)}`);
-  }
-  return helper;
-}
-
-// Picks the refusal wording; a helper ping switches to the "pinged" variant.
-function refusalTextFor(question: string, helper: unknown, prog: Program): string {
-  const refusal = require("./refusalReply");
-  const reason = refusal.refusalReason(question);
-  return helper ? refusal.pingedRefusalText(reason, { program: prog }) : refusal.refusalText(reason, { program: prog });
-}
+// Sensitive questions are not guessed at. Orry says so plainly and promises nothing else.
+const SENSITIVE_REPLY = "That one needs a person to decide, and I won't guess at it.";
 
 // Sends the refusal in-thread, logs it without the sensitive text, and records it as a fallback.
 async function sendSensitiveRefusal({
@@ -538,26 +445,25 @@ async function sendSensitiveRefusal({
   db.recordMetric("fallback", null, "sensitive_unticketed", prog.id);
 }
 
-// No ticket: self-harm gets the crisis reply, unaddressed messages stay silent, the rest get a refusal.
-async function answerUnticketed({
+// Self-harm gets the crisis reply, unaddressed messages stay silent, the rest get the plain refusal.
+async function answerSensitive({
+  event,
   client,
   prog,
-  event,
   threadTs,
   question,
   addressed,
-  selfHarm,
-  helper,
 }: {
+  event: HandlerEvent;
   client: SlackClient;
   prog: Program;
-  event: HandlerEvent;
   threadTs: string;
   question: string;
   addressed: boolean;
-  selfHarm: boolean;
-  helper: unknown;
 }): Promise<void> {
+  db.recordGap(question, event.user, event.channel, threadTs, prog.id);
+  const elig = require("./eligibility");
+  const selfHarm = elig.selfHarmHit(question) || elig.selfHarmHit(event.text || "");
   if (selfHarm) {
     await postCrisisReply({ client, prog, event, threadTs });
     return;
@@ -566,39 +472,7 @@ async function answerUnticketed({
     db.recordMetric("silent", null, "eligibility:sensitive_escalation", prog.id);
     return;
   }
-  const text = refusalTextFor(question, helper, prog);
-  await sendSensitiveRefusal({ client, prog, event, threadTs, text });
-}
-
-async function escalateSensitive({
-  event,
-  client,
-  prog,
-  workspaceId,
-  threadTs,
-  question,
-  addressed,
-  allowTicket = true,
-}: {
-  event: HandlerEvent;
-  client: SlackClient;
-  prog: Program;
-  workspaceId: string | null;
-  threadTs: string;
-  question: string;
-  addressed: boolean;
-  allowTicket?: boolean;
-}): Promise<void> {
-  db.recordGap(question, event.user, event.channel, threadTs, prog.id);
-  const ticket = await escalateToTicket({ event, client, prog, workspaceId, threadTs, question, allowTicket });
-  const elig = require("./eligibility");
-  const selfHarm = elig.selfHarmHit(question) || elig.selfHarmHit(event.text || "");
-  if (ticket) {
-    await closeTicketedEscalation({ client, prog, event, threadTs, selfHarm });
-    return;
-  }
-  const helper = await handOffQuietly({ client, prog, event, threadTs, question, workspaceId });
-  await answerUnticketed({ client, prog, event, threadTs, question, addressed, selfHarm, helper });
+  await sendSensitiveRefusal({ client, prog, event, threadTs, text: SENSITIVE_REPLY });
 }
 
 function threadRequiresMention(prog: Program | null): boolean {
@@ -1246,11 +1120,10 @@ async function onMessage({ event, client, body }: HandlerArgs): Promise<void> {
     }
     if (elig === "escalate") {
       if (!db.claimMessage(event.ts, event.channel)) return;
-      await escalateSensitive({
+      await answerSensitive({
         event,
         client,
         prog,
-        workspaceId,
         threadTs: event.thread_ts || event.ts,
         question,
         addressed: pinged || named || isDm,
@@ -1476,15 +1349,13 @@ async function onAppMention({ event, client, body }: HandlerArgs): Promise<void>
   });
   if (eligibility === "stop") return;
   if (eligibility === "escalate") {
-    await escalateSensitive({
+    await answerSensitive({
       event,
       client,
       prog,
-      workspaceId,
       threadTs,
       question,
       addressed: true,
-      allowTicket: !mentionedOutside,
     });
     return;
   }

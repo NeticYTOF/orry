@@ -222,7 +222,7 @@ function programGuardrail(
   }
 
   const redirect = inHelpChannel
-    ? `Say you're not sure — a helper in this channel will pick it up. Don't tell them to go to ${helpChan}, they're already here.`
+    ? `Say plainly that you can't confirm it from the docs. Don't tell them to go to ${helpChan}, they're already here.`
     : `Say you're not sure and point them at ${helpChan}.`;
 
   return [
@@ -279,7 +279,7 @@ function systemPrompt(
     `- If the documentation supports any part of the question, answer only those supported parts. Use complete factual sentences that make sense on their own; never use fragments like \"four!\" or \"the others.\" For a compound question, put each supported part in a separate factual sentence. Keep every fact attached to the subject the docs describe; a rule about project work does not automatically apply to a modifier. Put a passage citation like [E1] at the end of every factual sentence, using only the IDs printed in the documentation. A citation must support the whole sentence; keep a number attached to its exact documented subject and meaning. After ANSWER, add \"UNRESOLVED: NONE\" if all parts are answered, or list only the unanswered parts there. Never invent an answer to an unresolved part or promise approval.`,
     `- Output format:\nSOURCE: section name from docs without ### prefix\nANSWER: your short, casual answer in your voice, with passage citations\nUNRESOLVED: NONE or the unanswered parts\nOutput only these fields. Never include reasoning, planning, or placeholders.`,
     `- If the documentation does not clearly cover the question, reply with exactly: ${NONE_MARKER}`,
-    "- Never guess, speculate, or use outside knowledge. A helper will follow up on anything the docs don't cover.",
+    "- Never guess, speculate, or use outside knowledge. If the docs don't cover it, say plainly that you cannot confirm it from the docs.",
     timelineAuthorityRule(NONE_MARKER, "covered", program),
     "- Match by meaning, not exact wording. Someone can ask a documented question in completely different words — slang, typos, reordered, whatever — and it still counts as a match. 'Strict' means don't answer a genuinely different topic, it does NOT mean the phrasing has to resemble the docs.",
     "- Explain the relevant rule naturally and precisely. Preserve official terms, numbers, exceptions, and policy strength. Use the documentation's wording when it is clearest; do not force novelty or rephrase just to make repeated answers different.",

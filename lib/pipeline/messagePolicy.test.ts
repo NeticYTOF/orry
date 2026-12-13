@@ -77,7 +77,7 @@ test("a ping gets the model's answer even when the docs don't cover it", () => {
   const base = { settings, addressed: true, kind: "program", grounded: false, hasAnswer: true };
   assert.equal(finalAction({ ...base, role: "main" }), "reply_chat");
   assert.equal(finalAction({ ...base, role: "dm" }), "reply_chat");
-  assert.equal(finalAction({ ...base, role: "help" }), "escalate_and_reply_chat");
+  assert.equal(finalAction({ ...base, role: "help" }), "reply_chat");
   assert.equal(finalAction({ ...base, role: "help", settings: { ...settings, escalateUnknown: false } }), "reply_chat");
 });
 
@@ -98,7 +98,7 @@ test("an ungrounded ambient program question in main stays quiet by default", ()
   // quiet outcome is all that is left, and the action name says so.
   const base = { settings, addressed: false, kind: "program", grounded: false, hasAnswer: true };
   assert.equal(finalAction({ ...base, role: "main" }), "silence_ambient");
-  assert.equal(finalAction({ ...base, role: "help" }), "escalate_and_uncertain");
+  assert.equal(finalAction({ ...base, role: "help" }), "silence_ambient");
 });
 
 test("ambientUncertainReply chooses the quiet outcome (default) or a public reply", () => {
@@ -112,19 +112,21 @@ test("ambientUncertainReply chooses the quiet outcome (default) or a public repl
   assert.equal(finalAction({ ...base, settings: { ...settings, ambientUncertainReply: 3 } }), "silence_ambient");
 });
 
-test("the ambient setting does not change addressed or help-channel decisions", () => {
+test("the ambient setting does not change addressed decisions, and a help channel follows it like main", () => {
   const replyMode = { ...settings, ambientUncertainReply: "reply" };
   const silentMode = { ...settings, ambientUncertainReply: "silent" };
   const addressed = { addressed: true, kind: "program", grounded: false, hasAnswer: false, role: "main" };
   assert.equal(finalAction({ ...addressed, settings: silentMode }), "uncertain");
   assert.equal(finalAction({ ...addressed, settings: replyMode }), "uncertain");
   const help = { addressed: false, kind: "program", grounded: false, hasAnswer: true, role: "help" };
-  assert.equal(finalAction({ ...help, settings: silentMode }), "escalate_and_uncertain");
+  assert.equal(finalAction({ ...help, settings: silentMode }), "silence_ambient");
+  assert.equal(finalAction({ ...help, settings: replyMode }), "uncertain");
 });
 
-test("an unaddressed unanswered help request gets both a helper handoff and a visible response", () => {
+test("an unaddressed unanswered help request answers exactly like main: quiet", () => {
   const base = { settings, addressed: false, kind: "program", grounded: false, hasAnswer: false };
-  assert.equal(finalAction({ ...base, role: "help" }), "escalate_and_uncertain");
+  assert.equal(finalAction({ ...base, role: "help" }), "silence_ambient");
+  assert.equal(finalAction({ ...base, role: "help" }), finalAction({ ...base, role: "main" }));
 });
 
 test("ungrounded chatter is still silenced, not answered", () => {

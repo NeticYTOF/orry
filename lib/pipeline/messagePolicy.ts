@@ -8,8 +8,6 @@ interface EngagementSettings {
   mentionReplies?: boolean;
   generalMentionChat?: boolean;
   ambientProgramReplies?: boolean;
-  escalateUnknown?: boolean;
-  helperEscalationEnabled?: boolean;
   // What an unaddressed, ungrounded program question gets in a main channel.
   ambientUncertainReply?: string;
 }
@@ -28,15 +26,7 @@ interface PlanOptions {
   engagement?: EngagementResult | null;
 }
 type MessageKind = "program" | "general";
-type FinalAction =
-  | "reply"
-  | "reply_chat"
-  | "uncertain"
-  | "silence_ambient"
-  | "escalate"
-  | "escalate_and_uncertain"
-  | "escalate_and_reply_chat"
-  | "silence";
+type FinalAction = "reply" | "reply_chat" | "uncertain" | "silence_ambient" | "silence";
 interface FinalActionOptions {
   role: ChannelRole;
   settings?: EngagementSettings | null;
@@ -127,7 +117,7 @@ function finalAction({
   requireGrounded = false,
 }: FinalActionOptions): FinalAction {
   if (grounded) return "reply";
-  if (noEscalate && !addressed && role !== "help") return "silence";
+  if (noEscalate && !addressed) return "silence";
 
   if (kind === "general" && hasAnswer && !unclear) return "reply_chat";
 
@@ -135,20 +125,9 @@ function finalAction({
 
   if (role === "dm") return talk ? "reply_chat" : "uncertain";
 
-  if (role === "help") {
-    const s = settings || {};
-    if (s.escalateUnknown !== false) {
-      if (talk) return "escalate_and_reply_chat";
-      return "escalate_and_uncertain";
-    }
-    if (talk) return "reply_chat";
-    return addressed ? "uncertain" : "silence";
-  }
-
   const s = settings || {};
-  if (talk) return s.helperEscalationEnabled ? "escalate_and_reply_chat" : "reply_chat";
-  if (addressed) return s.helperEscalationEnabled ? "escalate_and_uncertain" : "uncertain";
-  if (s.helperEscalationEnabled) return "escalate";
+  if (talk) return "reply_chat";
+  if (addressed) return "uncertain";
   // A program question the corpus cannot answer, asked in a busy main channel
   // nobody addressed the bot in. It stays quiet and Orry adds no reaction; the
   // only choice the setting offers is that quiet, or the public "not confirmed

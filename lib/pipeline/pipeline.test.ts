@@ -671,14 +671,21 @@ test("help: a known question opens a ticket and gets the grounded reply; ticket 
   expect(handOffs).toHaveLength(0);
 });
 
-test("help: an unknown personal question opens a ticket and hands to a helper without hallucinating", async () => {
-  expect(await send({ channel: "C_ACME_HELP", text: "how do i get my personal grant code?" })).toBe(true);
+test("help: an unaddressed unknown personal question stays silent, hands to no helper, never hallucinates", async () => {
+  expect(await send({ channel: "C_ACME_HELP", text: "how do i get my personal grant code?" })).toBe(false);
   expect(ticketCalls).toHaveLength(1);
-  expect(handOffs).toHaveLength(1);
-  expect(handOffs[0].requesterId).toMatch(/^U_REQ_/);
+  expect(handOffs).toHaveLength(0);
+  expect(posts).toHaveLength(0);
+});
+
+test("help: an addressed unknown personal question declines out loud and hands to no helper", async () => {
+  expect(await send({ channel: "C_ACME_HELP", text: "how do i get my personal grant code?", addressed: true })).toBe(
+    true,
+  );
+  expect(handOffs).toHaveLength(0);
   expect(posts).toHaveLength(1);
-  expect(posts[0].text).toMatch(/couldn't verify|can't confirm|helper/i);
   expect(posts[0].text).not.toMatch(/your personal grant code is/i);
+  expect(posts[0].text).not.toMatch(/flagged it for a helper|pinged a helper/i);
 });
 
 test("help: chatter creates no ticket and pings nobody", async () => {
@@ -690,18 +697,18 @@ test("help: chatter creates no ticket and pings nobody", async () => {
   expect(posts).toHaveLength(0);
 });
 
-test("help: classifier outage preserves the support path (ticket + helper)", async () => {
+test("help: classifier outage still opens the support ticket but pings no helper", async () => {
   jevMode = "error";
   await send({ channel: "C_ACME_HELP", text: "how do i get my personal grant code?" });
   expect(ticketCalls).toHaveLength(1);
-  expect(handOffs).toHaveLength(1);
+  expect(handOffs).toHaveLength(0);
 });
 
 test("help: 'how do i do this' with no referent never fabricates", async () => {
   jevMode = "error";
   await send({ channel: "C_ACME_HELP", text: "how do i do this" });
   expect(posts).toHaveLength(0);
-  expect(handOffs).toHaveLength(1);
+  expect(handOffs).toHaveLength(0);
 });
 
 test("help: a thread reply does not open a second ticket", async () => {
@@ -756,12 +763,12 @@ const MATRIX: Array<[string, TestRecord, string, string, boolean, MatrixWant]> =
     { spoke: false, answer: 0 },
   ],
   [
-    "main escalation on: ambient unknown hands to helper",
+    "main helperEscalationEnabled no longer does anything: ambient unknown stays quiet, no handoff",
     { main: { helperEscalationEnabled: true } },
     "C_ACME_MAIN",
     "does the hardware grant cover shipping?",
     false,
-    { spoke: true, handoff: 1 },
+    { spoke: false, handoff: 0 },
   ],
   [
     "help disabled: silent",
@@ -772,12 +779,12 @@ const MATRIX: Array<[string, TestRecord, string, string, boolean, MatrixWant]> =
     { spoke: false, ticket: 0, handoff: 0 },
   ],
   [
-    "help AI off: no model call, ticket + helper",
+    "help AI off: no model call, ticket, no helper ping",
     { help: { aiReplies: false } },
     "C_ACME_HELP",
     "my submission got rejected, how do i resubmit?",
     false,
-    { answer: 0, ticket: 1, handoff: 1 },
+    { answer: 0, ticket: 1, handoff: 0 },
   ],
   [
     "help escalate off: unknown stays silent, ticket still recorded",
@@ -788,12 +795,12 @@ const MATRIX: Array<[string, TestRecord, string, string, boolean, MatrixWant]> =
     { spoke: false, ticket: 1, handoff: 0 },
   ],
   [
-    "help escalate on: unknown handed off",
+    "help escalate on: unknown is no longer handed off",
     {},
     "C_ACME_HELP",
     "how do i get my personal grant code?",
     false,
-    { ticket: 1, handoff: 1 },
+    { spoke: false, ticket: 1, handoff: 0 },
   ],
 ];
 
@@ -821,8 +828,9 @@ test("paused program: silent in main and help, even when addressed", async () =>
 test("sandbox program runs the same pipeline as live", async () => {
   configure({ acme: { status: "sandbox" } });
   expect(await send({ channel: "C_ACME_MAIN", text: "what is restoration energy?" })).toBe(true);
-  expect(await send({ channel: "C_ACME_HELP", text: "how do i get my personal grant code?" })).toBe(true);
-  expect(handOffs).toHaveLength(1);
+  expect(await send({ channel: "C_ACME_HELP", text: "how do i get my personal grant code?" })).toBe(false);
+  expect(ticketCalls).toHaveLength(1);
+  expect(handOffs).toHaveLength(0);
 });
 
 test("organizer channel: never volunteers, answers when addressed, files no tickets", async () => {
