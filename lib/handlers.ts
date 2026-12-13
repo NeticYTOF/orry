@@ -290,16 +290,10 @@ async function handleImage({ event, client, imageFile, program = null }: ImageAr
       context.getThreadContext(threadTs),
       config.slack.botToken,
       docs,
-      Boolean(
-        program?.requireGroundedAnswer ||
-        (process.env.ORRY_REQUIRE_GROUNDED_ANSWER ?? process.env.RIVET_REQUIRE_GROUNDED_ANSWER) === "1",
-      ),
+      Boolean(program?.requireGroundedAnswer || configModule.requireGroundedAnswer()),
     );
 
-    const requiresGrounding = Boolean(
-      program?.requireGroundedAnswer ||
-      (process.env.ORRY_REQUIRE_GROUNDED_ANSWER ?? process.env.RIVET_REQUIRE_GROUNDED_ANSWER) === "1",
-    );
+    const requiresGrounding = Boolean(program?.requireGroundedAnswer || configModule.requireGroundedAnswer());
     const groundedReply = reply && requiresGrounding ? vision.groundedImageReply(reply, question, docs) : reply;
     if (reply && requiresGrounding && !groundedReply) {
       db.recordMetric("silent", null, "vision_ungrounded", program?.id || null);

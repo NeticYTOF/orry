@@ -236,9 +236,7 @@ async function askCommand({ command, ack, respond: sendEphemeral }: CommandArgs)
     return;
   }
 
-  const requireGrounded =
-    (process.env.ORRY_REQUIRE_GROUNDED_ANSWER ?? process.env.RIVET_REQUIRE_GROUNDED_ANSWER) === "1" ||
-    Boolean(askProgram?.requireGroundedAnswer);
+  const requireGrounded = configModule.requireGroundedAnswer() || Boolean(askProgram?.requireGroundedAnswer);
   try {
     const result = askProgram
       ? await lookupAnswer(question, "", askProgram, command.channel_id as string, { skipCache: requireGrounded })
