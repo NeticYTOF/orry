@@ -320,7 +320,7 @@ test("/orry ask parity — docs hit answers ephemerally, miss chats, error falls
     respond.lookupAnswer = async () => null;
     chat.getChatReply = async () => "chat reply here";
     await commands.askCommand({
-      command: { text: "hey orry", user_id: "U1", channel_id: "C1" },
+      command: { text: "what should i build", user_id: "U1", channel_id: "C1" },
       ack: async () => {},
       respond: sendEphemeral,
     });
@@ -331,11 +331,48 @@ test("/orry ask parity — docs hit answers ephemerally, miss chats, error falls
       throw new Error("boom");
     };
     await commands.askCommand({
-      command: { text: "anything", user_id: "U1", channel_id: "C1" },
+      command: { text: "what is anything", user_id: "U1", channel_id: "C1" },
       ack: async () => {},
       respond: sendEphemeral,
     });
     assert.match(sent[0].text, /having trouble thinking/);
+  } finally {
+    respond.lookupAnswer = origLookup;
+    chat.getChatReply = origChat;
+    config.slack.faqChannels = savedFaq;
+  }
+});
+
+test("/orry ok gets the nudge and never reaches the answer path; a question still answers", async () => {
+  const respond = require("./respond");
+  const chat = require("./chat");
+  const origLookup = respond.lookupAnswer;
+  const origChat = chat.getChatReply;
+  const { config } = require("./config");
+  const savedFaq = config.slack.faqChannels;
+  config.slack.faqChannels = [...(savedFaq || []), "C1"];
+  const sent: any[] = [];
+  let lookups = 0;
+  respond.lookupAnswer = async () => {
+    lookups += 1;
+    return { source: "Docs", answer: "docs answer here" };
+  };
+  chat.getChatReply = async () => {
+    lookups += 1;
+    return "chat";
+  };
+  try {
+    const run = (text: string) =>
+      commands.askCommand({
+        command: { text, user_id: "U1", channel_id: "C1" },
+        ack: async () => {},
+        respond: async (m: any) => sent.push(m),
+      });
+    await run("ok");
+    assert.match(sent[0].text, /ask me something/);
+    assert.equal(lookups, 0);
+    await run("how do i unlock the next region");
+    assert.match(sent[1].text, /docs answer here/);
   } finally {
     respond.lookupAnswer = origLookup;
     chat.getChatReply = origChat;
@@ -392,7 +429,7 @@ test("/orry ask help resolves a program with the workspace identity", async () =
   };
   try {
     await commands.askCommand({
-      command: { text: "help", user_id: "U1", channel_id: "C-COLLIDING", team_id: "T-HELP-OWNER" },
+      command: { text: "how do i get help", user_id: "U1", channel_id: "C-COLLIDING", team_id: "T-HELP-OWNER" },
       ack: async () => {},
       respond: async (payload: any) => sent.push(payload),
     });

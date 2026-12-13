@@ -7,6 +7,7 @@ import learn = require("./learn");
 import teachThread = require("./teachThread");
 import home = require("./home");
 import report = require("./report");
+import engagement = require("./pipeline/engagement");
 import db = require("./db");
 import log = require("./log");
 import brand = require("./brand");
@@ -225,7 +226,7 @@ async function askCommand({ command, ack, respond: sendEphemeral }: CommandArgs)
   await ack();
 
   const question = (command.text || "").trim();
-  if (!question) {
+  if (!question || !engagement.looksLikeQuestion(question)) {
     await sendEphemeral({
       response_type: "ephemeral",
       text: `ask me something! e.g. \`${brand.cmd()} how do i unlock the next region\``,

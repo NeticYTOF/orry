@@ -40,14 +40,37 @@ test("an addressed or ambient program question is still answered", async () => {
   assert.equal((await gate("how do i submit my project", "dm", true, question)).proceed, true);
 });
 
-test("a classifier that is down means silence, addressed or not", async () => {
+test("a classifier that is down is silence unless the message is addressed and question-shaped", async () => {
   for (const [role, addressed] of [
-    ["main", true],
     ["main", false],
     ["help", false],
-    ["dm", true],
   ] as const) {
     const plan = await gate("how do i submit my project", role, addressed, null);
     assert.equal(plan.proceed, false, `${role} addressed=${addressed}`);
   }
+  for (const role of ["main", "help", "dm"]) {
+    assert.equal((await gate("how do i submit my project", role, true, null)).proceed, true, role);
+    assert.equal((await gate("ok", role, true, null)).proceed, false, role);
+  }
+});
+
+test("an addressed question-shaped message is answered without a program verdict; ambient is not", async () => {
+  const offTopic = { verdict: intent.OFF_TOPIC, directedAtHuman: false };
+  const recipe = "give me a chocolate chip cookie recipe";
+  const addressed = await engagement.classify({ message: recipe, program: null, role: "main", addressed: true });
+  assert.equal(addressed.engage, true);
+  assert.equal(addressed.intent, "addressed_general_request");
+  assert.equal(addressed.source, "shape");
+  assert.equal((await gate(recipe, "main", true, offTopic)).proceed, true);
+  assert.equal((await gate(recipe, "main", false, offTopic)).proceed, false);
+  assert.equal((await gate("how do i get my grant code", "main", true, offTopic)).proceed, true);
+  assert.equal((await gate("my build broke?", "main", true, offTopic)).proceed, true);
+  assert.equal((await gate("ok", "main", true, offTopic)).proceed, false);
+  assert.equal((await gate("thanks!", "main", true, offTopic)).proceed, false);
+});
+
+test("looksLikeQuestion strips the mention and reads the first word or trailing mark", () => {
+  assert.equal(engagement.looksLikeQuestion("<@U1> is there a deadline"), true);
+  assert.equal(engagement.looksLikeQuestion("<@U1> ok"), false);
+  assert.equal(engagement.looksLikeQuestion(""), false);
 });

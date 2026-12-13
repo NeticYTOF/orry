@@ -42,6 +42,52 @@ function isIdentityQuestion(text: string) {
   return false;
 }
 
+const QUESTION_WORDS = new Set([
+  "who",
+  "what",
+  "when",
+  "where",
+  "why",
+  "how",
+  "can",
+  "does",
+  "is",
+  "are",
+  "should",
+  "could",
+  "would",
+  "will",
+  "do",
+  "you",
+  "your",
+  // Imperative requests ("give me a recipe"). Not in the original question-word
+  // list, but without them the recipe case that motivated the shape test has
+  // neither a question mark nor a question word and stays silent.
+  "give",
+  "tell",
+  "show",
+  "explain",
+  "list",
+  "recommend",
+  "suggest",
+  "describe",
+  "find",
+]);
+
+// A message is question-shaped when it ends in a question mark or opens with a
+// question word. Deliberately dumb and local: it exists so that spotting a
+// question never depends on a classifier being up.
+function looksLikeQuestion(text: string) {
+  const t = String(text || "")
+    .replace(/^<@[^>]+>\s*/, "")
+    .trim()
+    .toLowerCase();
+  if (!t) return false;
+  if (t.endsWith("?")) return true;
+  const first = t.split(/\s+/)[0].replace(/[^a-z]/g, "");
+  return QUESTION_WORDS.has(first);
+}
+
 function isProgramPeopleQuestion(text: string) {
   return /\bwho\b[^.!?\n]{0,60}\b(?:org(?:anizers?|anisation|anization)?|organis(?:er|ers|e|es|ing)|organizes?|leads?|runs?|behind|made|built|created)\b/i.test(
     String(text || "")
@@ -133,7 +179,25 @@ interface ClassifyOptions extends EngagementContext {
   role: ChannelRole;
 }
 
-async function classify({
+// The shape test is a floor under the classifiers, not a replacement for them:
+// an addressed question the classifiers engage on keeps their intent (a program
+// question must stay `support_question` so it is grounded and ticketed), and one
+// they decline or fail on is still recognised as a question. A classifier that
+// positively says two humans are talking to each other is respected.
+async function classify(options: ClassifyOptions) {
+  const decision = await classifyWithModels(options);
+  if (
+    !decision.engage &&
+    decision.intent !== "human_conversation" &&
+    options.addressed &&
+    looksLikeQuestion(options.message)
+  ) {
+    return { engage: true, intent: "addressed_general_request", error: null, source: "shape" };
+  }
+  return decision;
+}
+
+async function classifyWithModels({
   message,
   threadContext = "",
   program,
@@ -194,4 +258,4 @@ async function classify({
   return fromLegacyIntent({ message, program, userId, channel, addressed, threadMessages, recentMessages });
 }
 
-export = { conversationContextFor, classify, isIdentityQuestion, fromJev };
+export = { conversationContextFor, classify, isIdentityQuestion, looksLikeQuestion, fromJev };
