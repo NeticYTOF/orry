@@ -10,6 +10,7 @@ const { probe } = require("../probe");
 const { coverageStats, relativeTime } = require("../stats");
 const { publicSourceUrl } = require("./sourceUrl");
 const incidents = require("../incidents");
+const { ticketActorAllowed } = require("./ticketActor");
 import type { Program, ProgramSource, SlackClient, Ticket } from "../types";
 
 interface LearnedFactRow {
@@ -852,14 +853,6 @@ function ticketActionDenied(ticket: Ticket, body: TicketActionBody = {}): ApiRes
     return { error: "actor is not a helper of this program" };
   }
   return null;
-}
-
-function ticketActorAllowed(programId: string, actorId: string | null): boolean {
-  try {
-    return require("../tickets").isActorAllowed(programId, actorId, false);
-  } catch (_) {
-    return false;
-  }
 }
 
 function needProgram(programId: string): ApiResponse | null {
