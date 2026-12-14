@@ -841,3 +841,24 @@ test("a path nothing serves is the plain 404, including the prefixes the dispatc
     assert.equal(await res.text(), "not found", path);
   }
 });
+
+test("the gap move route changes the kind of the row the dashboard names", async () => {
+  const serve = require("./serve");
+  const auth = require("./auth");
+  const adminHeaders = { Cookie: `${auth.COOKIE_NAME}=${auth.signSession("admin", "Admin", "admin")}` };
+  db.recordGap("how do i rotate the token", "U-gap", "C-gap", "1700000000.000100");
+  const row = db.handle().query("SELECT id FROM doc_gaps WHERE question = ?").get("how do i rotate the token") as {
+    id: number;
+  };
+  assert.ok(row?.id);
+  const res = await serve.handleRequest(
+    new Request(`http://localhost/api/gaps/${row.id}`, {
+      method: "PATCH",
+      headers: adminHeaders,
+      body: JSON.stringify({ kind: "noise" }),
+    }),
+  );
+  assert.equal(res.status, 200);
+  const after = db.handle().query("SELECT kind FROM doc_gaps WHERE id = ?").get(row.id) as { kind: string };
+  assert.equal(after.kind, "noise");
+});
