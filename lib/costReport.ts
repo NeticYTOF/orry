@@ -83,4 +83,4 @@ function isCostReportDue(at = new Date()): boolean {
   return lastCostReportDay() !== dayKey(at);
 }
 
-export = { costDigestText, lastCostReportDay, markCostReportSent, isCostReportDue, COST_METRIC, DAY_MS, cents, dayKey };
+export = { costDigestText, markCostReportSent, isCostReportDue, DAY_MS, dayKey };

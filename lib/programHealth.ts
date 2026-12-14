@@ -114,4 +114,4 @@ function computeHealthScore(
   };
 }
 
-export = { computeHealthScore, SCORE_VERSION, MIN_QUESTIONS_FOR_SCORE };
+export = { computeHealthScore, SCORE_VERSION };

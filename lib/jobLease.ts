@@ -59,4 +59,4 @@ async function runOnce<T>(
   }
 }
 
-export = { acquire, release, runOnce, DEFAULT_TTL_MS };
+export = { acquire, release, runOnce };
