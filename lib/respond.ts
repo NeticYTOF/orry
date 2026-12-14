@@ -602,7 +602,7 @@ function fallbackOpener(question: string) {
 }
 
 function uncertaintyText(
-  prog: ProgramLike | null,
+  _prog: ProgramLike | null,
   {
     result = null,
     personalLore = false,

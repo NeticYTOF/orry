@@ -121,9 +121,8 @@ function cacheHit(question: string, contextPrompt: string, programId: string | n
   return hit;
 }
 
-function dateFallback(question: string, contextPrompt: string, prog: ProgramLike | string | null = null) {
+function dateFallback(question: string, _contextPrompt: string, prog: ProgramLike | string | null = null) {
   const record = typeof prog === "string" ? programs.get(prog) : prog;
-  const programId = idOf(record || prog);
   const milestones = record
     ? record.sharedSources === false
       ? record.milestones || []

@@ -32,7 +32,7 @@ function keywordContained(
   return false;
 }
 
-function tokenSetCache(questions: string[]): (q: string) => Set<string> {
+function tokenSetCache(_questions: string[]): (q: string) => Set<string> {
   const cache = new Map<string, Set<string>>();
   return (q: string) => {
     if (!cache.has(q)) cache.set(q, new Set<string>(retrieve.tokenize(q)));
