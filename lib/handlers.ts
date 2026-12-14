@@ -610,6 +610,15 @@ async function refuseUnauthorizedCommand({
   return true;
 }
 
+interface CommandRequestArgs {
+  event: HandlerEvent;
+  client: SlackClient;
+  question: string;
+  prog: Program;
+  mentionOnly: boolean;
+  claimFirst: boolean;
+}
+
 async function handleTeachRequest({
   event,
   client,
@@ -617,14 +626,7 @@ async function handleTeachRequest({
   prog,
   mentionOnly,
   claimFirst,
-}: {
-  event: HandlerEvent;
-  client: SlackClient;
-  question: string;
-  prog: Program;
-  mentionOnly: boolean;
-  claimFirst: boolean;
-}): Promise<boolean> {
+}: CommandRequestArgs): Promise<boolean> {
   if (!event.thread_ts || !teachPattern(mentionOnly).test(question)) return false;
   if (!actorRunsCommands(event.user, prog)) {
     await client.chat.postEphemeral({
@@ -701,14 +703,7 @@ async function handleSumRequest({
   prog,
   mentionOnly,
   claimFirst,
-}: {
-  event: HandlerEvent;
-  client: SlackClient;
-  question: string;
-  prog: Program;
-  mentionOnly: boolean;
-  claimFirst: boolean;
-}): Promise<boolean> {
+}: CommandRequestArgs): Promise<boolean> {
   if (!sumPattern(mentionOnly).test(question)) return false;
   if (!actorRunsCommands(event.user, prog)) {
     await client.chat.postEphemeral({
