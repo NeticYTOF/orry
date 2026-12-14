@@ -1,6 +1,7 @@
 import fs = require("node:fs");
 import path = require("node:path");
 import log = require("./log");
+import daySeries = require("./daySeries");
 
 interface Milestone {
   name: string;
@@ -40,13 +41,16 @@ function load(filePath = PROGRAM_PATH): ProgramData | null {
   }
 }
 
+// Milestone dates are read by a person, so they are named and counted in IST (UTC+05:30), the
+// same frame the analytics day and the cost digest use. A date-only milestone parses as UTC
+// midnight, which is 05:30 IST on the same date, so the day it names does not move.
 function formatDate(date: Date) {
-  return date.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
+  return date.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "Asia/Kolkata" });
 }
 
 function describeWhen(target: Date, now: Date) {
-  const startOfDay = (d: Date) => Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
-  const days = Math.round((startOfDay(target) - startOfDay(now)) / MS_PER_DAY);
+  const dayNumber = (d: Date) => Math.floor(Date.parse(`${daySeries.dayOf(d.getTime())}T00:00:00Z`) / MS_PER_DAY);
+  const days = dayNumber(target) - dayNumber(now);
 
   if (days === 0) return "today";
   if (days === 1) return "tomorrow";
