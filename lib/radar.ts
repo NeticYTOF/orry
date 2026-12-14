@@ -92,6 +92,8 @@ interface RadarResult {
 }
 
 const TYPES = [
+  // Listed so any stale-ticket signal already on the books is auto-resolved on the next
+  // pass. No detector emits it any more.
   "STALE_TICKETS",
   "ESCALATION_SPIKE",
   "FAQ_CLUSTER",
@@ -107,9 +109,6 @@ const STATUSES = ["active", "acknowledged", "resolved", "suppressed"];
 const SEVERITY_RANK = Object.fromEntries(SEVERITIES.map((s, i) => [s, i]));
 const SUPPRESS_DURATIONS_MS = { "1h": 3600000, "24h": 86400000, "7d": 7 * 86400000 };
 
-const OPEN_STATUSES = ["open", "waiting_for_helper", "assigned", "claimed", "escalated", "reopened"];
-const STALE_WARN_MS = 12 * 60 * 60 * 1000;
-const STALE_HIGH_MS = 24 * 60 * 60 * 1000;
 const ESCALATION_MIN_RECENT = 3;
 const ESCALATION_WINDOW_MS = 60 * 60 * 1000;
 const ESCALATION_BASELINE_WINDOW_MS = 6 * 60 * 60 * 1000;
@@ -363,47 +362,6 @@ function suppressSignal(
   return { ok: true, signal: row(id) };
 }
 
-function staleSeverity(oldestMs: number): string {
-  return oldestMs > STALE_HIGH_MS ? "HIGH" : "MEDIUM";
-}
-
-function fetchOpenTickets(programId: string): TicketAgeRow[] {
-  return db
-    .handle()
-    .query(
-      `SELECT id, status, created_at FROM tickets
-       WHERE program_id = ? AND status IN (${OPEN_STATUSES.map(() => "?").join(",")})`,
-    )
-    .all(programId, ...OPEN_STATUSES);
-}
-
-function decideStaleTickets(openRows: TicketAgeRow[], now: number): RadarFinding | null {
-  if (openRows.length === 0) return null;
-  const stale = openRows
-    .filter((t: TicketAgeRow) => now - t.created_at > STALE_WARN_MS)
-    .sort((a: TicketAgeRow, b: TicketAgeRow) => a.created_at - b.created_at);
-  if (stale.length === 0) return null;
-  const oldestMs = now - stale[0].created_at;
-  const hours = Math.round(oldestMs / 3600000);
-  return {
-    type: "STALE_TICKETS",
-    severity: staleSeverity(oldestMs),
-    title: `${stale.length} ticket${stale.length === 1 ? "" : "s"} waiting >12h`,
-    summary: `Oldest has waited ${hours}h.`,
-    fingerprint: "backlog",
-    evidence: {
-      count: stale.length,
-      oldestWaitMs: oldestMs,
-      sampleTicketIds: stale.slice(0, 5).map((t: TicketAgeRow) => t.id),
-      statuses: [...new Set(stale.map((t: TicketAgeRow) => t.status))],
-    },
-  };
-}
-
-function detectStaleTickets(programId: string, now: number): RadarFinding | null {
-  return decideStaleTickets(fetchOpenTickets(programId), now);
-}
-
 function escalationSeverity(ratio: number): string {
   if (ratio >= ESCALATION_CRITICAL_RATIO) return "CRITICAL";
   if (ratio >= ESCALATION_HIGH_RATIO) return "HIGH";
@@ -641,7 +599,8 @@ function evaluateProgram(programId: string): { error: string } | { signals: Arra
   if (!programId) return { error: "programId required" };
   const now = Date.now();
   const findings = [
-    detectStaleTickets(programId, now),
+    // No stale-ticket detector: a ticket being old is never a reason to notify or escalate
+    // (Aarav, 2026-12-14).
     detectEscalationSpike(programId, now),
     ...detectFaqClusters(programId),
     ...detectLowConfidenceTopics(programId, now),
@@ -705,7 +664,6 @@ export = {
   evaluateProgram,
   startRadarLoop,
   getSignal: row,
-  detectStaleTickets,
   detectEscalationSpike,
   detectFaqClusters,
   detectLowConfidenceTopics,
