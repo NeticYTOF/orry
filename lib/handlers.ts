@@ -1364,5 +1364,4 @@ export = {
   handleSumRequest,
   teachPattern,
   sumPattern,
-  checkDmRateLimit,
 };

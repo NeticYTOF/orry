@@ -261,10 +261,7 @@ export = {
   clusterQuestions,
   pairOverlap,
   proposeFaq,
-  DEFAULT_THRESHOLD,
   KEYWORD_MIN_LEN,
   KEYWORD_SIM,
   DEFAULT_SINCE_MS,
-  DEFAULT_MIN_ASKERS,
-  COVERAGE_THRESHOLD,
 };

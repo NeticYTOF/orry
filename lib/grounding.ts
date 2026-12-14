@@ -265,7 +265,6 @@ function isHedgeSentence(sentence: unknown) {
 }
 
 export = {
-  decodeJson,
   parseGroundingVerdict,
   validateClaimSupport,
   validatePassageCitations,
