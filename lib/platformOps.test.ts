@@ -111,7 +111,7 @@ test("analytics daily series is zero-filled and splits a day by who answered", (
   );
 });
 
-test("SLA flags violations, cools down notifications, suggests actions", () => {
+test("SLA flags violations and nothing else", () => {
   db.saveProgram({
     id: "sla-hwy",
     name: "S",
@@ -135,11 +135,10 @@ test("SLA flags violations, cools down notifications, suggests actions", () => {
   assert.equal(checked.violations.length, 1);
   assert.equal(checked.violations[0].rule, "unassigned");
 
-  const due = sla.dueNotifications({ programId: "sla-hwy", violations: checked.violations });
-  assert.equal(due.length, 1);
-  sla.markNotified({ programId: "sla-hwy", ticketId: id, rule: "unassigned" });
-  assert.equal(sla.dueNotifications({ programId: "sla-hwy", violations: checked.violations }).length, 0);
-  assert.match(sla.suggestAction(checked.violations[0]), /recommend/);
+  // No notify half is left to exercise: the age is reported here and acted on nowhere.
+  assert.equal("dueNotifications" in sla, false);
+  assert.equal("markNotified" in sla, false);
+  assert.equal("suggestAction" in sla, false);
 
   const off = sla.checkProgram({ programId: "an-hwy" });
   assert.equal(off.violations.length, 0);
@@ -304,31 +303,39 @@ test("SLA pins waiting_for_helper, assigned_no_response, and claimed mapping", (
   assert.equal(byId[c], "assigned_no_response");
 });
 
-test("SLA cooldown is a strict 24h per (program,ticket,rule)", () => {
-  assert.equal(sla.NOTIFY_COOLDOWN_MS, 24 * 60 * 60 * 1000);
+test("an old unresolved ticket is not escalated, not notified and keeps its owner", async () => {
+  const sent: unknown[] = [];
+  const client = {
+    chat: {
+      postMessage: async (args: unknown) => {
+        sent.push(args);
+        return { ok: true, ts: "1" };
+      },
+    },
+  };
   db.saveProgram({
-    id: "csla-cd",
+    id: "csla-age",
     name: "S",
-    helpChannel: "C-csla-cd",
-    channels: ["C-csla-cd"],
-    sla: { unassignedMs: 60000 },
+    helpChannel: "C-csla-age",
+    channels: ["C-csla-age"],
+    sla: { unassignedMs: 60000, notifyChannel: "C-csla-age" },
   });
   programs.invalidate();
-  const id = charSlaTicket("csla-cd", "csla-cd-1", 3600000, "open");
-  const violations = sla.checkProgram({ programId: "csla-cd" }).violations;
-  assert.equal(violations.length, 1);
-  const t0 = Date.now();
-  sla.markNotified({ programId: "csla-cd", ticketId: id, rule: "unassigned", now: t0 });
-  assert.deepEqual(sla.dueNotifications({ programId: "csla-cd", violations, now: t0 + sla.NOTIFY_COOLDOWN_MS }), []);
-  assert.equal(
-    sla.dueNotifications({ programId: "csla-cd", violations, now: t0 + sla.NOTIFY_COOLDOWN_MS + 1 }).length,
-    1,
-  );
-  assert.equal(
-    sla.dueNotifications({ programId: "csla-cd", violations: [{ ticketId: id, rule: "waiting_for_helper" }], now: t0 })
-      .length,
-    1,
-  );
+  const id = charSlaTicket("csla-age", "csla-age-1", 100 * 3600000, "open");
+  db.handle().query("UPDATE tickets SET assignee_id = ? WHERE id = ?").run("U-OWNER", id);
+
+  const before = db.getTicket(id);
+  assert.equal(before.status, "open");
+  assert.equal(before.assignee_id, "U-OWNER");
+
+  await sla.runSweepOnce();
+
+  const after = db.getTicket(id);
+  assert.equal(sent.length, 0, "an old ticket posts nothing to Slack");
+  assert.equal(after.status, "open", "an old ticket does not escalate");
+  assert.equal(after.assignee_id, "U-OWNER", "an old ticket keeps its owner");
+  const checked = sla.checkProgram({ programId: "csla-age" });
+  assert.equal(checked.violations.length, 1, "the age is still visible to the read-only check");
 });
 
 test("SLA loop guards; checkProgram handles every program", () => {

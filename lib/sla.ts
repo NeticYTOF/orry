@@ -1,5 +1,4 @@
 import db = require("./db");
-import audit = require("./audit");
 
 interface DbRow {
   id?: number;
@@ -32,12 +31,10 @@ interface Violation {
   thresholdMs: number;
 }
 
-const NOTIFY_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 const SLA_OPEN_STATUSES = ["open", "waiting_for_helper", "assigned", "claimed", "escalated", "reopened"];
 const SLA_ASSIGNED_STATUSES = ["assigned", "claimed", "escalated", "reopened"];
 const SLA_LOOP_DEFAULT_MIN = 15;
 const SLA_LEASE_NAME = "sla-check";
-const SLA_DIGEST_PREVIEW_LINES = 5;
 
 function errorMessage(error: unknown): string {
   if (error && typeof error === "object" && "message" in error) return String((error as { message?: unknown }).message);
@@ -87,6 +84,8 @@ function violationForTicket(ticket: SlaTicket, t: Thresholds, now: number): Viol
   return null;
 }
 
+// Read-only: which tickets are past a program's thresholds, for the dashboard to show.
+// Nothing acts on this answer any more (see startSlaLoop).
 function checkProgram({ programId, now = Date.now() }: { programId?: string; now?: number } = {}):
   { error: string } | { violations: Violation[]; notifyChannel: string | null } {
   if (!programId) return { error: "programId required" };
@@ -99,110 +98,47 @@ function checkProgram({ programId, now = Date.now() }: { programId?: string; now
   return { violations, notifyChannel: t.sla_notify_channel || null };
 }
 
-function dueNotifications({
-  programId,
-  violations,
-  now = Date.now(),
-  cooldownMs = NOTIFY_COOLDOWN_MS,
-}: { programId?: string; violations?: Violation[]; now?: number; cooldownMs?: number } = {}): Violation[] {
-  const due = [];
-  for (const v of violations || []) {
-    const last = db
-      .handle()
-      .query("SELECT sent_at FROM sla_notifications WHERE program_id = ? AND ticket_id = ? AND rule = ?")
-      .get(programId, v.ticketId, v.rule) as { sent_at: number } | null;
-    if (!last || now - last.sent_at > cooldownMs) due.push(v);
+// A ticket being old is never a reason to escalate, notify, or change its owner (Aarav,
+// 2026-12-14). This loop used to post a "stale tickets need attention" digest to the
+// program's notify channel on every age threshold breach, stamping sla_notifications to
+// keep a 24h cooldown per ticket and rule. All of that is gone on purpose.
+//
+// What is left is the helper-offer timeout sweep: an unaccepted offer expires and moves to
+// the next candidate. That is about an offer nobody answered, not about ticket age, and it
+// never changes the owner of a ticket that has one.
+//
+// One pass over every program, exported so a test can run it without waiting for the
+// interval to fire.
+async function runSweepOnce(): Promise<{ swept: number }> {
+  const log = require("./log");
+  const programs = require("./programs");
+  let swept = 0;
+  for (const prog of programs.all()) {
+    if (!prog) continue;
+    if (prog.shadowMode === true) continue;
+    try {
+      const result = require("./assignmentLifecycle").sweepProgramTimeouts({ programId: prog.id });
+      swept += Number(result.swept || 0);
+      if (result.swept > 0) log.info("assignmentLifecycle", `${prog.id}: timed out ${result.swept} unclaimed offer(s)`);
+    } catch (e: unknown) {
+      log.warn("assignmentLifecycle", `timeout sweep failed for ${prog.id}: ${errorMessage(e)}`);
+    }
   }
-  return due;
-}
-
-function markNotified({
-  programId,
-  ticketId,
-  rule,
-  now = Date.now(),
-}: {
-  programId: string;
-  ticketId: number;
-  rule: string;
-  now?: number;
-}): void {
-  db.handle()
-    .query("INSERT OR REPLACE INTO sla_notifications (program_id, ticket_id, rule, sent_at) VALUES (?, ?, ?, ?)")
-    .run(programId, ticketId, rule, now);
-  const recordAudit = audit.record as (entry: Record<string, unknown>) => unknown;
-  recordAudit({
-    programId,
-    actorId: null,
-    action: "sla.notified",
-    entityType: "ticket",
-    entityId: ticketId,
-    metadata: { rule },
-  });
-}
-
-function suggestAction(violation: Violation, _ticket?: SlaTicket): string {
-  if (violation.rule === "unassigned") return "recommend a helper or assign directly";
-  if (violation.rule === "assigned_no_response") return "nudge the assignee or reassign";
-  return "follow up or suggest closure to the requester";
+  return { swept };
 }
 
 function startSlaLoop(
-  client: unknown,
+  _client: unknown,
   intervalMin = Number((process.env.ORRY_SLA_CHECK_MIN ?? process.env.RIVET_SLA_CHECK_MIN) || SLA_LOOP_DEFAULT_MIN),
 ): ReturnType<typeof setInterval> | null {
-  if (!client || !intervalMin || intervalMin <= 0) return null;
+  if (!_client || !intervalMin || intervalMin <= 0) return null;
   const log = require("./log");
   const lease = require("./jobLease");
   const timer = setInterval(
     () => {
       lease
         .runOnce(SLA_LEASE_NAME, intervalMin * 60 * 1000, async () => {
-          const programs = require("./programs");
-          const messages = require("./slackMessages");
-          const reply = require("./reply");
-          for (const prog of programs.all()) {
-            if (!prog) continue;
-            if (prog.shadowMode === true) continue;
-            try {
-              const swept = require("./assignmentLifecycle").sweepProgramTimeouts({ programId: prog.id });
-              if (swept.swept > 0)
-                log.info("assignmentLifecycle", `${prog.id}: timed out ${swept.swept} unclaimed offer(s)`);
-            } catch (e: unknown) {
-              log.warn("assignmentLifecycle", `timeout sweep failed for ${prog.id}: ${errorMessage(e)}`);
-            }
-            let checked;
-            try {
-              checked = checkProgram({ programId: prog.id });
-            } catch (e: unknown) {
-              log.warn("sla", `check failed for ${prog.id}: ${errorMessage(e)}`);
-              continue;
-            }
-            if ("error" in checked || checked.violations.length === 0) continue;
-            const due = dueNotifications({ programId: prog.id, violations: checked.violations });
-            if (due.length === 0) continue;
-            const channel = checked.notifyChannel || prog.helpChannel;
-            if (!channel) continue;
-            const lines = due.slice(0, SLA_DIGEST_PREVIEW_LINES).map((v) => {
-              const ageMin = Math.round(v.ageMs / 60000);
-              return `• ticket #${v.ticketId} (${v.rule}, waiting ${ageMin}m) — ${suggestAction(v)}`;
-            });
-            const more =
-              due.length > SLA_DIGEST_PREVIEW_LINES ? `\n…and ${due.length - SLA_DIGEST_PREVIEW_LINES} more` : "";
-            try {
-              await messages.sendProgramMessage({
-                client,
-                program: prog,
-                channel,
-                text: reply.plainDashes(
-                  `:siren1: ${due.length} stale ticket${due.length === 1 ? "" : "s"} need attention\n${lines.join("\n")}${more}`,
-                ),
-              });
-              for (const v of due) markNotified({ programId: prog.id, ticketId: v.ticketId, rule: v.rule });
-            } catch (e: unknown) {
-              log.warn("sla", `notify failed for ${prog.id}: ${errorMessage(e)}`);
-            }
-          }
+          await runSweepOnce();
         })
         .catch((e: unknown) => log.error("sla", `loop failed: ${errorMessage(e)}`));
     },
@@ -212,4 +148,4 @@ function startSlaLoop(
   return timer;
 }
 
-export = { checkProgram, dueNotifications, markNotified, suggestAction, startSlaLoop, NOTIFY_COOLDOWN_MS };
+export = { checkProgram, runSweepOnce, startSlaLoop };
