@@ -1200,7 +1200,6 @@ export = {
   applyGroundingBoundary,
   suggestedSourceForQuestion,
   applyPassageCitations,
-  citeTimelineFallback,
   isAuthoritativeOnlyTopic,
   numericClaimsGrounded,
   exactFaqAnswer,

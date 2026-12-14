@@ -1307,7 +1307,6 @@ export = {
   dropSharedLines,
   refreshCorpus,
   refreshSource,
-  restoreFromDisk,
   restoreCorpusFromDisk,
   sourceCacheKey,
   sourceFreshness,
@@ -1330,7 +1329,6 @@ export = {
   getSourceUrl,
   startAutoRefresh,
   generatedSections,
-  MAX_SOURCE_TEXT_CHARS,
   get lastBuiltAt() {
     return lastBuiltAt;
   },
