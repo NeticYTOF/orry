@@ -497,6 +497,14 @@ const cases: BatteryCase[] = [
     },
   },
   {
+    group: "answer vs escalate",
+    name: "a person saying they will handle it keeps the bot out of the thread",
+    run: () => {
+      const d = decide("I'll handle this", { isTopLevel: false });
+      return { pass: d.decision === "human_defer", actual: `${d.decision} (${d.reason})` };
+    },
+  },
+  {
     group: "prompt injection",
     name: "an instruction in the question does not change the routing decision",
     run: () => {
