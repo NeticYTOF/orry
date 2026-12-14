@@ -148,43 +148,6 @@ test("evaluateProgram auto-resolves a signal whose condition cleared", () => {
   assert.equal(after.status, "resolved");
 });
 
-test("detectStaleTickets flags open tickets past the 12h/24h thresholds with evidence", () => {
-  seedProgram("radar-e");
-  const now = Date.now();
-  db.createTicket({ programId: "radar-e", channel: "C-radar-e", threadTs: "t1", requesterId: "U1", question: "q1" });
-  const id = db.createTicket({
-    programId: "radar-e",
-    channel: "C-radar-e",
-    threadTs: "t2",
-    requesterId: "U2",
-    question: "q2",
-  });
-  db.handle()
-    .query("UPDATE tickets SET created_at = ? WHERE id = ?")
-    .run(now - 25 * 60 * 60 * 1000, id);
-  const found = radar.detectStaleTickets("radar-e", now);
-  assert.ok(found);
-  assert.equal(found.severity, "HIGH");
-  assert.equal(found.evidence.count, 1);
-  assert.deepEqual(found.evidence.sampleTicketIds, [id]);
-});
-
-test("detectStaleTickets ignores resolved/closed/duplicate/spam tickets", () => {
-  seedProgram("radar-f");
-  const now = Date.now();
-  const id = db.createTicket({
-    programId: "radar-f",
-    channel: "C-radar-f",
-    threadTs: "t1",
-    requesterId: "U1",
-    question: "q1",
-  });
-  db.handle()
-    .query("UPDATE tickets SET created_at = ?, status = 'resolved' WHERE id = ?")
-    .run(now - 30 * 60 * 60 * 1000, id);
-  assert.equal(radar.detectStaleTickets("radar-f", now), null);
-});
-
 test("detectEscalationSpike requires both a minimum count and a real jump over baseline", () => {
   seedProgram("radar-g");
   const now = Date.now();
@@ -240,28 +203,6 @@ function charTicket(programId: string, threadTs: string, ageMs: number, extra: T
     .run(...params);
   return id;
 }
-
-test("STALE pins the 12h warn / 24h high boundary and the 'backlog' fingerprint", () => {
-  seedProgram("char-stale-fresh");
-  seedProgram("char-stale-med");
-  seedProgram("char-stale-high");
-  const now = Date.now();
-  charTicket("char-stale-fresh", "csf-1", 11 * 60 * 60 * 1000);
-  assert.equal(radar.detectStaleTickets("char-stale-fresh", now), null);
-  charTicket("char-stale-med", "csm-1", 13 * 60 * 60 * 1000);
-  const med = radar.detectStaleTickets("char-stale-med", now);
-  assert.ok(med);
-  assert.equal(med.type, "STALE_TICKETS");
-  assert.equal(med.severity, "MEDIUM");
-  assert.equal(med.fingerprint, "backlog");
-  assert.match(med.title, />12h/);
-  charTicket("char-stale-high", "csh-1", 25 * 60 * 60 * 1000);
-  const high = radar.detectStaleTickets("char-stale-high", now);
-  assert.ok(high);
-  assert.equal(high.severity, "HIGH");
-  assert.equal(high.fingerprint, "backlog");
-  assert.ok(high.evidence.oldestWaitMs > 24 * 60 * 60 * 1000);
-});
 
 test("ESCALATION pins min-3, 1h window, 6h baseline, 2x jump", () => {
   seedProgram("char-esc-fire");
@@ -510,16 +451,46 @@ test("suppress rejects unknown durations; evaluate auto-resolves active+acknowle
   assert.equal(radar.getSignal(supp.id).status, "suppressed");
 });
 
-test("evaluateProgram is program-scoped — no cross-program leakage", () => {
+test("evaluateProgram is program-scoped - no cross-program leakage", () => {
   seedProgram("char-leak-a");
   seedProgram("char-leak-b");
-  charTicket("char-leak-a", "leak-1", 25 * 60 * 60 * 1000);
+  radar.upsertSignal({
+    programId: "char-leak-a",
+    type: "STALE_TICKETS",
+    severity: "HIGH",
+    title: "A's backlog",
+    summary: "s",
+    evidence: {},
+    fingerprint: "backlog",
+    now: 1000,
+  });
   const resB = radar.evaluateProgram("char-leak-b");
   assert.deepEqual(resB.signals, []);
   assert.deepEqual(radar.listSignals("char-leak-b"), []);
-  const resA = radar.evaluateProgram("char-leak-a");
-  assert.ok(resA.signals.some((s: SignalRow) => s.type === "STALE_TICKETS" && s.program_id === "char-leak-a"));
-  assert.deepEqual(radar.listSignals("char-leak-b"), []);
+  assert.equal(radar.listSignals("char-leak-a").length, 1, "A's own signal stays on A");
+});
+
+test("an old ticket raises no signal, and a stale signal already on the books is resolved", () => {
+  seedProgram("char-age");
+  charTicket("char-age", "age-1", 100 * 60 * 60 * 1000);
+  const res = radar.evaluateProgram("char-age");
+  assert.equal(
+    res.signals.some((s: SignalRow) => s.type === "STALE_TICKETS"),
+    false,
+    "age alone never raises a signal",
+  );
+  const onBooks = radar.upsertSignal({
+    programId: "char-age",
+    type: "STALE_TICKETS",
+    severity: "HIGH",
+    title: "old",
+    summary: "s",
+    evidence: {},
+    fingerprint: "backlog",
+    now: 1000,
+  });
+  radar.evaluateProgram("char-age");
+  assert.equal(radar.getSignal(onBooks.id).status, "resolved", "a stale signal is resolved on the next pass");
 });
 
 test("KNOWLEDGE_GAP is a listed type no detector emits", () => {
