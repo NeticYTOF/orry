@@ -421,19 +421,8 @@ function parseSseChunk(buffer: string, { flush = false }: { flush?: boolean } = 
 }
 
 async function streamCompletion(options: CompletionOptions, onDelta: (delta: string, text: string) => boolean | void) {
-  const {
-    baseUrl,
-    apiKey,
-    model,
-    messages,
-    maxTokens,
-    temperature,
-    thinking,
-    reasoningEffort,
-    includeReasoning,
-    timeout,
-    deadlineAt,
-  } = options;
+  const { baseUrl, apiKey, model, messages, maxTokens, temperature, thinking, reasoningEffort, includeReasoning } =
+    options;
   const controller = new AbortController();
   const requestTimeout = remainingTimeout(options);
   const deadline = Date.now() + requestTimeout;

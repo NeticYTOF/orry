@@ -532,15 +532,7 @@ function setIncidentStatus({
   return { ok: true, incident: getIncident(incidentId) };
 }
 
-function linkTicket({
-  incidentId,
-  ticketId,
-  actorId = null,
-}: {
-  incidentId: number;
-  ticketId: number;
-  actorId?: string | null;
-}): Row {
+function linkTicket({ incidentId, ticketId }: { incidentId: number; ticketId: number; actorId?: string | null }): Row {
   const inc = getIncident(incidentId);
   const ticket = db.getTicket(ticketId);
   if (!inc || !ticket) return { error: "incident or ticket not found" };

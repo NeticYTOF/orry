@@ -451,7 +451,6 @@ function quietVerdict(
 
 function shouldOrryRespond({
   text,
-  userId = null,
   botUserId = null,
   botNames = [],
   isHelpChannel = false,
@@ -460,7 +459,6 @@ function shouldOrryRespond({
   posture = "active",
   program = null,
   thread = null,
-  actorIsHelper = false,
 }: EligibilityOptions = {}): EligibilityDecision {
   const t = thread || {};
   const body = String(text || "");
