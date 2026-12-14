@@ -19,7 +19,7 @@ Real paths and commands for this checkout. Names only for secrets, never values.
 - `bun run test` runs `scripts/run-tests.mjs`: 116 test files, all passing today.
 - `bun run format` and `bun run format:check` cover `index.ts` and `lib/**/*.ts` only.
 - `bun test lib/<file>.test.ts` runs one file.
-- `bun run smoke` runs `scripts/smoke-test.js`. `bun run test:wizard` and `bun run test:all` are the wider runs. `bun run manifest`, `bun run migrate:check|write|dump` are the migration tools. None of those four has been run from this machine by the agent.
+- `bun run smoke` runs `scripts/smoke-test.cjs` (renamed from `.js` on 2026-12-14: `scripts/package.json` sets `type: module`, so the CommonJS file could not run at all under node). It is a deployment smoke test and needs `RAILWAY_TOKEN`, `RAILWAY_PROJECT_ID`, `RAILWAY_ENVIRONMENT_ID` and `RAILWAY_SERVICE_ID`; without them it exits 2 at check 1 with `error: RAILWAY_PROJECT_ID is not set`. `bun run test:wizard` and `bun run test:all` are the wider runs. `bun run manifest` prints the Slack manifest and exits 0 on this machine (run 2026-12-14). `bun run migrate:check|write|dump` need a FILE argument and exit 2 with a usage line without one.
 
 ## Environment variables (names only)
 - Required by `lib/envContract.cjs`: `OPENCODE_API_KEY`, `SLACK_BOT_TOKEN`, `SLACK_APP_TOKEN`, `SLACK_FAQ_CHANNELS`.

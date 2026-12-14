@@ -10,7 +10,7 @@
     "migrate:check": "bun scripts/migrate-railway.mjs --check",
     "migrate:write": "bun scripts/migrate-railway.mjs --write",
     "migrate:dump": "bun scripts/migrate-railway.mjs --dump-expected",
-    "smoke": "node scripts/smoke-test.js",
+    "smoke": "node scripts/smoke-test.cjs",
     "test:diff": "node scripts/test-diff.mjs",
     "test": "bun scripts/run-tests.mjs",
     "test:file": "bun test",
