@@ -220,5 +220,4 @@ export = {
   validateExtraction,
   extractCandidate,
   CANDIDATE,
-  REJECTED,
 };

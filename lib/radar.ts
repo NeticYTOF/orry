@@ -696,9 +696,7 @@ function startRadarLoop(
 
 export = {
   TYPES,
-  SEVERITIES,
   STATUSES,
-  SUPPRESS_DURATIONS_MS,
   listSignals,
   upsertSignal,
   acknowledgeSignal,
@@ -713,5 +711,4 @@ export = {
   detectLowConfidenceTopics,
   detectSourceFailures,
   detectReopenSpike,
-  detectIncidentSignals,
 };

@@ -589,18 +589,14 @@ function stop() {
 
 export = {
   judgeGap,
-  judgePrompt,
   classifyGaps,
   draftDoc,
-  draftPrompt,
   draftGaps,
   draftSourceTs,
   gatherThreadContext,
   collect,
   reportText,
-  reportBlocks,
   reportChannel,
-  currentOperationalState,
   postOperationalHealth,
   lastBoundary,
   isReportDue,

@@ -260,10 +260,8 @@ export = {
   onResolved,
   schedule,
   summarizeResolution,
-  fallbackSummary,
   loadThread,
   steps,
   THREAD_FETCH_LIMIT,
   MAX_THREAD_MESSAGES,
-  MAX_TRANSCRIPT_CHARS,
 };

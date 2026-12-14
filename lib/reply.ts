@@ -434,9 +434,6 @@ export = {
   finalize,
   discardPlaceholder,
   stripReasoning,
-  stripReasoningInBlocks,
-  decidePostSuppression,
   silenceState,
-  THINKING,
   STREAM_UPDATE_MS,
 };
