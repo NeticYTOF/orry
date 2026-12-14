@@ -1,4 +1,5 @@
 import configModule = require("./config");
+const { stateFingerprint, decisionKey } = require("./decisionKey");
 import jevDecision = require("./jevDecision");
 import log = require("./log");
 const { pruneCache } = require("./decisionCache");
@@ -169,16 +170,7 @@ function veyCacheTtlMs() {
 }
 
 function cacheKeyFor({ baseUrl, state }: { baseUrl: string; state: VeyState }): string {
-  const fingerprint = JSON.stringify({
-    v: WIRE_VERSION,
-    baseUrl,
-    message: state.message,
-    conversationContext: state.conversationContext,
-    program: state.program,
-    channelPosture: state.channelPosture,
-    addressed: state.addressed,
-  });
-  return require("crypto").createHash("sha256").update(fingerprint).digest("hex");
+  return decisionKey({ v: WIRE_VERSION, baseUrl, ...stateFingerprint(state) });
 }
 
 function getStats() {
