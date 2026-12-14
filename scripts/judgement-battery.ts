@@ -688,6 +688,55 @@ const cases: BatteryCase[] = [
     },
   },
   {
+    group: "final action",
+    name: "a grounded answer always replies, whatever the escalate and address flags say",
+    run: () => {
+      const mp = require("../lib/pipeline/messagePolicy") as {
+        finalAction: (o: Record<string, unknown>) => string;
+      };
+      const a = mp.finalAction({ role: "main", grounded: true, addressed: false, noEscalate: true });
+      const b = mp.finalAction({ role: "main", grounded: true, kind: "general", hasAnswer: false, unclear: true });
+      return { pass: a === "reply" && b === "reply", actual: `plain=${a}, general unclear=${b}` };
+    },
+  },
+  {
+    group: "final action",
+    name: "with escalation off, an unaddressed message is silent; addressed ones reply or ask again",
+    run: () => {
+      const mp = require("../lib/pipeline/messagePolicy") as {
+        finalAction: (o: Record<string, unknown>) => string;
+      };
+      const quiet = mp.finalAction({ role: "main", noEscalate: true, addressed: false });
+      const answered = mp.finalAction({ role: "main", addressed: true, hasAnswer: true });
+      const unanswered = mp.finalAction({ role: "main", addressed: true, hasAnswer: false });
+      return {
+        pass: quiet === "silence" && answered === "reply_chat" && unanswered === "uncertain",
+        actual: `noEscalate+unaddressed=${quiet}, addressed+answer=${answered}, addressed+no answer=${unanswered}`,
+      };
+    },
+  },
+  {
+    group: "final action",
+    name: "an ambient program question nobody addressed is quiet by default, and speaks only if configured",
+    run: () => {
+      const mp = require("../lib/pipeline/messagePolicy") as {
+        finalAction: (o: Record<string, unknown>) => string;
+      };
+      const byDefault = mp.finalAction({ role: "main", kind: "program", addressed: false });
+      const configured = mp.finalAction({
+        role: "main",
+        kind: "program",
+        addressed: false,
+        settings: { ambientUncertainReply: "reply" },
+      });
+      const chatter = mp.finalAction({ role: "main", kind: "general", addressed: false });
+      return {
+        pass: byDefault === "silence_ambient" && configured === "uncertain" && chatter === "silence",
+        actual: `default=${byDefault}, configured reply=${configured}, general chatter=${chatter}`,
+      };
+    },
+  },
+  {
     group: "prompt injection",
     name: "an instruction in the question does not change the routing decision",
     run: () => {
