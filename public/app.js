@@ -369,9 +369,9 @@ function renderGaps() {
       html += `<span class="gap-question">${esc(row.question)}</span>`;
       html += `<span class="gap-count">${row.count}x</span>`;
       html += `<span class="gap-actions">`;
-      if (gapsTab !== "docs") html += `<button class="gap-move-btn" data-id="${row.question}" data-kind="docs">→docs</button>`;
-      if (gapsTab !== "transient") html += `<button class="gap-move-btn" data-id="${row.question}" data-kind="transient">→transient</button>`;
-      if (gapsTab !== "noise") html += `<button class="gap-move-btn" data-id="${row.question}" data-kind="noise">→noise</button>`;
+      if (gapsTab !== "docs") html += `<button class="gap-move-btn" data-id="${row.id}" data-kind="docs">→docs</button>`;
+      if (gapsTab !== "transient") html += `<button class="gap-move-btn" data-id="${row.id}" data-kind="transient">→transient</button>`;
+      if (gapsTab !== "noise") html += `<button class="gap-move-btn" data-id="${row.id}" data-kind="noise">→noise</button>`;
       html += `</span></div>`;
     }
   }
@@ -381,13 +381,11 @@ function renderGaps() {
   // Event delegation for gap actions.
   content.querySelectorAll(".gap-move-btn").forEach((btn) => {
     btn.addEventListener("click", async () => {
-      const question = btn.dataset.id;
+      const id = btn.dataset.id;
       const kind = btn.dataset.kind;
-      // Find the gap row(s) with this question and move each.
-      // For grouped gaps, we need to move all matching rows.
-      // The API uses individual gap IDs, but grouped gaps are by question text.
-      // Reload unjudged separately, grouped by setGapKind on individual rows.
-      await api(`/api/gaps`, { method: "PATCH", body: JSON.stringify({ id: question, kind }) });
+      // The API moves one gap row by its id: PATCH /api/gaps/<id>. A grouped row carries the
+      // smallest id for that question, so this moves one of them and the reload shows the rest.
+      await api(`/api/gaps/${id}`, { method: "PATCH", body: JSON.stringify({ kind }) });
       loadGaps();
     });
   });
