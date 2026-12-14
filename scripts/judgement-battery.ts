@@ -528,6 +528,70 @@ const cases: BatteryCase[] = [
     },
   },
   {
+    group: "ticket policy",
+    name: "no program, or an organizer channel, gets every capability denied",
+    run: () => {
+      const policy = require("../lib/tickets/policy") as {
+        ticketPolicy: (o: Record<string, unknown>) => Record<string, boolean>;
+      };
+      const noProgram = policy.ticketPolicy({ program: null, role: "help" });
+      const organizer = policy.ticketPolicy({
+        program: { id: "battery", name: "b", helpChannel: "C-battery", channels: ["C-battery"] },
+        role: "organizer",
+      });
+      const allFalse = (p: Record<string, boolean>) => Object.values(p).every((v) => v === false);
+      return {
+        pass: allFalse(noProgram) && allFalse(organizer),
+        actual: `no program=${JSON.stringify(noProgram)}, organizer=${JSON.stringify(organizer)}`,
+      };
+    },
+  },
+  {
+    group: "ticket policy",
+    name: "the help channel records, escalates and routes by default, and pings nobody",
+    run: () => {
+      const policy = require("../lib/tickets/policy") as {
+        ticketPolicy: (o: Record<string, unknown>) => Record<string, boolean>;
+      };
+      const p = policy.ticketPolicy({
+        program: { id: "battery", name: "b", helpChannel: "C-battery", channels: ["C-battery"] },
+        role: "help",
+      });
+      return {
+        pass:
+          p.recordTicket === true &&
+          p.escalate === true &&
+          p.expertiseRouting === true &&
+          p.pingHelpers === false,
+        actual: JSON.stringify(p),
+      };
+    },
+  },
+  {
+    group: "ticket policy",
+    name: "a main channel enables nothing by default, and helperEscalationEnabled alone is not enough",
+    run: () => {
+      const policy = require("../lib/tickets/policy") as {
+        ticketPolicy: (o: Record<string, unknown>) => Record<string, boolean>;
+      };
+      const base = { id: "battery", name: "b", helpChannel: "C-battery", channels: ["C-battery"] };
+      const byDefault = policy.ticketPolicy({ program: base, role: "main" });
+      const flagOnly = policy.ticketPolicy({
+        program: { ...base, autoEscalate: true, helperEscalationEnabled: true },
+        role: "main",
+      });
+      const withTickets = policy.ticketPolicy({
+        // main-channel settings live in the program's behavior block, not at the top level
+        program: { ...base, behavior: { main: { ticketsEnabled: true, helperEscalationEnabled: true } } },
+        role: "main",
+      });
+      return {
+        pass: byDefault.escalate === false && flagOnly.escalate === false && withTickets.escalate === true,
+        actual: `default=${String(byDefault.escalate)}, flag only=${String(flagOnly.escalate)}, tickets+flag=${String(withTickets.escalate)}`,
+      };
+    },
+  },
+  {
     group: "prompt injection",
     name: "an instruction in the question does not change the routing decision",
     run: () => {
