@@ -3,6 +3,7 @@ const programs = require("../programs");
 const log = require("../log");
 const ticketMetrics = require("../ticketMetrics");
 const { publicSourceUrl } = require("./sourceUrl");
+const { analyticsDays } = require("./analyticsDays");
 const { ticketActorAllowed } = require("./ticketActor");
 const { utcDay, dailySeries } = require("../daySeries");
 import type { Ticket } from "../types";
@@ -452,7 +453,7 @@ const ANSWERED_KINDS = new Set(["answer_docs", "answer_chat", "answer_link"]);
 function metricsOverview(programId: string, query: DashboardParams = {}) {
   const missing = needProgram(programId);
   if (missing) return missing;
-  const days = Math.min(Math.max(Number(query.days) || 30, 1), 365);
+  const days = analyticsDays(query);
   const now = Date.now();
   const cutoff = now - days * 86400000;
 
