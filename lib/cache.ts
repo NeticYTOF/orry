@@ -161,7 +161,6 @@ export = {
   keyFor,
   normalize,
   isVolatile,
-  VOLATILE_SOURCE,
   getCachedAnswer,
   peekCachedAnswer,
   putCachedAnswer,
