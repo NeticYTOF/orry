@@ -265,6 +265,14 @@ const ACCOUNT_PROBLEM_RES =
 const LOCKED_OUT_RES = /\blocked\s+out\b/i;
 // "how do I reset my password" is a self-service question the bot should answer.
 const SELF_SERVICE_RES = /^\s*(?:how|where|what)\s+(?:do|can|should|would)?\s*(?:i|we|you|to)\b/i;
+// "unban me", "unlock me", "restore me": the verb takes the person as its object, so the
+// ask is for someone to act on their account even when they never say "my account".
+const ACCOUNT_VERB_ME_RES = /\b(?:unban|unlock|restore|reinstate|unsuspend|recover)\s+me\b/i;
+// "can you waive the late fee", "could you waive it": the ask is aimed at whoever can bend
+// the rule, so the action verb alone is enough. The user is not asking how the rule works,
+// they are asking for it to be bent.
+const DIRECTED_POLICY_ASK_RES =
+  /\b(?:can|could|would|will)\s+(?:you|u)\b[^?]{0,40}\b(?:waive|waives|waived|waiver|bypass|bypasses|override|overrides|exceptions?)\b/i;
 
 function explicitHumanRequest(text: string): boolean {
   const body = String(text || "").trim();
@@ -281,6 +289,7 @@ function accountRequest(text: string): boolean {
   if (!body) return false;
   if (LOCKED_OUT_RES.test(body)) return true;
   if (SELF_SERVICE_RES.test(body) && !ACCOUNT_PERSON_ASK_RES.test(body)) return false;
+  if (ACCOUNT_VERB_ME_RES.test(body)) return true;
   if (!ACCOUNT_PERSON_RES.test(body)) return false;
   if (ACCOUNT_ACTION_RES.test(body) || ACCOUNT_PERSON_ASK_RES.test(body)) return true;
   return ACCOUNT_CHECK_RES.test(body) && ACCOUNT_PROBLEM_RES.test(body);
@@ -290,6 +299,7 @@ function policyExceptionRequest(text: string): boolean {
   const body = String(text || "").trim();
   if (!body || technicalContext(body)) return false;
   if (POLICY_PHRASE_RES.test(body)) return true;
+  if (DIRECTED_POLICY_ASK_RES.test(body)) return true;
   return POLICY_ACTION_RES.test(body) && POLICY_CONTEXT_RES.test(body);
 }
 
