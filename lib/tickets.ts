@@ -2014,7 +2014,6 @@ function registerActions(app: TicketActionApp): void {
 export = {
   buildTicketCardBlocks,
   ensureSupportTicket,
-  syncSupportTicketUI,
   reconcileTicketUI,
   markWaitingForHelper,
   noteThreadActivity,
@@ -2027,9 +2026,7 @@ export = {
   publicResolveTicket,
   publicReopenTicket,
   SUPPORT_REOPEN_ACTION,
-  ticketRef,
   getOrCreateOpenTicket,
-  TICKET_STATUS_LABELS,
   assignTicket,
   snoozeTicket,
   duplicateTicket,

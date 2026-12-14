@@ -329,10 +329,7 @@ function formatValidationReport(result: ValidationResult | null) {
 export = {
   parseGithubUrl,
   validateRepository,
-  resolveDefaultBranch,
   formatValidationReport,
   detectLicense,
   analyzeReadme,
-  fetchFirstHit,
-  assessReadiness,
 };

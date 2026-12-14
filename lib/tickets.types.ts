@@ -1,6 +1,6 @@
 import type { ChannelRole, Program, SlackClient, Ticket } from "./types";
 
-export interface SlackTextObject {
+interface SlackTextObject {
   type: "plain_text" | "mrkdwn" | string;
   text: string;
   emoji?: boolean;
@@ -15,7 +15,7 @@ export interface SlackBlock {
   [key: string]: unknown;
 }
 
-export interface SlackBlockElement {
+interface SlackBlockElement {
   type: string;
   action_id?: string;
   text?: SlackTextObject;
@@ -24,7 +24,7 @@ export interface SlackBlockElement {
   [key: string]: unknown;
 }
 
-export interface SlackOption {
+interface SlackOption {
   text: SlackTextObject;
   value: string;
   description?: SlackTextObject;
@@ -147,7 +147,7 @@ export interface TicketActionBody {
   channel?: { id?: string };
 }
 
-export interface TicketActionView {
+interface TicketActionView {
   private_metadata?: string;
   state: {
     values: Record<string, Record<string, { value?: string }>>;
