@@ -2,7 +2,7 @@ import configModule = require("./config");
 const { stateFingerprint, decisionKey } = require("./decisionKey");
 import log = require("./log");
 const db = require("./db");
-const { pruneCache } = require("./decisionCache");
+import decisionCacheStore = require("./decisionCacheStore");
 
 const { config, jevConfig } = configModule;
 interface JevConfig {
@@ -275,16 +275,9 @@ function classifyError(err: JevError | null | undefined): string {
   return "unknown";
 }
 
-const decisionCache = new Map();
-const inflightEvaluations = new Map();
-const jevStats = { calls: 0, cacheHits: 0 };
-const MAX_CACHE_ENTRIES = 2048;
-
-function jevCacheTtlMs() {
-  const n = Number(process.env.JEV_CACHE_TTL_MS);
-  if (Number.isFinite(n) && n > 0) return n;
-  return 120 * 1000;
-}
+const { createDecisionCacheStore, cacheTtlMs, MAX_CACHE_ENTRIES } = decisionCacheStore;
+const store = createDecisionCacheStore<SupportOutcome>();
+const { cache: decisionCache, inflight: inflightEvaluations, stats: jevStats } = store;
 
 function experientialApiKey() {
   return (process.env.JEV_API_KEY || process.env.EXPERIENTIAL_API_KEY || "").trim() || null;
@@ -295,16 +288,15 @@ function cacheKeyFor({ model, state }: { model: string; state: JevState }): stri
 }
 
 function getStats() {
-  return { ...jevStats, cacheSize: decisionCache.size };
+  return store.getStats();
 }
 
 function pruneDecisionCache(now = Date.now()) {
-  pruneCache(decisionCache, MAX_CACHE_ENTRIES, now);
+  store.prune(now);
 }
 
 function clearDecisionCache() {
-  decisionCache.clear();
-  inflightEvaluations.clear();
+  store.clear();
 }
 
 function logDecision({
@@ -400,7 +392,7 @@ async function evaluateSupportDecision(
     }
     if (hit) decisionCache.delete(key);
     // shared in-flight promise
-    if (inflightEvaluations.has(key)) return inflightEvaluations.get(key);
+    if (inflightEvaluations.has(key)) return inflightEvaluations.get(key) as Promise<SupportOutcome>;
   }
   const run = (async () => {
     try {
@@ -434,7 +426,7 @@ async function evaluateSupportDecision(
         jevStats.calls += 1;
         pruneDecisionCache();
         decisionCache.delete(key);
-        decisionCache.set(key, { expiresAt: Date.now() + jevCacheTtlMs(), result: outcome });
+        decisionCache.set(key, { expiresAt: Date.now() + cacheTtlMs("JEV_CACHE_TTL_MS"), result: outcome });
         pruneDecisionCache();
       }
       return outcome;

@@ -16,7 +16,7 @@ Real paths and commands for this checkout. Names only for secrets, never values.
 - `bun index.ts` starts the bot and the web server. `bun run ask` opens the local ask prompt.
 - Web server listens on port 4100 by default: `ORRY_WEB_PORT`, then `RIVET_WEB_PORT`, then `PORT`, then 4100, and the host is `ORRY_WEB_HOST` then `RIVET_WEB_HOST`, then `0.0.0.0` (`lib/web/serve.ts:1137`). Base URL `http://localhost:4100`.
 - `bun run typecheck` runs `tsc -p tsconfig.json`. Green today.
-- `bun run test` runs `scripts/run-tests.mjs`: 121 test files, all passing today.
+- `bun run test` runs `scripts/run-tests.mjs`: 122 test files, all passing today.
 - `bun run format` and `bun run format:check` cover `index.ts` and `lib/**/*.ts` only.
 - `bun test lib/<file>.test.ts` runs one file.
 - `bun run smoke` runs `scripts/smoke-test.cjs` (renamed from `.js` on 2026-12-14: `scripts/package.json` sets `type: module`, so the CommonJS file could not run at all under node). It is a deployment smoke test and needs `RAILWAY_TOKEN`, `RAILWAY_PROJECT_ID`, `RAILWAY_ENVIRONMENT_ID` and `RAILWAY_SERVICE_ID`; without them it exits 2 at check 1 with `error: RAILWAY_PROJECT_ID is not set`. `bun run test:wizard` and `bun run test:all` are the wider runs. `bun run test:all` was run on 2026-12-14 and re-run at 06:37 the same day: 132/141 files passed, and every one of the 9 failures is a `rivet-wizard/` file whose dependencies are not installed here - the run itself reports missing `pg` and `pg-mem`, and `bun run typecheck` in `rivet-wizard/` additionally fails on missing react types, clsx and tailwind-merge - so the orry tree itself is green under the wider run too. `bun run manifest` prints the Slack manifest and exits 0 on this machine (run 2026-12-14). `bun run migrate:check` and `bun run migrate:write` need a FILE argument and exit 2 with a usage line without one; `bun run migrate:dump` takes no argument and prints the env skeleton, exit 0 (run 2026-12-14).
@@ -40,4 +40,4 @@ Real paths and commands for this checkout. Names only for secrets, never values.
 - Migration tools (`scripts/migrate-railway.mjs`): unverified against a real database.
 
 ## Last verified
-2026-12-14: `bun run typecheck` exit 0, `bun run format:check` clean, `bun run test` 121/121 files passing. Verified on the tip of main at the time of writing.
+2026-12-14: `bun run typecheck` exit 0, `bun run format:check` clean, `bun run test` 122/122 files passing. Verified on the tip of main at the time of writing.

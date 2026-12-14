@@ -2,7 +2,7 @@ import configModule = require("./config");
 const { stateFingerprint, decisionKey } = require("./decisionKey");
 import jevDecision = require("./jevDecision");
 import log = require("./log");
-const { pruneCache } = require("./decisionCache");
+import decisionCacheStore = require("./decisionCacheStore");
 
 const { config, veyConfig } = configModule;
 
@@ -158,32 +158,24 @@ function decideAction(
   return { action: "silence", reason: "vey_deny" };
 }
 
-const decisionCache = new Map<string, { expiresAt: number; result: SupportOutcome }>();
-const inflightEvaluations = new Map<string, Promise<SupportOutcome>>();
-const veyStats = { calls: 0, cacheHits: 0 };
-const MAX_CACHE_ENTRIES = 2048;
-
-function veyCacheTtlMs() {
-  const n = Number(process.env.VEY_CACHE_TTL_MS);
-  if (Number.isFinite(n) && n > 0) return n;
-  return 120 * 1000;
-}
+const { createDecisionCacheStore, cacheTtlMs, MAX_CACHE_ENTRIES } = decisionCacheStore;
+const store = createDecisionCacheStore<SupportOutcome>();
+const { cache: decisionCache, inflight: inflightEvaluations, stats: veyStats } = store;
 
 function cacheKeyFor({ baseUrl, state }: { baseUrl: string; state: VeyState }): string {
   return decisionKey({ v: WIRE_VERSION, baseUrl, ...stateFingerprint(state) });
 }
 
 function getStats() {
-  return { ...veyStats, cacheSize: decisionCache.size };
+  return store.getStats();
 }
 
 function pruneDecisionCache(now = Date.now()) {
-  pruneCache(decisionCache, MAX_CACHE_ENTRIES, now);
+  store.prune(now);
 }
 
 function clearDecisionCache() {
-  decisionCache.clear();
-  inflightEvaluations.clear();
+  store.clear();
 }
 
 function logDecision({
@@ -318,7 +310,7 @@ async function evaluateSupportDecision(
       veyStats.calls += 1;
       pruneDecisionCache();
       decisionCache.delete(key);
-      decisionCache.set(key, { expiresAt: Date.now() + veyCacheTtlMs(), result: outcome });
+      decisionCache.set(key, { expiresAt: Date.now() + cacheTtlMs("VEY_CACHE_TTL_MS"), result: outcome });
       pruneDecisionCache();
     }
     return outcome;
