@@ -30,21 +30,23 @@ test("digest rounds, never invents precision it does not have", () => {
   expect(text).toContain("total $0.000");
 });
 
-test("date key is stable within a day", () => {
-  expect(costReport.isCostReportDue(new Date("2026-10-07T01:00:00Z"))).toBe(
-    costReport.isCostReportDue(new Date("2026-10-07T23:59:59Z")),
-  );
+test("the day key turns over at IST midnight, 18:30 UTC", () => {
+  expect(costReport.dayKey(new Date("2026-10-07T00:00:00Z"))).toBe("2026-10-07");
+  expect(costReport.dayKey(new Date("2026-10-07T18:29:59Z"))).toBe("2026-10-07");
+  expect(costReport.dayKey(new Date("2026-10-07T18:30:00Z"))).toBe("2026-10-08");
 });
 
-test("a UTC daily report marker remains current around local midnight", () => {
+test("the report marker follows the IST day, not the server's local timezone", () => {
   const oldTz = process.env.TZ;
-  const at = new Date("2026-10-06T22:05:00Z");
+  const beforeIstMidnight = new Date("2026-10-06T22:05:00Z"); // 03:35 IST on the 7th
+  const afterIstMidnight = new Date("2026-10-07T19:00:00Z"); // 00:30 IST on the 8th
   db.handle().query("DELETE FROM metrics").run();
   try {
     process.env.TZ = "Europe/Berlin";
-    costReport.markCostReportSent("2026-10-06");
-    expect(at.getDate()).toBe(7);
-    expect(costReport.isCostReportDue(at)).toBe(false);
+    costReport.markCostReportSent("2026-10-07");
+    expect(beforeIstMidnight.getDate()).toBe(7);
+    expect(costReport.isCostReportDue(beforeIstMidnight)).toBe(false);
+    expect(costReport.isCostReportDue(afterIstMidnight)).toBe(true);
   } finally {
     if (oldTz === undefined) delete process.env.TZ;
     else process.env.TZ = oldTz;
