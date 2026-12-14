@@ -7,7 +7,6 @@ interface KeyPoolState {
   index: number;
   now: number;
 }
-type RateLimitHandler = (key: string | undefined, ms?: number) => void;
 // The test runner sets ORRY_SKIP_DOTENV=1. dotenv.config() would otherwise
 // re-read the developer's real .env inside every test child, undoing the
 // harness's env stripping — a configured workspace then makes tests that

@@ -15,10 +15,6 @@ interface SlackMessage {
   user?: string;
   bot_id?: string;
 }
-interface ThreadRow {
-  seeded?: boolean;
-  rivet_spoke?: boolean;
-}
 interface TopicRow {
   topic: string;
   was_helpful: boolean;

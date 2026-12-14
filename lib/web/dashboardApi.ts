@@ -50,12 +50,6 @@ interface MetricRow {
   kind: string;
   detail: string | null;
 }
-interface VolumeDay {
-  date: string;
-  questions: number;
-  aiOnly: number;
-  human: number;
-}
 interface SourceStatusRow {
   name?: string;
   label?: string;
