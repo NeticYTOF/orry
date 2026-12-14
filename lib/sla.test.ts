@@ -106,20 +106,20 @@ test("checkProgram returns the program's notify channel", () => {
   assert.equal(result.notifyChannel, "C-ORGANIZERS");
 });
 
-test("dueNotifications honours the 24 hour cooldown per ticket and rule", () => {
-  program("p-due", { unassigned: HOUR });
-  const id = ticket("p-due", "open", NOW - 2 * HOUR);
-  const violations = [{ ticketId: id, rule: "unassigned", ageMs: 2 * HOUR, thresholdMs: HOUR }];
-  assert.equal(sla.dueNotifications({ programId: "p-due", violations, now: NOW }).length, 1);
-  sla.markNotified({ programId: "p-due", ticketId: id, rule: "unassigned", now: NOW });
-  assert.equal(sla.dueNotifications({ programId: "p-due", violations, now: NOW + HOUR }).length, 0);
-  assert.equal(sla.dueNotifications({ programId: "p-due", violations, now: NOW + 25 * HOUR }).length, 1);
-});
-
-test("suggestAction names the next step for each rule", () => {
-  assert.match(sla.suggestAction({ rule: "unassigned" }), /recommend a helper/);
-  assert.match(sla.suggestAction({ rule: "assigned_no_response" }), /nudge the assignee/);
-  assert.match(sla.suggestAction({ rule: "waiting_for_helper" }), /follow up/);
+test("an old unresolved ticket is reported but nothing acts on its age", () => {
+  program("p-age", { unassigned: HOUR, channel: "C-ORGANIZERS" });
+  ticket("p-age", "open", NOW - 100 * HOUR);
+  const violations = violationsOf("p-age");
+  assert.equal(violations.length, 1, "the read-only check still reports the age");
+  assert.equal(violations[0].rule, "unassigned");
+  // No notify path is left in the module, and nothing writes the notification ledger.
+  assert.equal("dueNotifications" in sla, false);
+  assert.equal("markNotified" in sla, false);
+  assert.equal("suggestAction" in sla, false);
+  const rows = db.handle().query("SELECT COUNT(*) AS n FROM sla_notifications WHERE program_id = ?").get("p-age") as {
+    n: number;
+  };
+  assert.equal(rows.n, 0, "no sla_notifications row is written for an old ticket");
 });
 
 test("waiting_for_helper fires past the threshold and not at it", () => {
