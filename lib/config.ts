@@ -519,6 +519,19 @@ function answerProviderOptions() {
   };
 }
 
+// The same five fields, from the intent tier. Kept as a function for the same reason as
+// answerProviderOptions: a call made after startup must read the config as it is then.
+function intentProviderOptions() {
+  const intent = config.intent;
+  return {
+    baseUrl: intent.baseUrl,
+    apiKey: intent.apiKey,
+    model: intent.model,
+    fallback: intent.fallback,
+    onRateLimited: (intent as typeof intent & { onRateLimited?: unknown }).onRateLimited,
+  };
+}
+
 export = {
   config,
   jevConfig,
@@ -555,5 +568,6 @@ export = {
   envText,
   envOn,
   answerProviderOptions,
+  intentProviderOptions,
   requireGroundedAnswer,
 };

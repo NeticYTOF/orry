@@ -1,6 +1,6 @@
 // The judge call both learn and report make: same intent model, same five-token answer,
 // same ten second timeout, same disabled thinking. Only the messages and the log scope differ.
-const { config } = require("./config");
+const { intentProviderOptions } = require("./config");
 const llm = require("./llm");
 
 const JUDGE_MAX_TOKENS = 5;
@@ -12,11 +12,7 @@ async function completeJudge(
 ): Promise<string> {
   const { text } = await llm.complete(
     {
-      baseUrl: config.intent.baseUrl,
-      apiKey: config.intent.apiKey,
-      model: config.intent.model,
-      fallback: config.intent.fallback,
-      onRateLimited: config.intent.onRateLimited,
+      ...intentProviderOptions(),
       maxTokens: JUDGE_MAX_TOKENS,
       temperature: 0,
       thinking: { type: "disabled" },

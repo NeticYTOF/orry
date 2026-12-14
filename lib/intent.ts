@@ -1,4 +1,5 @@
 import configModule = require("./config");
+const { intentProviderOptions } = require("./config");
 import llm = require("./llm");
 import answer = require("./answer");
 import db = require("./db");
@@ -309,11 +310,7 @@ async function classifyIntent(
   try {
     const { text } = await llm.complete(
       {
-        baseUrl: config.intent.baseUrl,
-        apiKey: config.intent.apiKey,
-        model: config.intent.model,
-        fallback: config.intent.fallback,
-        onRateLimited: (config.intent as typeof config.intent & { onRateLimited?: unknown }).onRateLimited,
+        ...intentProviderOptions(),
         maxTokens: MAX_TOKENS,
         // Deterministic. Classification is a judgement call with exactly one
         // right answer per message; sampling at 0.3 turned borderline phrasing
