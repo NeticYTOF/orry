@@ -865,7 +865,10 @@ function llmUsageReport({
     params.push(operation);
   }
   const where = clauses.join(" AND ");
-  const d = bucket === "hour" ? "%Y-%m-%dT%H:00:00Z" : "%Y-%m-%dT00:00:00Z";
+  // Buckets are IST hours and days (UTC+05:30): this feeds the usage chart a person reads, so the
+  // day turns over at their midnight rather than at 05:30. The epoch is shifted before formatting
+  // and the label carries the offset, so the string parses back to the instant it names.
+  const d = bucket === "hour" ? "%Y-%m-%dT%H:00:00+05:30" : "%Y-%m-%dT00:00:00+05:30";
   const base = `FROM llm_usage WHERE ${where}`;
   const totals = query<UsageRow>(`SELECT COUNT(DISTINCT COALESCE(request_id, 'event:' || id)) requests,
     COALESCE(SUM(total_tokens),0) total_tokens, COALESCE(SUM(prompt_tokens),0) prompt_tokens,
@@ -875,7 +878,7 @@ function llmUsageReport({
     SUM(rate_limited) rate_limited, SUM(CASE WHEN result='grounded' THEN 1 ELSE 0 END) grounded_answers,
     SUM(CASE WHEN result='fallback' THEN 1 ELSE 0 END) fallbacks, SUM(CASE WHEN result='suppressed' THEN 1 ELSE 0 END) suppressed
     FROM llm_usage WHERE ${where}`).get(...params);
-  const timeseries = query<UsageRow>(`SELECT strftime('${d}', created_at / 1000, 'unixepoch') bucket,
+  const timeseries = query<UsageRow>(`SELECT strftime('${d}', created_at / 1000 + 19800, 'unixepoch') bucket,
     COUNT(DISTINCT COALESCE(request_id, 'event:' || id)) requests, COALESCE(SUM(total_tokens),0) total_tokens,
     SUM(cost_usd) cost_usd FROM llm_usage WHERE ${where} GROUP BY bucket ORDER BY bucket`).all(...params);
   const grouped = (column: "operation" | "provider" | "model" | "channel") =>
