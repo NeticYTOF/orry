@@ -8,6 +8,7 @@ const THINKING = "_thinking..._";
 const STREAM_UPDATE_MS = 350;
 
 const programs = require("./programs");
+const db = require("./db");
 const outboundLog = require("./outboundLog");
 import type { Program, ProgramSource, SlackClient } from "./types";
 
@@ -273,7 +274,6 @@ function makeStreamWriter({
 function silencedThread(threadTs: string | null) {
   if (!threadTs) return false;
   try {
-    const db = require("./db");
     return db.isThreadMuted(threadTs) || db.isTakeover(threadTs);
   } catch (_error: unknown) {
     return false;
@@ -283,7 +283,6 @@ function silencedThread(threadTs: string | null) {
 function silenceState(threadTs: string | null): SilenceState {
   if (!threadTs) return { muted: false, takeover: false };
   try {
-    const db = require("./db");
     return { muted: db.isThreadMuted(threadTs), takeover: db.isTakeover(threadTs) };
   } catch (_error: unknown) {
     return { muted: false, takeover: false };
