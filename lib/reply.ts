@@ -10,6 +10,7 @@ const STREAM_UPDATE_MS = 350;
 const programs = require("./programs");
 const db = require("./db");
 const outboundLog = require("./outboundLog");
+const slackMessages = require("./slackMessages");
 import type { Program, ProgramSource, SlackClient } from "./types";
 
 type ProgramLike = Partial<Program> & { id?: string };
@@ -40,7 +41,7 @@ function errorMessage(error: unknown) {
 }
 
 function sendProgramMessage(args: Record<string, unknown>) {
-  return require("./slackMessages").sendProgramMessage(args);
+  return slackMessages.sendProgramMessage(args);
 }
 
 const DASH_ANYWHERE = /\s*[\u2014\u2013]\s*|\s+--(?=\s)\s*/g;
