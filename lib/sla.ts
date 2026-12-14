@@ -1,3 +1,4 @@
+const { describeError } = require("./errors");
 import db = require("./db");
 
 interface DbRow {
@@ -35,11 +36,6 @@ const SLA_OPEN_STATUSES = ["open", "waiting_for_helper", "assigned", "claimed", 
 const SLA_ASSIGNED_STATUSES = ["assigned", "claimed", "escalated", "reopened"];
 const SLA_LOOP_DEFAULT_MIN = 15;
 const SLA_LEASE_NAME = "sla-check";
-
-function errorMessage(error: unknown): string {
-  if (error && typeof error === "object" && "message" in error) return String((error as { message?: unknown }).message);
-  return String(error);
-}
 
 function programThresholds(programId: string): Thresholds {
   const row = db
@@ -121,7 +117,7 @@ async function runSweepOnce(): Promise<{ swept: number }> {
       swept += Number(result.swept || 0);
       if (result.swept > 0) log.info("assignmentLifecycle", `${prog.id}: timed out ${result.swept} unclaimed offer(s)`);
     } catch (e: unknown) {
-      log.warn("assignmentLifecycle", `timeout sweep failed for ${prog.id}: ${errorMessage(e)}`);
+      log.warn("assignmentLifecycle", `timeout sweep failed for ${prog.id}: ${describeError(e)}`);
     }
   }
   return { swept };
@@ -140,7 +136,7 @@ function startSlaLoop(
         .runOnce(SLA_LEASE_NAME, intervalMin * 60 * 1000, async () => {
           await runSweepOnce();
         })
-        .catch((e: unknown) => log.error("sla", `loop failed: ${errorMessage(e)}`));
+        .catch((e: unknown) => log.error("sla", `loop failed: ${describeError(e)}`));
     },
     intervalMin * 60 * 1000,
   );

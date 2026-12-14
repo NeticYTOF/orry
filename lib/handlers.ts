@@ -1,3 +1,4 @@
+const { messageIfAny } = require("./errors");
 import type { TeachInput } from "./types";
 import configModule = require("./config");
 import visionModule = require("./vision");
@@ -174,12 +175,6 @@ interface HandlerRateLimit {
   check(input: object, options: object): { allowed: boolean; reason?: string };
 }
 
-function errorMessage(error: unknown): string | undefined {
-  if (typeof error !== "object" || error === null || !("message" in error)) return undefined;
-  const message = (error as { message?: unknown }).message;
-  return typeof message === "string" ? message : undefined;
-}
-
 const context = contextModule as HandlerContext;
 const vision = visionModule as HandlerVision;
 const respond = respondModule as HandlerRespond;
@@ -318,7 +313,7 @@ async function handleImage({ event, client, imageFile, program = null }: ImageAr
       db.recordMetric("silent", null, "vision_skip", program?.id || null);
     }
   } catch (e: unknown) {
-    log.error("vision", "analysis failed:", errorMessage(e));
+    log.error("vision", "analysis failed:", messageIfAny(e));
     if (!program || !program.shadowMode) {
       await slackMessagesModule.sendProgramMessage({
         client,
@@ -407,7 +402,7 @@ async function postCrisisReply({
   try {
     await sendCrisisReply({ client, prog, event, threadTs, text });
   } catch (e: unknown) {
-    log.warn("handlers", `crisis reply failed: ${errorMessage(e)}`);
+    log.warn("handlers", `crisis reply failed: ${messageIfAny(e)}`);
   }
 }
 
@@ -516,7 +511,7 @@ function checkEligibility({
     const ticket = event.thread_ts ? db.getTicketByThreadTs(event.thread_ts, workspaceId) : null;
     ticketOpen = !!ticket && !["resolved", "closed"].includes(ticket.status);
   } catch (e: unknown) {
-    log.debug("handlers", `ticket lookup in eligibility: ${errorMessage(e)}`);
+    log.debug("handlers", `ticket lookup in eligibility: ${messageIfAny(e)}`);
   }
   const decision = elig.shouldOrryRespond({
     text: question,
@@ -552,7 +547,7 @@ function checkEligibility({
         entityId: event.thread_ts,
       });
     } catch (e: unknown) {
-      log.debug("handlers", `takeover audit failed: ${errorMessage(e)}`);
+      log.debug("handlers", `takeover audit failed: ${messageIfAny(e)}`);
     }
   }
 
@@ -690,7 +685,7 @@ async function handleTeachRequest({
   } catch (e: unknown) {
     log.error(
       "handlers",
-      mentionOnly ? `teach thread on mention failed: ${errorMessage(e)}` : `!teach failed: ${errorMessage(e)}`,
+      mentionOnly ? `teach thread on mention failed: ${messageIfAny(e)}` : `!teach failed: ${messageIfAny(e)}`,
     );
     return false;
   }
@@ -787,7 +782,7 @@ async function handleSumRequest({
   } catch (e: unknown) {
     log.error(
       "handlers",
-      mentionOnly ? `sum on mention failed: ${errorMessage(e)}` : `!sum failed: ${errorMessage(e)}`,
+      mentionOnly ? `sum on mention failed: ${messageIfAny(e)}` : `!sum failed: ${messageIfAny(e)}`,
     );
     await client.chat.postEphemeral({
       channel: event.channel,
@@ -824,7 +819,7 @@ async function postMacroEphemeral(client: SlackClient, event: HandlerEvent, text
   try {
     await client?.chat?.postEphemeral?.({ channel: event.channel, user: event.user, thread_ts: event.thread_ts, text });
   } catch (e: unknown) {
-    log.debug("macros", `ephemeral failed for ${event.ts}: ${errorMessage(e)}`);
+    log.debug("macros", `ephemeral failed for ${event.ts}: ${messageIfAny(e)}`);
   }
 }
 
@@ -919,7 +914,7 @@ async function onMessage({ event, client, body }: HandlerArgs): Promise<void> {
     const candidate = programs.forChannel(event.channel, workspaceId);
     if (candidate && candidate.id && candidate.id !== programs.shared().id) productionProgramMatch = candidate.id;
   } catch (error: unknown) {
-    log.debug("draft", `production channel lookup failed: ${errorMessage(error)}`);
+    log.debug("draft", `production channel lookup failed: ${messageIfAny(error)}`);
   }
   if (!productionProgramMatch) {
     let draftBinding = null;
@@ -1052,7 +1047,7 @@ async function onMessage({ event, client, body }: HandlerArgs): Promise<void> {
         parentUserId: event.parent_user_id || null,
       });
     } catch (e: unknown) {
-      log.debug("handlers", `thread activity tracking: ${errorMessage(e)}`);
+      log.debug("handlers", `thread activity tracking: ${messageIfAny(e)}`);
     }
   }
   const policy = channelPolicy.resolve(event.channel, workspaceId, { isDm });

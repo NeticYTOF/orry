@@ -1,3 +1,4 @@
+const { describeError } = require("./errors");
 import db = require("./db");
 const { answerProviderOptions } = require("./config");
 import llm = require("./llm");
@@ -19,11 +20,6 @@ interface DbRow {
   actor_id?: string;
   ts?: string;
   [key: string]: unknown;
-}
-
-function errorMessage(error: unknown): string {
-  if (error && typeof error === "object" && "message" in error) return String((error as { message?: unknown }).message);
-  return String(error);
 }
 
 interface SlackResponse {
@@ -134,7 +130,7 @@ async function loadThread({
       );
       if (transcript.length > 0) return transcript;
     } catch (e: unknown) {
-      log.warn("resolution", `thread fetch failed for #${ticket.id}: ${errorMessage(e)}`);
+      log.warn("resolution", `thread fetch failed for #${ticket.id}: ${describeError(e)}`);
     }
   }
 
@@ -146,7 +142,7 @@ async function loadThread({
         .filter((message: string | null): message is string => message !== null),
     );
   } catch (e: unknown) {
-    log.warn("resolution", `stored thread fetch failed for #${ticket.id}: ${errorMessage(e)}`);
+    log.warn("resolution", `stored thread fetch failed for #${ticket.id}: ${describeError(e)}`);
     return [];
   }
 }
@@ -190,7 +186,7 @@ async function summarizeResolution({
     const summary = llm.stripThinking((text || "").trim());
     return summary || fallback;
   } catch (e: unknown) {
-    log.warn("resolution", `summary generation failed for #${ticket.id}: ${errorMessage(e)}`);
+    log.warn("resolution", `summary generation failed for #${ticket.id}: ${describeError(e)}`);
     return fallback;
   }
 }
@@ -234,7 +230,7 @@ async function runSteps({
         await step.run({ ticket, client, actorId, workerId });
         results.push({ name: step.name, ok: true });
       } catch (e: unknown) {
-        log.warn("resolution", `${step.name} step failed for #${ticket.id}: ${errorMessage(e)}`);
+        log.warn("resolution", `${step.name} step failed for #${ticket.id}: ${describeError(e)}`);
         results.push({ name: step.name, ok: false });
       }
     }
@@ -252,7 +248,7 @@ function schedule(args: PipelineArgs): void {
   if (!autoRunEnabled()) return;
   void Promise.resolve()
     .then(() => onResolved(args))
-    .catch((e: unknown) => log.warn("resolution", `pipeline failed for #${args.ticket?.id}: ${errorMessage(e)}`));
+    .catch((e: unknown) => log.warn("resolution", `pipeline failed for #${args.ticket?.id}: ${describeError(e)}`));
 }
 
 export = {
