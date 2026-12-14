@@ -1,3 +1,4 @@
+const { describeError } = require("./errors");
 import db = require("./db");
 import log = require("./log");
 import audit = require("./audit");
@@ -27,16 +28,11 @@ interface CandidateExtraction {
 const CANDIDATE = "candidate";
 const REJECTED = "rejected";
 
-function errorMessage(error: unknown): string {
-  if (error && typeof error === "object" && "message" in error) return String((error as { message?: unknown }).message);
-  return String(error);
-}
-
 function existingCandidate(ticketId: number): DbRow | null {
   try {
     return db.candidateForTicket(ticketId);
   } catch (e: unknown) {
-    log.warn("resolution-memory", `failed to fetch existing candidate for ticket ${ticketId}: ${errorMessage(e)}`);
+    log.warn("resolution-memory", `failed to fetch existing candidate for ticket ${ticketId}: ${describeError(e)}`);
     return null;
   }
 }
@@ -66,7 +62,7 @@ async function extractCandidate(ticket: Ticket, _events: DbRow[]): Promise<Candi
     const msgs = db.getThreadMessages(ticket.thread_ts) || [];
     for (const m of msgs.slice(-10)) threadBits.push(`${m.role}: ${(m.content || "").slice(0, 400)}`);
   } catch (e: unknown) {
-    log.warn("resolution-memory", `failed to get thread messages for ticket ${ticket.thread_ts}: ${errorMessage(e)}`);
+    log.warn("resolution-memory", `failed to get thread messages for ticket ${ticket.thread_ts}: ${describeError(e)}`);
   }
   const prompt = [
     "Extract a reusable support fact from this resolved ticket as JSON:",
@@ -95,7 +91,7 @@ async function extractCandidate(ticket: Ticket, _events: DbRow[]): Promise<Candi
   try {
     return validateExtraction(JSON.parse(match[0]));
   } catch (e: unknown) {
-    log.debug("resolution-memory", `failed to parse candidate JSON: ${errorMessage(e)}`);
+    log.debug("resolution-memory", `failed to parse candidate JSON: ${describeError(e)}`);
     return null;
   }
 }
@@ -117,7 +113,7 @@ async function proposeFromTicket({
   try {
     extraction = await extractCandidate(ticket, db.listTicketEvents(ticketId, 50));
   } catch (e: unknown) {
-    log.warn("resolution-memory", `extraction failed for #${ticketId}: ${errorMessage(e)}`);
+    log.warn("resolution-memory", `extraction failed for #${ticketId}: ${describeError(e)}`);
   }
   const question = extraction ? extraction.problem : ticket.question;
   const answer = extraction

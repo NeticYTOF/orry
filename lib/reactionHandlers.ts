@@ -1,3 +1,4 @@
+const { messageIfAny } = require("./errors");
 const configModule = require("./config");
 const db = require("./db");
 const log = require("./log");
@@ -33,12 +34,6 @@ const UP_REACTIONS = new Set([
 ]);
 const DOWN_REACTIONS = new Set(["nono", "-1", "thumbsdown", "sad-pf"]);
 
-function errorMessage(error: unknown): string | undefined {
-  if (typeof error !== "object" || error === null || !("message" in error)) return undefined;
-  const message = (error as { message?: unknown }).message;
-  return typeof message === "string" ? message : undefined;
-}
-
 function errorData(error: unknown): Record<string, unknown> | undefined {
   if (typeof error !== "object" || error === null || !("data" in error)) return undefined;
   const data = (error as { data?: unknown }).data;
@@ -50,13 +45,13 @@ async function messageAuthor(client: SlackClient, channel: string, ts: string): 
     const replies = await client.conversations?.replies?.({ channel, ts, limit: 1, inclusive: true });
     if (replies?.messages?.[0]) return replies.messages[0].user || null;
   } catch (e: unknown) {
-    log.debug("handlers", `replies lookup failed for ${ts}: ${errorMessage(e)}`);
+    log.debug("handlers", `replies lookup failed for ${ts}: ${messageIfAny(e)}`);
   }
   try {
     const hist = await client.conversations?.history?.({ channel, latest: ts, limit: 1, inclusive: true });
     return hist?.messages?.[0]?.user || null;
   } catch (e: unknown) {
-    log.debug("handlers", `history lookup failed for ${ts}: ${errorMessage(e)}`);
+    log.debug("handlers", `history lookup failed for ${ts}: ${messageIfAny(e)}`);
     return null;
   }
 }
@@ -80,7 +75,7 @@ async function onReactionAdded({ event, client }: { event: ReactionEvent; client
       require("./outboundLog").recordDelete({ channel, ts: event.item.ts, source: "x_reaction" });
       log.info("handlers", `deleted message ${event.item.ts} via reaction`);
     } catch (e: unknown) {
-      log.warn("handlers", `could not delete ${event.item.ts}: ${errorData(e)?.error || errorMessage(e)}`);
+      log.warn("handlers", `could not delete ${event.item.ts}: ${errorData(e)?.error || messageIfAny(e)}`);
     }
     return;
   }

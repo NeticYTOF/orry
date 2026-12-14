@@ -1,3 +1,4 @@
+const { describeError } = require("./errors");
 import crypto = require("crypto");
 import db = require("./db");
 import log = require("./log");
@@ -57,11 +58,6 @@ interface Client {
 type Judge = typeof resolutionJudge.judgeResolution;
 type JudgeResult = Awaited<ReturnType<Judge>>;
 const { config } = configModule;
-
-function errorMessage(error: unknown): string {
-  if (error && typeof error === "object" && "message" in error) return String((error as { message?: unknown }).message);
-  return String(error);
-}
 
 interface TranscriptRow {
   ts?: string | number | null;
@@ -187,7 +183,7 @@ async function fetchTranscript(ticket: Row, client: Client | null): Promise<Tran
       const result = await client.conversations.replies({ channel: ticket.channel, ts: ticket.thread_ts, limit: 100 });
       return normalizeSlackMessages(result.messages || [], ticket);
     } catch (error: unknown) {
-      log.debug("resolution", `thread fetch failed for #${ticket.id}: ${errorMessage(error)}`);
+      log.debug("resolution", `thread fetch failed for #${ticket.id}: ${describeError(error)}`);
     }
   }
   return fallbackTranscript(ticket);
@@ -383,7 +379,7 @@ function schedule({
   const timer = setTimeout(() => {
     timers.delete(String(ticketId));
     void judgeTicket(ticketId, { client, program, judge }).catch((error: unknown) =>
-      log.warn("resolution", `judgement failed for #${ticketId}: ${errorMessage(error)}`),
+      log.warn("resolution", `judgement failed for #${ticketId}: ${describeError(error)}`),
     );
   }, delayMs);
   if (timer.unref) timer.unref();
@@ -423,7 +419,7 @@ async function drainBacklog({
         () => {
           backlogTimer = null;
           void drainBacklog({ spacingMs }).catch((error: unknown) =>
-            log.warn("resolution", `backlog drain failed: ${errorMessage(error)}`),
+            log.warn("resolution", `backlog drain failed: ${describeError(error)}`),
           );
         },
         Math.max(1, backoffUntil - now),
@@ -438,7 +434,7 @@ async function drainBacklog({
       backlogTimer = setTimeout(() => {
         backlogTimer = null;
         void drainBacklog({ spacingMs }).catch((error: unknown) =>
-          log.warn("resolution", `backlog drain failed: ${errorMessage(error)}`),
+          log.warn("resolution", `backlog drain failed: ${describeError(error)}`),
         );
       }, spacingMs - elapsed);
       if (backlogTimer.unref) backlogTimer.unref();
@@ -464,7 +460,7 @@ async function drainBacklog({
       backlogTimer = setTimeout(() => {
         backlogTimer = null;
         void drainBacklog({ spacingMs }).catch((error: unknown) =>
-          log.warn("resolution", `backlog drain failed: ${errorMessage(error)}`),
+          log.warn("resolution", `backlog drain failed: ${describeError(error)}`),
         );
       }, spacingMs);
       if (backlogTimer.unref) backlogTimer.unref();
@@ -531,13 +527,13 @@ function start(
   if (sweepTimer) return sweepTimer;
   startupTimer = setTimeout(() => {
     void sweepStale({ client }).catch((error: unknown) =>
-      log.warn("resolution", `startup sweep failed: ${errorMessage(error)}`),
+      log.warn("resolution", `startup sweep failed: ${describeError(error)}`),
     );
   }, STARTUP_SWEEP_DELAY_MS);
   if (startupTimer.unref) startupTimer.unref();
   sweepTimer = setInterval(() => {
     void sweepStale({ client }).catch((error: unknown) =>
-      log.warn("resolution", `stale sweep failed: ${errorMessage(error)}`),
+      log.warn("resolution", `stale sweep failed: ${describeError(error)}`),
     );
   }, intervalMs);
   if (sweepTimer.unref) sweepTimer.unref();

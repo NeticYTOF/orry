@@ -1,3 +1,4 @@
+const { messageIfAny } = require("./errors");
 import type { TeachInput } from "./types";
 import knowledge = require("./knowledge");
 import respond = require("./respond");
@@ -130,12 +131,6 @@ const topGaps = (
   )(limit, sinceMs, options);
 const teach = (input: TeachInput): number | null => (learn.teach as (value: TeachInput) => number | null)(input);
 
-function errorMessage(error: unknown): string | undefined {
-  if (typeof error !== "object" || error === null || !("message" in error)) return undefined;
-  const message = (error as { message?: unknown }).message;
-  return typeof message === "string" ? message : undefined;
-}
-
 const GAP_LIMIT = 15;
 const PENDING_LIMIT = 15;
 const NOT_ALLOWED = "that one's helpers-only :ban:";
@@ -238,7 +233,7 @@ async function askCommand({ command, ack, respond: sendEphemeral }: CommandArgs)
     await sendEphemeral({ response_type: "ephemeral", text: chatReply || respond.MENTION_FALLBACK });
     db.recordMetric(chatReply ? "answer_chat" : "fallback");
   } catch (e: unknown) {
-    log.error("commands", `${brand.cmd()} failed:`, errorMessage(e));
+    log.error("commands", `${brand.cmd()} failed:`, messageIfAny(e));
     await sendEphemeral({ response_type: "ephemeral", text: respond.ERROR_FALLBACK });
   }
 }
@@ -262,8 +257,8 @@ async function checkCommand({ command, ack, respond: sendEphemeral }: CommandArg
     await sendEphemeral({ response_type: "ephemeral", text: replyText });
     db.recordMetric("command_check");
   } catch (e: unknown) {
-    log.error("commands", `${brand.cmd("check")} failed:`, errorMessage(e));
-    await sendEphemeral({ response_type: "ephemeral", text: `Could not inspect repository: ${errorMessage(e)}` });
+    log.error("commands", `${brand.cmd("check")} failed:`, messageIfAny(e));
+    await sendEphemeral({ response_type: "ephemeral", text: `Could not inspect repository: ${messageIfAny(e)}` });
   }
 }
 
@@ -278,7 +273,7 @@ async function sourcesCommand({ command, ack, respond: sendEphemeral }: CommandA
       ? [...(prog.sources || []), ...(prog.sharedSources ? require("./programs").shared().sources || [] : [])]
       : [];
   } catch (e: unknown) {
-    await sendEphemeral({ response_type: "ephemeral", text: `couldn't read sources.json: ${errorMessage(e)}` });
+    await sendEphemeral({ response_type: "ephemeral", text: `couldn't read sources.json: ${messageIfAny(e)}` });
     return;
   }
 
@@ -305,7 +300,7 @@ async function reloadCommand({ ack, respond: sendEphemeral }: CommandArgs): Prom
       text: "refreshed the docs and cleared the answer cache :yesyes:",
     });
   } catch (e: unknown) {
-    await sendEphemeral({ response_type: "ephemeral", text: `refresh failed: ${errorMessage(e)}` });
+    await sendEphemeral({ response_type: "ephemeral", text: `refresh failed: ${messageIfAny(e)}` });
   }
 }
 
@@ -378,7 +373,7 @@ async function teachCommand({ command, ack, respond: sendEphemeral, client }: Co
         threadTs = recentWithThread.thread_ts || recentWithThread.ts;
       }
     } catch (e: unknown) {
-      log.debug("commands", `could not inspect channel history for thread: ${errorMessage(e)}`);
+      log.debug("commands", `could not inspect channel history for thread: ${messageIfAny(e)}`);
     }
   }
 
@@ -396,7 +391,7 @@ async function teachCommand({ command, ack, respond: sendEphemeral, client }: Co
         return;
       }
     } catch (e: unknown) {
-      log.error("commands", "teach thread failed:", errorMessage(e));
+      log.error("commands", "teach thread failed:", messageIfAny(e));
     }
   }
 
@@ -437,7 +432,7 @@ async function teachThreadShortcut({ shortcut, ack, client }: ShortcutArgs): Pro
         : `already queued this thread, or couldn't save it — check \`${brand.cmd("pending")}\``,
     });
   } catch (e: unknown) {
-    log.error("commands", "teach-thread shortcut failed:", errorMessage(e));
+    log.error("commands", "teach-thread shortcut failed:", messageIfAny(e));
     await client.chat.postEphemeral({ channel, user, text: respond.ERROR_FALLBACK });
   }
 }
@@ -599,7 +594,7 @@ async function onMemberJoined({ event, body, client }: MemberJoinedArgs): Promis
     try {
       await client.chat.postEphemeral({ channel, user, text: welcomeText(program) });
     } catch (error: unknown) {
-      log.warn("commands", `could not greet ${user} in ${channel}: ${errorMessage(error)}`);
+      log.warn("commands", `could not greet ${user} in ${channel}: ${messageIfAny(error)}`);
     }
   }
 }
@@ -699,7 +694,7 @@ async function programCommand({ command, ack, respond: sendEphemeral }: CommandA
       programs.saveProgram(progObj);
       await sendEphemeral({ response_type: "ephemeral", text: `saved program \`${progObj.id}\` :yesyes:` });
     } catch (e: unknown) {
-      await sendEphemeral({ response_type: "ephemeral", text: `could not add program: ${errorMessage(e)}` });
+      await sendEphemeral({ response_type: "ephemeral", text: `could not add program: ${messageIfAny(e)}` });
     }
     return;
   }
@@ -788,7 +783,7 @@ function register(app: AppLike): void {
       const res = await client.chat.postMessage(payload);
       outboundLog.recordSent(payload, res, "thread_summary");
     } catch (e: unknown) {
-      log.debug("commands", `sum_post_to_thread error: ${errorMessage(e)}`);
+      log.debug("commands", `sum_post_to_thread error: ${messageIfAny(e)}`);
     }
   });
 
