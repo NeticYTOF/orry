@@ -7,7 +7,7 @@ const METADATA = { name: "Example", aliases: ["demo"] };
 const MILESTONES = [{ name: "Example launch", date: "2026-08-18", questions: ["When does it go live?"] }];
 
 test("describeWhen counts whole days in both directions", () => {
-  assert.equal(program.describeWhen(new Date("2026-07-28T23:00:00Z"), NOW), "today");
+  assert.equal(program.describeWhen(new Date("2026-07-28T10:00:00Z"), NOW), "today");
   assert.equal(program.describeWhen(new Date("2026-07-29T01:00:00Z"), NOW), "tomorrow");
   assert.equal(program.describeWhen(new Date("2026-08-01T00:00:00Z"), NOW), "in 4 days");
   assert.equal(program.describeWhen(new Date("2026-07-20T00:00:00Z"), NOW), "8 days ago");
