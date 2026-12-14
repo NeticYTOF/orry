@@ -69,6 +69,18 @@ test("wait median is upper-median over non-negative finite lags", () => {
   assert.equal(est.windowDays, 7);
 });
 
+test("a ticket answered the moment it was created still counts", () => {
+  db.saveProgram({ id: "char-wait-zero", name: "Z", helpChannel: "C-Z", channels: ["C-Z"] });
+  programs.invalidate();
+  seedLag("char-wait-zero", "char-wz-0", 200000, 0);
+  seedLag("char-wait-zero", "char-wz-1", 200000, 60000);
+  seedLag("char-wait-zero", "char-wz-2", 200000, 120000);
+
+  const est = wait.estimate({ programId: "char-wait-zero" });
+  assert.equal(est.sampleSize, 3, "a zero wait is a real wait and belongs in the sample");
+  assert.equal(est.medianWaitMs, 60000, "and it sorts like any other lag");
+});
+
 test("wait category falls back to program below the category floor", () => {
   db.saveProgram({ id: "char-wait-cat", name: "C", helpChannel: "C-C", channels: ["C-C"] });
   programs.invalidate();
