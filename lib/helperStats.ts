@@ -62,8 +62,6 @@ interface HelperStatsOptions {
   since?: number;
 }
 
-const OPEN_STATUSES = ["claimed", "assigned", "waiting_for_helper", "escalated", "reopened"];
-
 function median(values: number[]): number | null {
   const sorted = values.filter((value) => Number.isFinite(value) && value >= 0).sort((a, b) => a - b);
   if (sorted.length === 0) return null;

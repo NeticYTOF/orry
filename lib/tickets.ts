@@ -1354,7 +1354,6 @@ function claimTicket({
   } catch (e) {
     log.debug("tickets", `claim lifecycle record failed for #${ticketId}: ${errorMessage(e)}`);
   }
-  const prog = program || programs.get(ticket.program_id);
   if (client && updated.card_ts)
     void syncCard(client, updated, `[Ticket #${updated.id}] Claimed by <@${actorId}>`).catch(() => {});
   return { ok: true, ticket: updated };
@@ -1385,7 +1384,6 @@ function unclaimTicket({
   } catch (e) {
     log.debug("tickets", `release lifecycle record failed for #${ticketId}: ${errorMessage(e)}`);
   }
-  const prog = program || programs.get(ticket.program_id);
   if (client && updated.card_ts)
     void syncCard(client, updated, `[Ticket #${updated.id}] Released to the queue`).catch(() => {});
   return { ok: true, ticket: updated };
@@ -1640,7 +1638,6 @@ function assignTicket({
   } catch (e) {
     log.debug("tickets", `assign offer record failed for #${ticketId}: ${errorMessage(e)}`);
   }
-  const prog = program || programs.get(ticket.program_id);
   if (client && updated.card_ts)
     void syncCard(client, updated, `[Ticket #${updated.id}] Assigned to <@${assigneeId}>`).catch(() => {});
   return { ok: true, ticket: updated };
@@ -1695,7 +1692,6 @@ function duplicateTicket({
   if (!ok) return { error: "ticket could not be marked duplicate" };
   const updated = db.getTicket(ticketId);
   recordTransition(updated, actorId, "duplicate", { of: canon });
-  const prog = program || programs.get(ticket.program_id);
   if (client && updated.card_ts)
     void syncCard(client, updated, `[Ticket #${updated.id}] Duplicate of #${canon}`).catch(() => {});
   return { ok: true, ticket: updated };
@@ -1716,7 +1712,6 @@ function escalateStatusTicket({
   if (!ok) return { error: "ticket could not be escalated" };
   const updated = db.getTicket(ticketId);
   recordTransition(updated, actorId, "escalated");
-  const prog = program || programs.get(ticket.program_id);
   if (client && updated.card_ts) void syncCard(client, updated, `[Ticket #${updated.id}] Escalated`).catch(() => {});
   return { ok: true, ticket: updated };
 }

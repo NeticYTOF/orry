@@ -307,7 +307,7 @@ function annotateHeadingAnchors(html: string, baseUrl: string, links: Map<string
 
   content = content.replace(
     /<h([1-6])[^>]*\bid="([^"]+)"[^>]*>([\s\S]*?)<\/h\1>/gi,
-    (match: string, level: string, id: string, headingInner: string) => {
+    (match: string, _level: string, id: string, headingInner: string) => {
       const headingText = headingInner.replace(/<[^>]+>/g, "").trim();
       if (!headingText) return match;
       if (links) links.set(headingText.toLowerCase(), `${baseUrl}#${id}`);
@@ -317,7 +317,7 @@ function annotateHeadingAnchors(html: string, baseUrl: string, links: Map<string
 
   content = content.replace(
     /<(?:section|div)[^>]*\bid="([^"]+)"[^>]*>[\s\S]{0,80}?<h([1-6])[^>]*>([\s\S]*?)<\/h\2>/gi,
-    (match: string, id: string, level: string, headingInner: string) => {
+    (match: string, id: string, _level: string, headingInner: string) => {
       const headingText = headingInner.replace(/<[^>]+>/g, "").trim();
       if (!headingText) return match;
       if (links) links.set(headingText.toLowerCase(), `${baseUrl}#${id}`);
@@ -327,7 +327,7 @@ function annotateHeadingAnchors(html: string, baseUrl: string, links: Map<string
 
   content = content.replace(
     /<h([1-6])[^>]*>([\s\S]*?)<\/h\1>/gi,
-    (match: string, level: string, headingInner: string) => {
+    (match: string, _level: string, headingInner: string) => {
       const headingText = headingInner.replace(/<[^>]+>/g, "").trim();
       if (!headingText) return match;
       return `\n\n## ${headingText}\n\n`;

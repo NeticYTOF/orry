@@ -100,7 +100,7 @@ function openStatus(status: unknown): boolean {
   );
 }
 
-function autoResolveEnabled(ticket: Row, program: Row | Program | null): boolean {
+function autoResolveEnabled(_ticket: Row, program: Row | Program | null): boolean {
   const behavior = program ? (programModel.behaviorFor(program) as { help?: { autoResolve?: boolean } }) : null;
   return !!behavior && behavior.help?.autoResolve === true;
 }
