@@ -820,3 +820,12 @@ test("an admin session reaches the prefix routes and they do what they say", asy
     assert.equal(res.status, 200, `${method} ${path}`);
   }
 });
+
+test("a path nothing serves is the plain 404, including the prefixes the dispatcher used to route", async () => {
+  const serve = require("./serve");
+  for (const path of ["/internal/programs/anything", "/internal/v1x/health", "/api/nope"]) {
+    const res = await serve.handleRequest(new Request(`http://localhost${path}`));
+    assert.equal(res.status, 404, path);
+    assert.equal(await res.text(), "not found", path);
+  }
+});

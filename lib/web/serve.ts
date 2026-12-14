@@ -1100,11 +1100,7 @@ async function handleRequest(req: Request): Promise<Response> {
       if (res) return res;
     }
 
-    if (
-      url.pathname.startsWith("/api/") ||
-      url.pathname.startsWith("/internal/v1/") ||
-      url.pathname.startsWith("/internal/programs/")
-    ) {
+    if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/internal/v1/")) {
       const res = await handleApi(req);
       if (res) return res;
     }
