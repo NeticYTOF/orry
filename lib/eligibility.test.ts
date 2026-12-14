@@ -604,7 +604,7 @@ test("release gates: zero misfires on protected classes", () => {
   assert.ok(classes.muted.length > 0);
   assert.ok(classes.sensitive.length > 0);
   for (const [cls, list] of Object.entries(classes)) {
-    for (const [name, fixture, decision, reason] of list) {
+    for (const [name, fixture, decision] of list) {
       const got = run(fixture);
       assert.equal(got.decision, decision, `${cls}/${name}: got ${got.decision}`);
       if (decision !== "reply") assert.notEqual(got.decision, "reply", `${cls}/${name} must never reply`);

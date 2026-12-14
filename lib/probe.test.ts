@@ -129,7 +129,7 @@ test("probe reports citation membership against retrieved chunks", async () => {
 });
 
 test("probe surfaces firstTokenMs only when streaming yields text", async () => {
-  answer.getAnswerOrChatStream = async (q: string, corpus: string, ctx: unknown, opts: ProbeOptions) => {
+  answer.getAnswerOrChatStream = async (_q: string, _corpus: string, _ctx: unknown, opts: ProbeOptions) => {
     if (opts?.onText) opts.onText("partial");
     return { source: "Acme FAQ", answer: "partial" };
   };

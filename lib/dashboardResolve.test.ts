@@ -88,7 +88,7 @@ test("internalUserInfo caches a lookup so a page full of one user's rows costs o
   let calls = 0;
   api.setSlackClient({
     users: {
-      info: async ({ user }: { user: string }) => {
+      info: async ({ user: _user }: { user: string }) => {
         calls += 1;
         return { user: { name: "u", profile: { display_name: "D" } } };
       },

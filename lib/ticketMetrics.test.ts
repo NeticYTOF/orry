@@ -58,7 +58,7 @@ test("all metric surfaces use current resolved state, resolved_at windows, and s
     resolvedAt: inWindow + 10,
     creditId: "U-answered",
   });
-  const assignee = insertTicket({
+  const _assignee = insertTicket({
     threadTs: "assignee",
     status: "resolved",
     createdAt: inWindow,
