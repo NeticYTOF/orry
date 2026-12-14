@@ -1,3 +1,4 @@
+const { describeError } = require("./errors");
 import dbModule = require("./db");
 import replyModule = require("./reply");
 import logModule = require("./log");
@@ -170,13 +171,6 @@ const assignmentLifecycle: AssignmentLifecycleModule = assignmentLifecycleModule
 const ticketCategory = ticketCategoryModule as TicketCategoryModule;
 const resolutionPipeline = resolutionPipelineModule as ResolutionPipelineModule;
 
-function errorMessage(error: unknown): string {
-  if (error && typeof error === "object" && "message" in error) {
-    return String((error as { message?: unknown }).message);
-  }
-  return String(error);
-}
-
 const CLAIMABLE = ["open", "waiting_for_helper", "reopened"];
 const WORKABLE = ["claimed", "assigned"];
 const CLOSED = ["resolved", "closed"];
@@ -196,14 +190,14 @@ function isActorAllowed(programId: string, actorId: string | null, allowEmpty = 
   try {
     if (isAdmin && isAdmin(actorId)) return true;
   } catch (e: unknown) {
-    log.debug("tickets", `isAdmin check failed: ${errorMessage(e)}`);
+    log.debug("tickets", `isAdmin check failed: ${describeError(e)}`);
   }
   try {
     const helpers = db.listHelpers(programId);
     if (helpers.length === 0) return !!allowEmpty;
     if (db.isHelper(programId, actorId)) return true;
   } catch (e: unknown) {
-    log.debug("tickets", `helper check failed: ${errorMessage(e)}`);
+    log.debug("tickets", `helper check failed: ${describeError(e)}`);
   }
   return false;
 }
@@ -241,7 +235,7 @@ function getOrganizerChannel(program: Program | null, workspaceId: string | null
       const anyOrg = channels.find((c: TicketDatabaseRow) => c.kind === "organizer");
       if (anyOrg) return anyOrg.channel_id;
     } catch (e) {
-      log.debug("tickets", `getOrganizerChannel queries failed: ${errorMessage(e)}`);
+      log.debug("tickets", `getOrganizerChannel queries failed: ${describeError(e)}`);
     }
   }
   return null;
@@ -261,7 +255,7 @@ function recordTransition(
   try {
     db.addTicketEvent({ ticketId: ticket.id, programId: ticket.program_id, actorId, eventType, detail, createdAt });
   } catch (e: unknown) {
-    log.debug("tickets", `event record failed: ${errorMessage(e)}`);
+    log.debug("tickets", `event record failed: ${describeError(e)}`);
   }
   try {
     audit.record({
@@ -273,7 +267,7 @@ function recordTransition(
       metadata: detail,
     });
   } catch (e: unknown) {
-    log.debug("tickets", `audit record failed: ${errorMessage(e)}`);
+    log.debug("tickets", `audit record failed: ${describeError(e)}`);
   }
 }
 
@@ -283,7 +277,7 @@ function startNewEpoch(ticket: Ticket | null): void {
     const fresh = db.getTicket(ticket.id) || ticket;
     assignmentLifecycle.recordOffer({ ticket: fresh, to: null, source: "reopened" });
   } catch (e: unknown) {
-    log.debug("tickets", `reopen epoch record failed for #${ticket.id}: ${errorMessage(e)}`);
+    log.debug("tickets", `reopen epoch record failed for #${ticket.id}: ${describeError(e)}`);
   }
 }
 
@@ -415,7 +409,7 @@ function buildTicketCardBlocks(
             }));
         }
       } catch (e) {
-        log.debug("tickets", `helper recommendation failed: ${errorMessage(e)}`);
+        log.debug("tickets", `helper recommendation failed: ${describeError(e)}`);
         list = [];
       }
     }
@@ -423,7 +417,7 @@ function buildTicketCardBlocks(
     try {
       passed = assignmentLifecycle.helpersWhoPassed(ticket.program_id, ticket.id);
     } catch (e) {
-      log.debug("tickets", `helpersWhoPassed lookup failed for #${ticket.id}: ${errorMessage(e)}`);
+      log.debug("tickets", `helpersWhoPassed lookup failed for #${ticket.id}: ${describeError(e)}`);
     }
     const botId = (() => {
       try {
@@ -611,7 +605,7 @@ async function reconcileTicketUIOnce({
       ...routingOptions(prog, ticket),
     });
   } catch (e) {
-    log.debug("tickets", `helper recommendation failed: ${errorMessage(e)}`);
+    log.debug("tickets", `helper recommendation failed: ${describeError(e)}`);
   }
   const projection = ticketUIProjection(ticket, prog, candidates);
   if (cardText) projection.card.text = cardText;
@@ -760,7 +754,7 @@ function applyCategory(
     if (category) db.setTicketTriage(ticketId, { category, categorySource: "classifier" });
     return category;
   } catch (e) {
-    log.debug("tickets", `classify failed for #${ticketId}: ${errorMessage(e)}`);
+    log.debug("tickets", `classify failed for #${ticketId}: ${describeError(e)}`);
     return null;
   }
 }
@@ -872,7 +866,7 @@ async function ensureSupportTicket(options: EnsureSupportTicketOptions): Promise
       }
     } catch (e) {
       recordSlackSyncFailure("thread_post", ticket, e as SlackError);
-      log.warn("tickets", `support ticket UI post failed for #${ticket.id}: ${errorMessage(e)}`);
+      log.warn("tickets", `support ticket UI post failed for #${ticket.id}: ${describeError(e)}`);
     }
   }
   const fresh = db.getTicket(ticket.id);
@@ -939,13 +933,13 @@ function markWaitingForHelper({
     try {
       assignmentLifecycle.recordOffer({ ticket: updated, to: null, source: "queue" });
     } catch (e) {
-      log.debug("tickets", `pool offer record failed for #${ticketId}: ${errorMessage(e)}`);
+      log.debug("tickets", `pool offer record failed for #${ticketId}: ${describeError(e)}`);
     }
   }
   try {
     shadowRoutingModule.snapshotForTicket(updated);
   } catch (e) {
-    log.warn("tickets", `shadow routing snapshot failed for #${ticketId}: ${errorMessage(e)}`);
+    log.warn("tickets", `shadow routing snapshot failed for #${ticketId}: ${describeError(e)}`);
   }
   if (!autoBlocked && prog && prog.autoAssign === true && !updated.assignee_id && !alreadyOffered) {
     try {
@@ -961,11 +955,11 @@ function markWaitingForHelper({
         try {
           assignmentLifecycle.recordOffer({ ticket: updated, to: top.userId, source: "auto" });
         } catch (e) {
-          log.debug("tickets", `auto offer record failed for #${ticketId}: ${errorMessage(e)}`);
+          log.debug("tickets", `auto offer record failed for #${ticketId}: ${describeError(e)}`);
         }
       }
     } catch (e) {
-      log.warn("tickets", `auto-assign failed for #${ticketId}: ${errorMessage(e)}`);
+      log.warn("tickets", `auto-assign failed for #${ticketId}: ${describeError(e)}`);
     }
   }
   if (!autoBlocked && client && updated.card_ts)
@@ -1077,7 +1071,7 @@ function recordSlackSyncFailure(surface: string, ticket: Ticket | null, err: Sla
       ticket?.program_id || null,
     );
   } catch (e) {
-    log.debug("tickets", `sync failure metric failed: ${errorMessage(e)}`);
+    log.debug("tickets", `sync failure metric failed: ${describeError(e)}`);
   }
 }
 
@@ -1148,7 +1142,7 @@ async function postCard({
           ...routingOptions(prog, ticket),
         });
       } catch (e) {
-        log.debug("tickets", `helper recommendation failed: ${errorMessage(e)}`);
+        log.debug("tickets", `helper recommendation failed: ${describeError(e)}`);
       }
       const cardBlocks = reply.plainDashesInBlocks(buildTicketCardBlocks(ticket, prog, candidates));
       const res = await slackMessages.sendProgramMessage({
@@ -1182,7 +1176,7 @@ async function postCard({
       recordSlackSyncFailure("card_post", ticket, e as SlackError);
       log.error(
         "tickets",
-        `failed to post ticket card to organizer channel ${organizerChannel} for program ${programId}: ${errorMessage(e)}`,
+        `failed to post ticket card to organizer channel ${organizerChannel} for program ${programId}: ${describeError(e)}`,
       );
     }
   }
@@ -1239,7 +1233,7 @@ function creditThreadReply(ticket: Ticket, userId: string): void {
   try {
     db.recordHumanReply(ticket.id);
   } catch (e) {
-    log.debug("tickets", `last human reply record failed for #${ticket.id}: ${errorMessage(e)}`);
+    log.debug("tickets", `last human reply record failed for #${ticket.id}: ${describeError(e)}`);
   }
   try {
     const already = db
@@ -1250,7 +1244,7 @@ function creditThreadReply(ticket: Ticket, userId: string): void {
     db.recordFirstResponse(ticket.id, true);
     helperRoute.recordReply({ programId: ticket.program_id, userId, category: ticket.category });
   } catch (e) {
-    log.debug("tickets", `thread reply credit failed for #${ticket.id}: ${errorMessage(e)}`);
+    log.debug("tickets", `thread reply credit failed for #${ticket.id}: ${describeError(e)}`);
   }
 }
 
@@ -1273,7 +1267,7 @@ function noteHelperEngaged({
     if (!prog || !isActorAllowed(prog.id, userId, false)) return;
     if (!db.isTakeover(threadTs)) db.markTakeover(threadTs, channel, userId);
   } catch (e) {
-    log.debug("tickets", `helper engagement mark failed: ${errorMessage(e)}`);
+    log.debug("tickets", `helper engagement mark failed: ${describeError(e)}`);
   }
 }
 
@@ -1322,14 +1316,14 @@ function noteThreadActivity({
           threadTs: updated.thread_ts,
           text: reply.plainDashes(`Ticket reopened by <@${userId}>.`),
         })
-        .catch((e) => log.debug("tickets", `reopen notice failed for #${updated.id}: ${errorMessage(e)}`));
+        .catch((e) => log.debug("tickets", `reopen notice failed for #${updated.id}: ${describeError(e)}`));
     }
   }
   try {
     // Inline on purpose: resolutionWatcher requires this module, so a top-level import would close the cycle.
     require("./resolutionWatcher").schedule({ ticketId: updated.id, client, program: prog });
   } catch (e) {
-    log.debug("tickets", `resolution watcher schedule failed for #${updated.id}: ${errorMessage(e)}`);
+    log.debug("tickets", `resolution watcher schedule failed for #${updated.id}: ${describeError(e)}`);
   }
   return updated;
 }
@@ -1351,7 +1345,7 @@ function claimTicket({
   try {
     assignmentLifecycle.recordClaim({ ticket: updated, userId: actorId });
   } catch (e) {
-    log.debug("tickets", `claim lifecycle record failed for #${ticketId}: ${errorMessage(e)}`);
+    log.debug("tickets", `claim lifecycle record failed for #${ticketId}: ${describeError(e)}`);
   }
   if (client && updated.card_ts)
     void syncCard(client, updated, `[Ticket #${updated.id}] Claimed by <@${actorId}>`).catch(() => {});
@@ -1380,7 +1374,7 @@ function unclaimTicket({
     assignmentLifecycle.recordRelease({ ticket: updated, userId: releasedBy });
     assignmentLifecycle.recordOffer({ ticket: updated, to: null, source: "released" });
   } catch (e) {
-    log.debug("tickets", `release lifecycle record failed for #${ticketId}: ${errorMessage(e)}`);
+    log.debug("tickets", `release lifecycle record failed for #${ticketId}: ${describeError(e)}`);
   }
   if (client && updated.card_ts)
     void syncCard(client, updated, `[Ticket #${updated.id}] Released to the queue`).catch(() => {});
@@ -1432,7 +1426,7 @@ function declineAssignment({
           source: "reassign_ping",
           role,
         }).catch((e) => {
-          log.warn("tickets", `reassign ping failed for #${ticketId}: ${errorMessage(e)}`);
+          log.warn("tickets", `reassign ping failed for #${ticketId}: ${describeError(e)}`);
         });
       }
     }
@@ -1484,7 +1478,7 @@ function finishResolve(options: FinishResolveOptions): FinishResult {
     if (workerId)
       helperRoute.recordResolution({ programId: ticket.program_id, userId: workerId, category: ticket.category });
   } catch (e) {
-    log.warn("tickets", `recordResolution failed: ${errorMessage(e)}`);
+    log.warn("tickets", `recordResolution failed: ${describeError(e)}`);
   }
   if (source !== "backfill") resolutionPipeline.schedule({ ticket: updated, client, actorId, workerId });
   return {
@@ -1582,7 +1576,7 @@ async function publicReopenTicket({
         text: reply.plainDashes(`Ticket reopened${actorId ? ` by <@${actorId}>` : ""}.`),
       });
     } catch (e) {
-      log.debug("tickets", `reopen notice failed for #${updated.id}: ${errorMessage(e)}`);
+      log.debug("tickets", `reopen notice failed for #${updated.id}: ${describeError(e)}`);
     }
   }
   return { ok: true, ticket: updated };
@@ -1604,7 +1598,7 @@ function assignTicket({
   try {
     helpers = db.listHelpers(ticket.program_id);
   } catch (e) {
-    log.debug("tickets", `listHelpers failed during assign: ${errorMessage(e)}`);
+    log.debug("tickets", `listHelpers failed during assign: ${describeError(e)}`);
   }
   const memberIds = new Set(helpers.map((h) => h.user_id));
   let actorOk = true;
@@ -1612,12 +1606,12 @@ function assignTicket({
   try {
     if (actorId && helpers.length > 0 && !memberIds.has(actorId) && !(isAdmin && isAdmin(actorId))) actorOk = false;
   } catch (e) {
-    log.debug("tickets", `actor isAdmin check failed during assign: ${errorMessage(e)}`);
+    log.debug("tickets", `actor isAdmin check failed during assign: ${describeError(e)}`);
   }
   try {
     if (helpers.length > 0 && !memberIds.has(assigneeId) && !(isAdmin && isAdmin(assigneeId))) assigneeOk = false;
   } catch (e) {
-    log.debug("tickets", `assignee isAdmin check failed during assign: ${errorMessage(e)}`);
+    log.debug("tickets", `assignee isAdmin check failed during assign: ${describeError(e)}`);
   }
   if (!actorOk) return { error: "actor is not a helper of this program" };
   if (!assigneeOk) return { error: "assignee is not a helper of this program" };
@@ -1633,7 +1627,7 @@ function assignTicket({
       actorId,
     });
   } catch (e) {
-    log.debug("tickets", `assign offer record failed for #${ticketId}: ${errorMessage(e)}`);
+    log.debug("tickets", `assign offer record failed for #${ticketId}: ${describeError(e)}`);
   }
   if (client && updated.card_ts)
     void syncCard(client, updated, `[Ticket #${updated.id}] Assigned to <@${assigneeId}>`).catch(() => {});
@@ -1800,19 +1794,19 @@ async function replyToTicket({
     });
     ts = res?.ts || null;
   } catch (e) {
-    log.error("tickets", `dashboard reply failed for #${ticketId}: ${errorMessage(e)}`);
-    return { error: errorMessage(e) };
+    log.error("tickets", `dashboard reply failed for #${ticketId}: ${describeError(e)}`);
+    return { error: describeError(e) };
   }
   db.recordFirstResponse(ticketId, true);
   try {
     db.recordHumanReply(ticketId);
   } catch (e) {
-    log.debug("tickets", `last human reply record failed for #${ticketId}: ${errorMessage(e)}`);
+    log.debug("tickets", `last human reply record failed for #${ticketId}: ${describeError(e)}`);
   }
   try {
     helperRoute.recordReply({ programId: ticket.program_id, userId: authorId, category: ticket.category });
   } catch (e) {
-    log.debug("tickets", `reply expertise record failed for #${ticketId}: ${errorMessage(e)}`);
+    log.debug("tickets", `reply expertise record failed for #${ticketId}: ${describeError(e)}`);
   }
   const refreshed = db.getTicket(ticketId);
   recordTransition(refreshed, authorId, "helper_reply", { ts, text: clean });
@@ -1820,7 +1814,7 @@ async function replyToTicket({
     // Inline on purpose: resolutionWatcher requires this module, so a top-level import would close the cycle.
     require("./resolutionWatcher").schedule({ ticketId, client, program: prog });
   } catch (e) {
-    log.debug("tickets", `resolution watcher schedule failed for #${ticketId}: ${errorMessage(e)}`);
+    log.debug("tickets", `resolution watcher schedule failed for #${ticketId}: ${describeError(e)}`);
   }
   return { ok: true, ts, ticket: refreshed };
 }
@@ -1891,7 +1885,7 @@ function registerActions(app: TicketActionApp): void {
     try {
       await client.chat.postEphemeral({ channel, user: actorId, text });
     } catch (e) {
-      log.debug("tickets", `decline ack failed for #${ticketId}: ${errorMessage(e)}`);
+      log.debug("tickets", `decline ack failed for #${ticketId}: ${describeError(e)}`);
     }
   });
 
@@ -1929,7 +1923,7 @@ function registerActions(app: TicketActionApp): void {
           text: "Only the person who asked, or a helper, can resolve this one.",
         });
       } catch (e) {
-        log.debug("tickets", `ephemeral notice failed: ${errorMessage(e)}`);
+        log.debug("tickets", `ephemeral notice failed: ${describeError(e)}`);
       }
     }
   };
@@ -1949,7 +1943,7 @@ function registerActions(app: TicketActionApp): void {
           text: "Only the person who asked, or a helper, can reopen this one.",
         });
       } catch (e) {
-        log.debug("tickets", `ephemeral notice failed: ${errorMessage(e)}`);
+        log.debug("tickets", `ephemeral notice failed: ${describeError(e)}`);
       }
     }
   });
@@ -1986,7 +1980,7 @@ function registerActions(app: TicketActionApp): void {
         },
       });
     } catch (e) {
-      log.warn("tickets", `failed to open reply modal for #${ticketId}: ${errorMessage(e)}`);
+      log.warn("tickets", `failed to open reply modal for #${ticketId}: ${describeError(e)}`);
     }
   });
 
@@ -1995,7 +1989,7 @@ function registerActions(app: TicketActionApp): void {
     try {
       ({ ticketId } = JSON.parse(view.private_metadata || "{}"));
     } catch (e) {
-      log.debug("tickets", `failed to parse view metadata: ${errorMessage(e)}`);
+      log.debug("tickets", `failed to parse view metadata: ${describeError(e)}`);
       await ack({ response_action: "errors", errors: { reply_block: "could not read ticket — reopen and try again" } });
       return;
     }

@@ -1,3 +1,4 @@
+const { messageOrValue } = require("./errors");
 import path = require("node:path");
 import sqlite = require("bun:sqlite");
 import type { Database as DatabaseType, SQLQueryBindings } from "bun:sqlite";
@@ -226,10 +227,6 @@ interface Statement<Row> {
 
 function query<Row = SqlRow>(sql: string): Statement<Row> {
   return handle().query<Row, SQLQueryBindings[]>(sql) as Statement<Row>;
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 function migrate(database: DatabaseType) {
@@ -800,7 +797,7 @@ function recordLlmUsage(entry: Record<string, unknown> = {}) {
       entry.createdAt || now(),
     );
   } catch (e: unknown) {
-    log.debug("db", `llm telemetry write failed: ${errorMessage(e)}`);
+    log.debug("db", `llm telemetry write failed: ${messageOrValue(e)}`);
   }
 }
 
@@ -820,7 +817,7 @@ function llmUsageSummary(sinceMs = 24 * 60 * 60 * 1000, untilMs = now()) {
        ORDER BY requests DESC`,
     ).all(untilMs - Math.max(0, sinceMs), untilMs);
   } catch (e: unknown) {
-    log.debug("db", `llm telemetry read failed: ${errorMessage(e)}`);
+    log.debug("db", `llm telemetry read failed: ${messageOrValue(e)}`);
     return [];
   }
 }
@@ -1052,18 +1049,18 @@ function sweep() {
   try {
     purgeOutboundMessages(t);
   } catch (e: unknown) {
-    log.warn("db", `outbound log purge failed: ${errorMessage(e)}`);
+    log.warn("db", `outbound log purge failed: ${messageOrValue(e)}`);
   }
   try {
     query("DELETE FROM answer_outcomes WHERE created_at < ?").run(t - ANSWER_OUTCOME_TTL_MS);
   } catch (e: unknown) {
-    log.warn("db", `answer outcome purge failed: ${errorMessage(e)}`);
+    log.warn("db", `answer outcome purge failed: ${messageOrValue(e)}`);
   }
 
   try {
     handle().exec("PRAGMA wal_checkpoint(TRUNCATE)");
   } catch (e: unknown) {
-    log.debug("db", `wal checkpoint skipped: ${errorMessage(e)}`);
+    log.debug("db", `wal checkpoint skipped: ${messageOrValue(e)}`);
   }
 }
 
@@ -1073,7 +1070,7 @@ function startSweeper() {
     try {
       sweep();
     } catch (e: unknown) {
-      log.error("db", "sweep failed:", errorMessage(e));
+      log.error("db", "sweep failed:", messageOrValue(e));
     }
   }, SWEEP_INTERVAL_MS);
   if (sweepTimer.unref) sweepTimer.unref();
@@ -1937,7 +1934,7 @@ function getLearnedFactsWithThreads(limit = 100) {
       "SELECT id, question, channel, source_ts FROM learned_facts WHERE source_ts IS NOT NULL AND channel IS NOT NULL ORDER BY created_at DESC LIMIT ?",
     ).all(limit);
   } catch (err: unknown) {
-    log.debug("db", `getLearnedFactsWithThreads failed: ${errorMessage(err)}`);
+    log.debug("db", `getLearnedFactsWithThreads failed: ${messageOrValue(err)}`);
     return [];
   }
 }

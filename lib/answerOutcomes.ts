@@ -1,3 +1,4 @@
+const { messageOrValue } = require("./errors");
 // One row per message the answer pipeline handled: what Orry finally did
 // with it and why. Metadata only: no message text and no user id, so the
 // table can be read by a status site and kept for a year.
@@ -43,10 +44,6 @@ function safe(value: unknown): string | null {
   return SAFE.test(s) ? s : null;
 }
 
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 function ticketFor(channel: string | null, threadTs: string | null): number | null {
   if (!channel || !threadTs) return null;
   const row = db
@@ -86,7 +83,7 @@ function record(event: PipelineEvent, where: Location = {}): void {
         Date.now(),
       );
   } catch (e: unknown) {
-    log.debug("answerOutcomes", `outcome not recorded: ${errorMessage(e)}`);
+    log.debug("answerOutcomes", `outcome not recorded: ${messageOrValue(e)}`);
   }
 }
 

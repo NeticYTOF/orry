@@ -1,3 +1,4 @@
+const { messageOrValue } = require("./errors");
 const { config, requireGroundedAnswer } = require("./config");
 const { stripChannelMentions, stripSafetyPrefixes, stripThinkBlocks } = require("./textCleanup");
 const programs = require("./programs");
@@ -48,10 +49,6 @@ interface AnswerOptions {
   program?: ProgramRef;
   channel?: string | null;
   answerMode?: "program" | "general";
-}
-
-function errorMessage(error: unknown) {
-  return error instanceof Error ? error.message : String(error);
 }
 
 const NONE_MARKER = "NONE";
@@ -788,7 +785,7 @@ async function expandSearchQueries(question: string, program: ProgramRef = null,
     ].slice(0, 6);
   } catch (error: unknown) {
     if (llm.isProviderFailure(error)) throw error;
-    log.debug("retrieve", `query expansion failed: ${errorMessage(error)}`);
+    log.debug("retrieve", `query expansion failed: ${messageOrValue(error)}`);
     return [];
   }
 }
@@ -945,7 +942,7 @@ async function retryIfTruncated(
       }
     } catch (error: unknown) {
       if (llm.isProviderFailure(error)) throw error;
-      log.debug("answer", `fallback retry failed: ${errorMessage(error)}`);
+      log.debug("answer", `fallback retry failed: ${messageOrValue(error)}`);
     }
   }
   if (parsed?.answer && looksTruncated(parsed.answer)) {
@@ -1029,7 +1026,7 @@ async function verifyGrounding(
     return grounding.parseGroundingVerdict(text);
   } catch (error: unknown) {
     if (llm.isProviderFailure(error)) throw error;
-    log.debug("answer", `grounding verification failed: ${errorMessage(error)}`);
+    log.debug("answer", `grounding verification failed: ${messageOrValue(error)}`);
     return null;
   }
 }

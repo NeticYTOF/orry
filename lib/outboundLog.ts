@@ -1,3 +1,4 @@
+const { messageOrValue } = require("./errors");
 // Metadata only for what Orry puts in Slack. Message text and blocks are
 // never persisted. Logging errors must never break, delay or change a send.
 import db = require("./db");
@@ -36,10 +37,6 @@ interface DeleteEntry {
   source?: string;
 }
 
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 function isDm(channel: string): boolean {
   return /^[DUW]/.test(channel);
 }
@@ -62,7 +59,7 @@ function programFor(programId: string | null | undefined, channel: string): stri
 
 function errorCode(error: unknown): string {
   const e = (error && typeof error === "object" ? error : {}) as { code?: unknown; data?: { error?: unknown } };
-  return String(e.data?.error || e.code || errorMessage(error) || "unknown").slice(0, 60);
+  return String(e.data?.error || e.code || messageOrValue(error) || "unknown").slice(0, 60);
 }
 
 // A message belongs to a ticket when it is in the ticket's thread, or is the
@@ -98,7 +95,7 @@ function purgeTicketText(ticketId: number): number {
       )
       .run(Date.now(), ticketId).changes;
   } catch (e: unknown) {
-    log.debug("outboundLog", `ticket text purge failed: ${errorMessage(e)}`);
+    log.debug("outboundLog", `ticket text purge failed: ${messageOrValue(e)}`);
     return 0;
   }
 }
@@ -129,7 +126,7 @@ function recordPost(entry: PostEntry): number | null {
       );
     return Number(res.lastInsertRowid) || null;
   } catch (e: unknown) {
-    log.debug("outboundLog", `post not logged: ${errorMessage(e)}`);
+    log.debug("outboundLog", `post not logged: ${messageOrValue(e)}`);
     return null;
   }
 }
@@ -159,7 +156,7 @@ function recordUpdate(entry: UpdateEntry): void {
       source: entry.source || "update",
     });
   } catch (e: unknown) {
-    log.debug("outboundLog", `update not logged: ${errorMessage(e)}`);
+    log.debug("outboundLog", `update not logged: ${messageOrValue(e)}`);
   }
 }
 
@@ -193,7 +190,7 @@ function recordDelete(entry: DeleteEntry): void {
         t,
       );
   } catch (e: unknown) {
-    log.debug("outboundLog", `delete not logged: ${errorMessage(e)}`);
+    log.debug("outboundLog", `delete not logged: ${messageOrValue(e)}`);
   }
 }
 
