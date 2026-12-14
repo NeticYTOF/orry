@@ -802,26 +802,16 @@ function register(app: AppLike): void {
 
 export = {
   register,
-  adminOnly,
   adminOnlyShortcut,
   plainSpoken,
   askCommand,
-  sourcesCommand,
-  reloadCommand,
-  gapsCommand,
-  statsCommand,
-  teachCommand,
   teachThreadShortcut,
-  pendingCommand,
-  approveCommand,
-  forgetCommand,
   programCommand,
   checkCommand,
   helpCommand: askCommand,
   parseId,
   parseForgetInput,
   onMemberJoined,
-  welcomeText,
   get WELCOME() {
     return welcomeText();
   },
