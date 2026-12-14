@@ -559,7 +559,6 @@ function selectContext({
 
 export = {
   tokenize,
-  foldPlural,
   detectDomain,
   chunkSection,
   chunkSections,
@@ -572,12 +571,10 @@ export = {
   MIN_CHUNK,
   MAX_CHUNK,
   DEFAULT_BUDGET,
-  SEMANTIC_FALLBACK_BUDGET,
   IDENTITY_BUDGET,
   TIMELINE_BUDGET,
   LEARNED_BUDGET,
   LEARNED_MAX_FACTS,
   TOTAL_CONTEXT_BUDGET,
-  K1,
   B,
 };
