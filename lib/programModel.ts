@@ -272,13 +272,9 @@ function validateChannelRoles({
 export = {
   STATUSES,
   MAIN_DEFAULTS,
-  HELP_DEFAULTS,
-  MAIN_KEYS,
-  HELP_KEYS,
   behaviorFor,
   statusFor,
   sanitizeBehaviorPatch,
   mergeBehavior,
-  parseStoredBehavior,
   validateChannelRoles,
 };

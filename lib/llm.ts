@@ -632,13 +632,11 @@ export = {
   completeStream,
   isProviderFailure,
   requestCompletion,
-  streamCompletion,
   parseSseChunk,
   thinkingFor,
   isRetryableStatus,
   isRetryableError,
   stripThinking,
-  keepAliveAgent,
   MAX_ATTEMPTS,
   DEFAULT_TIMEOUT_MS,
 };

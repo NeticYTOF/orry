@@ -222,8 +222,6 @@ export = {
   corpusSection,
   describeWhen,
   describeEntry,
-  questionPairs,
   directAnswer,
   isTimingQuestion,
-  PROGRAM_PATH,
 };

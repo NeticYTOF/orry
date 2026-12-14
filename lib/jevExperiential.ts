@@ -256,9 +256,6 @@ async function experientialEvaluate(
 
 export = {
   experientialEvaluate,
-  toWireQuestions,
   toInternalAnswers,
-  classifyHttpStatus,
   isFreeModel,
-  RISK_CHOICE_CRITERIA,
 };
