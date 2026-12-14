@@ -751,7 +751,13 @@ test("every /api route refuses an anonymous caller", async () => {
   const refused: string[] = [];
   for (const [path, method] of API_ROUTES) {
     const res = await serve.handleRequest(new Request(`http://localhost${path}`, { method }));
-    if (res.status < 400 || res.status >= 500 || res.status === 404) refused.push(`${method} ${path} -> ${res.status}`);
+    const body = await res.text();
+    // Exactly 401 with the same body: a route that answered 400 because it validated the
+    // request body first would leak that the route exists and what it wants, and the old
+    // "any 4xx" version of this test could not tell the difference.
+    if (res.status !== 401 || !body.includes("unauthorized")) {
+      refused.push(`${method} ${path} -> ${res.status} ${body.slice(0, 40)}`);
+    }
   }
   assert.deepEqual(refused, [], "these routes did not refuse an anonymous caller");
 });
@@ -777,7 +783,13 @@ test("every /api route with a path segment refuses an anonymous caller", async (
   const refused: string[] = [];
   for (const [path, method] of PREFIX_ROUTES) {
     const res = await serve.handleRequest(new Request(`http://localhost${path}`, { method }));
-    if (res.status < 400 || res.status >= 500 || res.status === 404) refused.push(`${method} ${path} -> ${res.status}`);
+    const body = await res.text();
+    // Exactly 401 with the same body: a route that answered 400 because it validated the
+    // request body first would leak that the route exists and what it wants, and the old
+    // "any 4xx" version of this test could not tell the difference.
+    if (res.status !== 401 || !body.includes("unauthorized")) {
+      refused.push(`${method} ${path} -> ${res.status} ${body.slice(0, 40)}`);
+    }
   }
   assert.deepEqual(refused, [], "these prefix routes did not refuse an anonymous caller");
 });
