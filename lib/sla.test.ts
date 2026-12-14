@@ -122,4 +122,13 @@ test("suggestAction names the next step for each rule", () => {
   assert.match(sla.suggestAction({ rule: "waiting_for_helper" }), /follow up/);
 });
 
+test("waiting_for_helper fires past the threshold and not at it", () => {
+  program("p-waiting-edge", { waiting: HOUR });
+  const past = ticket("p-waiting-edge", "waiting_for_helper", NOW - HOUR - 1000);
+  ticket("p-waiting-edge", "waiting_for_helper", NOW - HOUR);
+  const violations = violationsOf("p-waiting-edge");
+  assert.equal(violations.length, 1);
+  assert.equal(violations[0].ticketId, past);
+  assert.equal(violations[0].rule, "waiting_for_helper");
+});
 export {};
