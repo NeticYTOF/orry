@@ -1282,8 +1282,6 @@ export = {
   lookupAnswer: lookup.lookupAnswer,
   answerOrChat: lookup.answerOrChat,
   sourceLineFor: reply.sourceLineFor,
-  buildContextPrompt,
-  buildChatContext,
   isRecallQuestion,
   isClarifyingQuestion,
   isOrryLoreQuestion,

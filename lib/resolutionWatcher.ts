@@ -570,9 +570,4 @@ export = {
   hasAnswer,
   enqueueForJudge,
   drainBacklog,
-  RESOLUTION_CONFIDENCE,
-  DEBOUNCE_MS,
-  STALE_QUIET_MS,
-  SWEEP_SPACING_MS,
-  JEV_BACKOFF_MS,
 };
