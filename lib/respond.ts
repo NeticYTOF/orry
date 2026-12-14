@@ -6,7 +6,7 @@ const rateLimit = require("./rateLimit");
 const db = require("./db");
 const log = require("./log");
 const brand = require("./brand");
-const { config } = require("./config");
+const { config, requireGroundedAnswer } = require("./config");
 const { stripChannelMentions } = require("./textCleanup");
 const programs = require("./programs");
 const relatedThreads = require("./relatedThreads");
@@ -235,9 +235,7 @@ function previousAnsweredQuestion(
 // A grounded reply may only point at a channel through the program's own help-channel link, and only
 // when the program is not grounded-only (those programs strip channel links from replies entirely).
 function hasDisallowedChannelMention(text: string, program: ProgramLike | null) {
-  const requireGrounded =
-    (process.env.ORRY_REQUIRE_GROUNDED_ANSWER ?? process.env.RIVET_REQUIRE_GROUNDED_ANSWER) === "1" ||
-    program?.requireGroundedAnswer;
+  const requireGrounded = requireGroundedAnswer() || program?.requireGroundedAnswer;
   const allowed = requireGrounded ? null : program?.helpChannel || config.slack.helpChannel || null;
   for (const match of text.matchAll(/<#([^|>]+)(?:\|[^>]*)?>/gi)) {
     if (!allowed || match[1].toUpperCase() !== String(allowed).toUpperCase()) return true;
@@ -324,9 +322,7 @@ async function replyFromCache({
   startedAt,
   program = null,
 }: CacheReplyArgs) {
-  const requireGrounded =
-    (process.env.ORRY_REQUIRE_GROUNDED_ANSWER ?? process.env.RIVET_REQUIRE_GROUNDED_ANSWER) === "1" ||
-    program?.requireGroundedAnswer;
+  const requireGrounded = requireGroundedAnswer() || program?.requireGroundedAnswer;
   if (requireGrounded) {
     if (!isGroundedAnswer(result, program)) return false;
     result.answer = stripChannelMentions(result.answer);
@@ -951,9 +947,7 @@ async function respond({
       ? previousAnsweredQuestion(priorMessages, userId, channel, workspaceId)
       : null;
 
-  const requireGrounded =
-    (process.env.ORRY_REQUIRE_GROUNDED_ANSWER ?? process.env.RIVET_REQUIRE_GROUNDED_ANSWER) === "1" ||
-    prog?.requireGroundedAnswer;
+  const requireGrounded = requireGroundedAnswer() || prog?.requireGroundedAnswer;
 
   const aiOff = !programs.aiAnswersEnabled(programId) || (role === "help" && settings?.aiReplies === false);
   if (aiOff && kind === "program") {
