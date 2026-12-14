@@ -1,4 +1,5 @@
 import configModule = require("./config");
+const { stateFingerprint, decisionKey } = require("./decisionKey");
 import log = require("./log");
 const db = require("./db");
 const { pruneCache } = require("./decisionCache");
@@ -294,15 +295,7 @@ function experientialApiKey() {
 }
 
 function cacheKeyFor({ model, state }: { model: string; state: JevState }): string {
-  const fingerprint = JSON.stringify({
-    model,
-    message: state.message,
-    conversationContext: state.conversationContext,
-    program: state.program,
-    channelPosture: state.channelPosture,
-    addressed: state.addressed,
-  });
-  return require("crypto").createHash("sha256").update(fingerprint).digest("hex");
+  return decisionKey({ model, ...stateFingerprint(state) });
 }
 
 function getStats() {
