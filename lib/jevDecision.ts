@@ -382,20 +382,7 @@ async function evaluateSupportDecision(
   }
   const state = buildJevState({ message, conversationContext, program, channelPosture, addressed });
   const questions = deps.questions || buildJevQuestions();
-  const evaluateFn: EvaluateFn =
-    deps.evaluateFn ||
-    ((args: EvaluationArgs) =>
-      require("./jevExperiential").experientialEvaluate(
-        {
-          baseUrl: cfg.baseUrl || JEV_BASE_URL_DEFAULT,
-          apiKey: experientialApiKey(),
-          model: args.model,
-          state: args.state,
-          questions: args.questions,
-          timeoutMs: args.timeoutMs,
-        },
-        { httpPost: deps.httpPost },
-      ));
+  const evaluateFn: EvaluateFn = deps.evaluateFn || defaultEvaluateFn(cfg, deps);
   const cacheable = !deps.evaluateFn && !deps.questions;
   const key = cacheable ? cacheKeyFor({ model, state }) : null;
   const keyHash = key ? key.slice(0, 12) : null;
@@ -486,6 +473,21 @@ async function evaluateSupportDecision(
   }
 }
 
+function defaultEvaluateFn(cfg: JevConfig, deps: EvaluationDeps): EvaluateFn {
+  return (args: EvaluationArgs) =>
+    require("./jevExperiential").experientialEvaluate(
+      {
+        baseUrl: cfg.baseUrl || JEV_BASE_URL_DEFAULT,
+        apiKey: experientialApiKey(),
+        model: args.model,
+        state: args.state,
+        questions: args.questions,
+        timeoutMs: args.timeoutMs,
+      },
+      { httpPost: deps.httpPost },
+    );
+}
+
 async function evaluateCustomDecision(
   { state, questions }: { state?: unknown; questions?: object } = {},
   deps: EvaluationDeps = {},
@@ -499,20 +501,7 @@ async function evaluateCustomDecision(
     return { status: "error", errorKind: "config", latencyMs: Date.now() - startedAt };
   }
 
-  const evaluateFn: EvaluateFn =
-    deps.evaluateFn ||
-    ((args: EvaluationArgs) =>
-      require("./jevExperiential").experientialEvaluate(
-        {
-          baseUrl: cfg.baseUrl || JEV_BASE_URL_DEFAULT,
-          apiKey: experientialApiKey(),
-          model: args.model,
-          state: args.state,
-          questions: args.questions,
-          timeoutMs: args.timeoutMs,
-        },
-        { httpPost: deps.httpPost },
-      ));
+  const evaluateFn: EvaluateFn = deps.evaluateFn || defaultEvaluateFn(cfg, deps);
 
   try {
     const result = await evaluateFn({
