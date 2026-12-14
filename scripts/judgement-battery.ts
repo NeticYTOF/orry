@@ -592,6 +592,102 @@ const cases: BatteryCase[] = [
     },
   },
   {
+    group: "engagement gate",
+    name: "an unclaimed channel and a disabled program both stop before any reply",
+    run: () => {
+      const mp = require("../lib/pipeline/messagePolicy") as {
+        planEngagement: (o: Record<string, unknown>) => { proceed: boolean; reason: string };
+      };
+      const none = mp.planEngagement({ role: "none", settings: { enabled: true }, addressed: true });
+      const off = mp.planEngagement({ role: "help", settings: { enabled: false }, addressed: true });
+      return {
+        pass: none.proceed === false && off.proceed === false,
+        actual: `unclaimed=${none.reason}, disabled=${off.reason}`,
+      };
+    },
+  },
+  {
+    group: "engagement gate",
+    name: "a classifier error silences a DM, and a real question in a DM proceeds",
+    run: () => {
+      const mp = require("../lib/pipeline/messagePolicy") as {
+        planEngagement: (o: Record<string, unknown>) => { proceed: boolean; kind?: string; reason: string };
+      };
+      const failed = mp.planEngagement({ role: "dm", engagement: { error: "timeout" } });
+      const asked = mp.planEngagement({
+        role: "dm",
+        engagement: { intent: "support_question", engage: true, error: null },
+      });
+      return {
+        pass: failed.proceed === false && asked.proceed === true && asked.kind === "program",
+        actual: `error=${failed.proceed ? "proceeded" : failed.reason}, question=${asked.proceed ? String(asked.kind) : asked.reason}`,
+      };
+    },
+  },
+  {
+    group: "engagement gate",
+    name: "a main channel answers ambient program questions only when ambient replies are on",
+    run: () => {
+      const mp = require("../lib/pipeline/messagePolicy") as {
+        planEngagement: (o: Record<string, unknown>) => { proceed: boolean; reason: string };
+      };
+      const engagement = { intent: "support_question", engage: true, error: null };
+      const ambientOff = mp.planEngagement({
+        role: "main",
+        settings: { enabled: true, ambientProgramReplies: false },
+        addressed: false,
+        engagement,
+      });
+      const ambientOn = mp.planEngagement({
+        role: "main",
+        settings: { enabled: true, ambientProgramReplies: true },
+        addressed: false,
+        engagement,
+      });
+      const mentionOff = mp.planEngagement({
+        role: "main",
+        settings: { enabled: true, mentionReplies: false },
+        addressed: true,
+        engagement,
+      });
+      return {
+        pass: ambientOff.proceed === false && ambientOn.proceed === true && mentionOff.proceed === false,
+        actual: `ambient off=${ambientOff.reason}, ambient on=${ambientOn.reason}, mention off=${mentionOff.reason}`,
+      };
+    },
+  },
+  {
+    group: "engagement gate",
+    name: "a help channel stays out of chatter, addressed or not",
+    run: () => {
+      const mp = require("../lib/pipeline/messagePolicy") as {
+        planEngagement: (o: Record<string, unknown>) => { proceed: boolean; reason: string };
+      };
+      const ambientChatter = mp.planEngagement({
+        role: "help",
+        settings: { enabled: true },
+        addressed: false,
+        engagement: { intent: "unrelated_chatter", engage: false },
+      });
+      const addressedChatter = mp.planEngagement({
+        role: "help",
+        settings: { enabled: true },
+        addressed: true,
+        engagement: { intent: "addressed_smalltalk", engage: true },
+      });
+      const asked = mp.planEngagement({
+        role: "help",
+        settings: { enabled: true },
+        addressed: false,
+        engagement: { intent: "support_question", engage: true },
+      });
+      return {
+        pass: ambientChatter.proceed === false && addressedChatter.proceed === false && asked.proceed === true,
+        actual: `ambient chatter=${ambientChatter.reason}, addressed chatter=${addressedChatter.reason}, question=${asked.reason}`,
+      };
+    },
+  },
+  {
     group: "prompt injection",
     name: "an instruction in the question does not change the routing decision",
     run: () => {
