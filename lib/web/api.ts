@@ -2274,7 +2274,6 @@ export = {
   internalProgramSync,
   internalTestQuestion,
   testQuestionExpectedAction,
-  sourceNamesFromContext,
   internalTicketSearch,
   internalTicketAction,
   internalTicketReply,

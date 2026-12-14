@@ -218,7 +218,6 @@ function handleLogout(req: AuthRequest) {
 export = {
   signSession,
   verifySession,
-  getSession,
   requireSession,
   requireAdmin,
   loginUrl,

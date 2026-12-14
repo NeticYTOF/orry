@@ -104,7 +104,7 @@ export function checkRequiredEnv(env) {
   );
 }
 
-export function checkSlackTokenFormats(env) {
+function checkSlackTokenFormats(env) {
   const problems = [];
   const botToken = String(env.SLACK_BOT_TOKEN || "").trim();
   const appToken = String(env.SLACK_APP_TOKEN || "").trim();
@@ -113,7 +113,9 @@ export function checkSlackTokenFormats(env) {
     problems.push("SLACK_BOT_TOKEN must be the bot OAuth token beginning xoxb-");
   }
   if (appToken && !appToken.startsWith("xapp-")) {
-    problems.push("SLACK_APP_TOKEN must be the Socket Mode app-level token beginning xapp-; SLACK_SIGNING_SECRET is not used");
+    problems.push(
+      "SLACK_APP_TOKEN must be the Socket Mode app-level token beginning xapp-; SLACK_SIGNING_SECRET is not used",
+    );
   }
 
   return problems.length > 0
@@ -132,14 +134,26 @@ export function loadConfiguredPrograms({ env, readFile }) {
     try {
       parsed = JSON.parse(raw);
     } catch (err) {
-      return { origin: "ORRY_PROGRAMS_JSON", programs: null, error: `not valid JSON (${describeError(err)}) — falling back to config/programs.json` };
+      return {
+        origin: "ORRY_PROGRAMS_JSON",
+        programs: null,
+        error: `not valid JSON (${describeError(err)}) — falling back to config/programs.json`,
+      };
     }
     const list = programListFrom(parsed);
     if (!list) {
-      return { origin: "ORRY_PROGRAMS_JSON", programs: null, error: "must be an array or { programs: [...] } — falling back to config/programs.json" };
+      return {
+        origin: "ORRY_PROGRAMS_JSON",
+        programs: null,
+        error: "must be an array or { programs: [...] } — falling back to config/programs.json",
+      };
     }
     if (list.length === 0) {
-      return { origin: "ORRY_PROGRAMS_JSON", programs: null, error: "is an empty array — treated as no program configured" };
+      return {
+        origin: "ORRY_PROGRAMS_JSON",
+        programs: null,
+        error: "is an empty array — treated as no program configured",
+      };
     }
     return { origin: "ORRY_PROGRAMS_JSON", programs: list, error: null };
   }
@@ -159,7 +173,7 @@ export function loadConfiguredPrograms({ env, readFile }) {
   return { origin: PROGRAMS_FILE_REL, programs: list, error: null };
 }
 
-export function checkProgramConfig(loaded) {
+function checkProgramConfig(loaded) {
   if (loaded.error) return result(FAIL, "program config", `ORRY_PROGRAMS_JSON ${loaded.error}`);
   if (!loaded.programs) {
     return result(WARN, "program config", "no program configured — Orry answers generically until one is set");
@@ -203,26 +217,30 @@ export function checkChannelRoles(env = process.env) {
     return result(PASS, "channel roles", "no channel carries a conflicting role");
   }
   const errors = (roles && roles.errors) || [];
-  return result(FAIL, "channel roles", `${errors.length} conflict(s): ` + errors.map((e) => `${e.channelId} - ${e.message}`).join("; "));
+  return result(
+    FAIL,
+    "channel roles",
+    `${errors.length} conflict(s): ` + errors.map((e) => `${e.channelId} - ${e.message}`).join("; "),
+  );
 }
 
-export function checkClaimedChannels(loaded) {
+function checkClaimedChannels(loaded) {
   if (!loaded.programs) return result(PASS, "claimed channels", "no program config to check");
   const idle = loaded.programs.filter((prog) => {
     if (!isRecord(prog)) return false;
-    const channels = Array.isArray(prog.channels)
-      ? prog.channels.filter((c) => typeof c === "string" && c.trim())
-      : [];
+    const channels = Array.isArray(prog.channels) ? prog.channels.filter((c) => typeof c === "string" && c.trim()) : [];
     return channels.length === 0 && !(typeof prog.helpChannel === "string" && prog.helpChannel.trim());
   });
   if (idle.length === 0) return result(PASS, "claimed channels", "every program claims at least one channel");
-  const ids = idle
-    .map((p) => (typeof p.id === "string" && p.id.trim() ? p.id : "(unnamed program)"))
-    .join(", ");
-  return result(WARN, "claimed channels", `${ids} claims no channels — Orry will answer nothing anywhere. Set "channels": ["C..."] or "helpChannel": "C...".`);
+  const ids = idle.map((p) => (typeof p.id === "string" && p.id.trim() ? p.id : "(unnamed program)")).join(", ");
+  return result(
+    WARN,
+    "claimed channels",
+    `${ids} claims no channels — Orry will answer nothing anywhere. Set "channels": ["C..."] or "helpChannel": "C...".`,
+  );
 }
 
-export function checkFaqChannelOwnership(loaded, env = process.env) {
+function checkFaqChannelOwnership(loaded, env = process.env) {
   if (loaded.error || !loaded.programs) {
     return result(PASS, "FAQ channel ownership", "no program config to compare with FAQ channels");
   }
@@ -244,10 +262,9 @@ export function checkFaqChannelOwnership(loaded, env = process.env) {
     }
   }
 
-  const configured = [
-    ...String(env.SLACK_FAQ_CHANNELS || "").split(","),
-    env.SLACK_HELP_CHANNEL || "",
-  ].map((channel) => channel.trim()).filter(Boolean);
+  const configured = [...String(env.SLACK_FAQ_CHANNELS || "").split(","), env.SLACK_HELP_CHANNEL || ""]
+    .map((channel) => channel.trim())
+    .filter(Boolean);
   const unclaimed = [...new Set(configured.filter((channel) => !claimed.has(channel)))];
   if (unclaimed.length === 0) {
     return result(PASS, "FAQ channel ownership", "every configured FAQ/help channel belongs to a program");
@@ -284,7 +301,11 @@ export function checkCorpusFiles(loaded, { fileExists }) {
   }
 
   if (refs.length === 0) {
-    return result(PASS, "corpus files", `no file:// sources among ${loaded.programs.length} program(s) — corpus is remote or inline`);
+    return result(
+      PASS,
+      "corpus files",
+      `no file:// sources among ${loaded.programs.length} program(s) — corpus is remote or inline`,
+    );
   }
 
   const missing = refs.filter((ref) => !isInsideAppRoot(ref.resolved));
@@ -296,15 +317,21 @@ export function checkCorpusFiles(loaded, { fileExists }) {
 
   const lines = [];
   for (const ref of missing) {
-    lines.push(`outside the app root, which lib/knowledge.ts refuses to read: ${ref.program} / ${ref.name} -> ${relToRoot(ref.resolved)}`);
+    lines.push(
+      `outside the app root, which lib/knowledge.ts refuses to read: ${ref.program} / ${ref.name} -> ${relToRoot(ref.resolved)}`,
+    );
   }
   for (const ref of absent) {
     lines.push(`not found: ${ref.program} / ${ref.name} -> ${relToRoot(ref.resolved)}`);
   }
-  return result(FAIL, "corpus files", `${lines.length} of ${refs.length} file:// source(s) unusable — ${lines.join("; ")}`);
+  return result(
+    FAIL,
+    "corpus files",
+    `${lines.length} of ${refs.length} file:// source(s) unusable — ${lines.join("; ")}`,
+  );
 }
 
-export function checkDashboardPasscode(env) {
+function checkDashboardPasscode(env) {
   const raw = env.ORRY_DASHBOARD_PASSCODE;
   if (raw === undefined || !String(raw).trim()) {
     return result(
@@ -314,12 +341,16 @@ export function checkDashboardPasscode(env) {
     );
   }
   if (String(raw) === DEFAULT_DASHBOARD_PASSCODE) {
-    return result(WARN, "dashboard passcode", "ORRY_DASHBOARD_PASSCODE is the guessable built-in default — anyone who reaches the web port gets in as admin");
+    return result(
+      WARN,
+      "dashboard passcode",
+      "ORRY_DASHBOARD_PASSCODE is the guessable built-in default — anyone who reaches the web port gets in as admin",
+    );
   }
   return result(PASS, "dashboard passcode", "set to a custom value");
 }
 
-export function checkDevClientId(env) {
+function checkDevClientId(env) {
   if (env.SLACK_CLIENT_ID !== DEV_CLIENT_ID) {
     if (!env.SLACK_CLIENT_ID) {
       return result(PASS, "slack oauth client id", "unset — the web console has no Slack OAuth login");

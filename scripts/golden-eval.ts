@@ -51,7 +51,7 @@ export interface GoldenCase {
 }
 
 // The fields of an answer result that the classifier reads.
-export interface AnswerLike {
+interface AnswerLike {
   answer?: string | null;
   source?: string | null;
   unclear?: boolean;
