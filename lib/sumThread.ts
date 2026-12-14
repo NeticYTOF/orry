@@ -2,10 +2,8 @@ import configModule = require("./config");
 const { answerProviderOptions } = require("./config");
 import llm = require("./llm");
 import log = require("./log");
-import type { ProviderTier } from "./types";
 
 const { config } = configModule;
-const answerConfig: ProviderTier = config.answer;
 
 interface ThreadMessage {
   text?: string;
