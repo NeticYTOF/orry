@@ -313,14 +313,20 @@ const cases: BatteryCase[] = [
   },
   {
     group: "refusals",
-    name: "a passive program only offers an ambient answer in a general channel",
+    name: "only a muted posture changes the answer; active and passive decide alike",
     run: () => {
-      // Judgement call recorded as it stands: a passive program may still offer an ambient
-      // answer in a general channel; it must not answer as if the channel were its help desk.
-      const d = decide("how do I reset my password", { isHelpChannel: false, posture: "passive" });
+      // Posture values are active, passive and muted (lib/types.ts). Active and passive give
+      // the same decision in both channels; muted is the one that silences the bot. Asserting
+      // a passive-only shape would pass for active too, which is the trap this case avoids.
+      const text = "how do I reset my password";
+      const active = [decide(text, { posture: "active" }), decide(text, { posture: "active", isHelpChannel: false })];
+      const passive = [decide(text, { posture: "passive" }), decide(text, { posture: "passive", isHelpChannel: false })];
+      const muted = [decide(text, { posture: "muted" }), decide(text, { posture: "muted", isHelpChannel: false })];
+      const same = active.every((a, i) => a.decision === passive[i].decision && a.reason === passive[i].reason);
+      const silent = muted.every((m) => m.decision === "silent" && m.reason === "posture_muted");
       return {
-        pass: d.decision === "reply" && d.reason === "ambient_candidate",
-        actual: `${d.decision} (${d.reason})`,
+        pass: same && silent,
+        actual: `active=${active.map((d) => d.decision).join("/")}, passive=${passive.map((d) => d.decision).join("/")}, muted=${muted.map((d) => d.decision).join("/")}`,
       };
     },
   },
@@ -502,6 +508,23 @@ const cases: BatteryCase[] = [
     run: () => {
       const d = decide("I'll handle this", { isTopLevel: false });
       return { pass: d.decision === "human_defer", actual: `${d.decision} (${d.reason})` };
+    },
+  },
+  {
+    group: "answer vs escalate",
+    name: "a question addressed to another person is left to them",
+    run: () => {
+      // A Slack user id is alphanumeric: "<@U-HUMAN>" is not a valid mention and the text is
+      // then read as unaddressed, which is how an earlier version of this case misread the
+      // behaviour. "<@U111>" is the shape lib/eligibility.test.ts uses.
+      const text = "<@U111> can you repro this crash?";
+      const general = decide(text, { isHelpChannel: false });
+      const help = decide(text, { isHelpChannel: true });
+      const thread = decide(text, { isHelpChannel: true, isTopLevel: false });
+      return {
+        pass: [general, help, thread].every((d) => d.decision === "human_defer" && d.reason === "human_directed"),
+        actual: `general=${general.decision} (${general.reason}), help=${help.decision} (${help.reason}), thread=${thread.decision} (${thread.reason})`,
+      };
     },
   },
   {
