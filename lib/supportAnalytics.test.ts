@@ -18,6 +18,14 @@ before(() => {
 
 test("overview counts every ticket surface and status within the analytics window", async () => {
   const now = Date.now();
+  // supportAnalytics counts "resolved today" from the UTC day boundary, so the rows that stand for
+  // "today" have to be anchored to that boundary and not to now: in the first hours of a UTC day a
+  // two-hour-old row is still yesterday, and the counts below would read zero through no fault of
+  // the code under test.
+  const dayStart = Date.parse(new Date(now).toISOString().slice(0, 10) + "T00:00:00Z");
+  const intoDay = now - dayStart;
+  const TODAY_MS = Math.max(0, intoDay - 60000);
+  const YESTERDAY_MS = intoDay + HOUR;
   const programId = "f5-analytics";
   const program = {
     id: programId,
@@ -67,13 +75,13 @@ test("overview counts every ticket surface and status within the analytics windo
     { status: "assigned", channel: "C-f5", threadTs: "f5-assigned", ageMs: 6 * DAY },
     { status: "escalated", channel: "C-f5", threadTs: "f5-escalated", ageMs: 7 * DAY },
     { status: "reopened", channel: "C-f5", threadTs: "f5-reopened", ageMs: 8 * DAY },
-    { status: "resolved", channel: "C-f5", threadTs: "f5-resolved-today", ageMs: DAY, resolvedAgeMs: 2 * HOUR },
+    { status: "resolved", channel: "C-f5", threadTs: "f5-resolved-today", ageMs: DAY, resolvedAgeMs: TODAY_MS },
     {
       status: "resolved",
       channel: "C-f5",
       threadTs: "f5-resolved-yesterday",
       ageMs: 2 * DAY,
-      resolvedAgeMs: 30 * HOUR,
+      resolvedAgeMs: YESTERDAY_MS,
     },
     { status: "closed", channel: "C-f5", threadTs: "f5-closed", ageMs: 9 * DAY, resolvedAgeMs: 3 * DAY },
     { status: "duplicate", channel: "C-f5", threadTs: "f5-duplicate", ageMs: 10 * DAY },
@@ -87,7 +95,7 @@ test("overview counts every ticket surface and status within the analytics windo
     channel: "D-f5",
     threadTs: "f5-old-resolved-today",
     ageMs: WINDOW + DAY,
-    resolvedAgeMs: 3 * HOUR,
+    resolvedAgeMs: TODAY_MS,
   });
 
   const expectedByStatus = {
