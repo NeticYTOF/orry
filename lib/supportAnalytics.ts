@@ -66,10 +66,6 @@ function median(values: number[]): number | null {
   return sorted[Math.floor(sorted.length / 2)];
 }
 
-function lags(rows: AnalyticsRow[], from: string, to: string): number[] {
-  return rows.map((r) => Number(r[to]) - Number(r[from])).filter((n) => Number.isFinite(n) && n >= 0);
-}
-
 function rate(n: number, d: number): number {
   return d > 0 ? Number((n / d).toFixed(3)) : 0;
 }

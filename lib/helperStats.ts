@@ -123,7 +123,6 @@ function helperStats(
     if (ticket.assignee_id === userId || ticket.resolved_by === userId) involvedIds.add(ticket.id);
   }
 
-  const open = tickets.filter((ticket) => ticket.assignee_id === userId && OPEN_STATUSES.includes(ticket.status));
   const feedbackKeys = new Set();
   let helpful = 0;
   let unhelpful = 0;

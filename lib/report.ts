@@ -429,7 +429,6 @@ async function postWeekly(client: SlackClient, programId: string | null = null):
       if (!isReportDue()) return false;
       const channel = reportChannel(programId);
       if (!channel) return false;
-      const text = reportText(0, programId);
       const payload = {
         channel,
         text: `${brand.name()} weekly report`,
