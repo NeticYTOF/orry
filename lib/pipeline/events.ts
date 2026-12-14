@@ -89,4 +89,4 @@ function start({
   };
 }
 
-export = { start, format, FIELDS };
+export = { start, format };

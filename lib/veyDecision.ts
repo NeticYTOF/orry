@@ -103,10 +103,6 @@ function isEnabled(cfg: VeyConfig = effectiveConfig()): boolean {
   return Boolean(cfg && cfg.enabled && baseUrlOf(cfg));
 }
 
-function providerOf() {
-  return "vey";
-}
-
 function buildVeyQuestion(): string {
   return (
     "Classify what kind of message this is for Orry, the support assistant of one Hack Club program. " +
@@ -338,7 +334,6 @@ async function evaluateSupportDecision(
 
 export = {
   evaluateSupportDecision,
-  providerOf,
   isEnabled,
   effectiveConfig,
   decideAction,

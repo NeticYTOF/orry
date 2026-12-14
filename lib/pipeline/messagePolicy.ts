@@ -151,4 +151,4 @@ function finalAction({
   return "silence";
 }
 
-export = { planEngagement, finalAction, PROGRAM_INTENTS, GENERAL_INTENTS, CHAT_INTENTS };
+export = { planEngagement, finalAction };

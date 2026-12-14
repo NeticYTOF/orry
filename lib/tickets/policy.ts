@@ -75,4 +75,4 @@ function resolveTicketRole({
   return program ? "help" : "none";
 }
 
-export = { ticketPolicy, resolveTicketRole, DENY_ALL };
+export = { ticketPolicy, resolveTicketRole };

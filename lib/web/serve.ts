@@ -1178,4 +1178,4 @@ function start() {
   return server;
 }
 
-export = { start, resolveWebBind, broadcastSSE, handleRequest, sseStream, sseClientCount: () => sseClients.size };
+export = { start, resolveWebBind, handleRequest, sseStream, sseClientCount: () => sseClients.size };

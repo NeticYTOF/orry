@@ -74,4 +74,4 @@ function validate() {
   });
 }
 
-export = { resolve, validate, isMainChannel, isOrganizerChannel };
+export = { resolve, validate, isOrganizerChannel };

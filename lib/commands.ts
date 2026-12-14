@@ -802,7 +802,6 @@ export = {
   teachThreadShortcut,
   programCommand,
   checkCommand,
-  helpCommand: askCommand,
   parseId,
   parseForgetInput,
   onMemberJoined,
