@@ -265,7 +265,6 @@ test("characterization: ticket action failures stay silent, only public_resolve 
     const res = await fn({ ticketId: 9999999, actorId: "U-x", client: probe });
     assert.ok(res && res.error);
   }
-  const fs = require("fs");
   const src = readSource("tickets.js");
   const hits = (src.match(/postEphemeral/g) || []).length;
   assert.equal(hits, 3);
@@ -366,7 +365,6 @@ test("regression: brand survives ratelimit and drops only on branding rejection"
 });
 
 test("regression: retry path holds one permanent check with no dead throw", () => {
-  const fs = require("fs");
   const src = readSource("slackMessages.js");
   assert.equal(src.includes("lastError"), false);
   assert.equal((src.match(/isPermanentError/g) || []).length, 2);
@@ -389,7 +387,6 @@ test("regression: brandingFor trims, drops empty, and gates iconUrl", () => {
 });
 
 test("regression: duplicate card text carries no stray bracket", () => {
-  const fs = require("fs");
   const src = readSource("tickets.js");
   assert.ok(src.includes("Duplicate of #${canon}`"));
   assert.equal(src.includes("Duplicate of #${canon}]`"), false);

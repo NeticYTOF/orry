@@ -668,7 +668,7 @@ test("testQuestionExpectedAction reuses the pipeline policy", () => {
 });
 
 test("internalTestQuestion probes retrieval+grounding with no Slack or ticket side effects", async () => {
-  const programs = require("../programs");
+  require("../programs");
   const knowledge = require("../knowledge");
   const lookup = require("../lookup");
   api.internalProgramSync("dash-probe", {

@@ -498,7 +498,6 @@ test("/orry ask skips cache and blocks general chat when grounded lookup has no 
 
 test("/orry-check dispatches to the deterministic path", async () => {
   const validator = require("./validator");
-  const respond = require("./respond");
   const sent: any[] = [];
   const sendEphemeral = async (m: any) => sent.push(m.text);
   const origValidate = validator.validateRepository;

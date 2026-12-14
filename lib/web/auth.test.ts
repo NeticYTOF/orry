@@ -72,7 +72,6 @@ test("sign/verify roundtrips in-process; tampered or malformed tokens fail", () 
 });
 
 test("expired sessions and sessions without userId are rejected", () => {
-  const crypto = require("crypto");
   const good = auth.signSession("U-exp", "Exp", "user");
   assert.ok(auth.verifySession(good));
   const saved = process.env.ORRY_SESSION_SECRET ?? process.env.RIVET_SESSION_SECRET;

@@ -1,7 +1,7 @@
 const knowledge = require("./knowledge");
 const { stripSafetyPrefixes, stripThinkBlocks } = require("./textCleanup");
 const log = require("./log");
-const { config } = require("./config");
+require("./config");
 
 const THINKING = "_thinking..._";
 

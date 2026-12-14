@@ -155,7 +155,6 @@ test("homeBlocks header names the bot and stays within the block budget", () => 
 
 test("reviewBlocks empty-queue copy renders for admins, nothing for outsiders", () => {
   const db = require("./db");
-  const learn = require("./learn");
   db.handle().query("DELETE FROM learned_facts").run();
   const adminBlocks = reviewBlocks(ADMIN);
   assert.ok(adminBlocks.some((b: any) => b.text?.text?.includes("nothing queued")));

@@ -1,6 +1,6 @@
 process.env.ORRY_DB_PATH = ":memory:";
 
-const { test, before, after } = require("node:test");
+const { test, before } = require("node:test");
 const assert = require("node:assert/strict");
 const db = require("../db");
 

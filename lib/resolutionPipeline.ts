@@ -2,7 +2,6 @@ import db = require("./db");
 const { answerProviderOptions } = require("./config");
 import llm = require("./llm");
 import log = require("./log");
-import configModule = require("./config");
 import activeLearning = require("./activeLearning");
 import type { Ticket, SlackClient } from "./types";
 

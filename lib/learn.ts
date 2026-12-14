@@ -2,9 +2,9 @@ import type { TeachInput } from "./types";
 const db = require("./db");
 const cache = require("./cache");
 const log = require("./log");
-const programs = require("./programs");
+require("./programs");
 const retrieve = require("./retrieve");
-const { config } = require("./config");
+require("./config");
 const { completeJudge, JUDGE_MAX_TOKENS, JUDGE_TIMEOUT_MS } = require("./judgeRequest");
 
 interface Fact {

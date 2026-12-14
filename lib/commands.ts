@@ -1,9 +1,8 @@
 import type { TeachInput } from "./types";
 import knowledge = require("./knowledge");
-import answer = require("./answer");
 import respond = require("./respond");
 import reply = require("./reply");
-import context = require("./context");
+require("./context");
 import learn = require("./learn");
 import teachThread = require("./teachThread");
 import home = require("./home");

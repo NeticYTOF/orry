@@ -21,7 +21,6 @@ const {
   GROQ_BASE_URL,
   DEFAULT_MODEL,
   DEFAULT_VISION_MODEL,
-  DEFAULT_GROQ_MODEL,
 } = require("./config");
 
 test("isAdmin denies everyone when no allowlist is configured", () => {

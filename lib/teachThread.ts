@@ -1,4 +1,3 @@
-import configModule = require("./config");
 const { answerProviderOptions } = require("./config");
 import llm = require("./llm");
 import learn = require("./learn");

@@ -1,7 +1,6 @@
-import configModule = require("./config");
 const { answerProviderOptions } = require("./config");
 import llm = require("./llm");
-import log = require("./log");
+require("./log");
 
 interface ThreadMessage {
   text?: string;

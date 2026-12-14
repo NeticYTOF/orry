@@ -1,4 +1,4 @@
-const { config, answerProviderOptions } = require("./config");
+const { answerProviderOptions } = require("./config");
 const { complete } = require("./llm");
 const { VOICE, programGuardrail, normalizeEmoji, looksLikeCode, MAX_TOKENS, DEBUG_MAX_TOKENS } = require("./answer");
 const brand = require("./brand");
