@@ -6,6 +6,7 @@ const { publicSourceUrl } = require("./sourceUrl");
 const { analyticsDays } = require("./analyticsDays");
 const { ticketActorAllowed } = require("./ticketActor");
 const { dailySeries } = require("../daySeries");
+const { rate } = require("../ratio");
 import type { Ticket } from "../types";
 
 interface DashboardParams {
@@ -429,10 +430,6 @@ function average(values: number[]): number | null {
   const clean = [...values].filter((n) => Number.isFinite(n) && n >= 0);
   if (clean.length === 0) return null;
   return Math.round(clean.reduce((sum, n) => sum + n, 0) / clean.length);
-}
-
-function rate(numerator: number, denominator: number): number | null {
-  return denominator > 0 ? Number((numerator / denominator).toFixed(3)) : null;
 }
 
 const BLOCKED_DETAILS = new Set(["ungrounded", "gap_escalated", "unclear_escalated"]);

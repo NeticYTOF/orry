@@ -1,5 +1,6 @@
 import db = require("./db");
 const { CREDIT_SQL } = require("./ticketSql");
+const { rate } = require("./ratio");
 
 interface MetricRow {
   active?: number;
@@ -81,10 +82,6 @@ function median(values: number[]): number | null {
   const sorted = values.filter((value) => Number.isFinite(value) && value >= 0).sort((a, b) => a - b);
   if (sorted.length === 0) return null;
   return sorted[Math.floor(sorted.length / 2)];
-}
-
-function rate(numerator: number, denominator: number): number | null {
-  return denominator > 0 ? Number((numerator / denominator).toFixed(3)) : null;
 }
 
 function programTotals(programId: string, { since }: SinceOptions = {}): ProgramTotals {
