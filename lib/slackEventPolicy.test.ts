@@ -33,3 +33,5 @@ test("the allow list matches channel ids exactly, not case-insensitively", () =>
     assert.equal(policy.stagingBlocked("c-staging"), true);
   });
 });
+
+export {};

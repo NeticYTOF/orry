@@ -1,6 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { publicSourceUrl } = require("./sourceUrl") as typeof import("./sourceUrl");
+const { publicSourceUrl } = require("./sourceUrl") as { publicSourceUrl: (value: unknown) => string | null };
 
 test("an empty source is null, not an empty string", () => {
   assert.equal(publicSourceUrl(null), null);
@@ -21,3 +21,5 @@ test("a value that is not a URL falls back to the string before any ? or #", () 
   assert.equal(publicSourceUrl("example.com/x?y=1"), "example.com/x");
   assert.equal(publicSourceUrl("just-a-title#frag"), "just-a-title");
 });
+
+export {};

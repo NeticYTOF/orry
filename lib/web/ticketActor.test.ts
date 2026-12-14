@@ -3,8 +3,8 @@ process.env.ORRY_DB_PATH = ":memory:";
 type TestAny = any;
 const { test, before } = require("node:test");
 const assert = require("node:assert/strict");
-const db = require("../db") as typeof import("./db");
-const { ticketActorAllowed } = require("./ticketActor") as typeof import("./web/ticketActor");
+const db = require("../db") as typeof import("../db");
+const { ticketActorAllowed } = require("./ticketActor") as typeof import("./ticketActor");
 
 before(() => {
   db.close();
@@ -33,3 +33,5 @@ test("a program with no helpers allows nobody, not even a helper of another prog
 test("an unknown program is refused rather than throwing", () => {
   assert.equal(ticketActorAllowed("prog-missing", "U-helper"), false);
 });
+
+export {};

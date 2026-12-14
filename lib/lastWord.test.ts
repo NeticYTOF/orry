@@ -93,3 +93,5 @@ test("an empty thread has no last word", () => {
   assert.equal(helperLastWord({ programId: "prog-lw", requesterId: "U-asker", rows: [], now: NOW }), null);
   assert.equal(LAST_WORD_QUIET_MS, 2 * DAY);
 });
+
+export {};

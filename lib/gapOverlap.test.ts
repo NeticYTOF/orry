@@ -46,3 +46,5 @@ test("tokenSetCache returns the same set for the same question", () => {
   assert.equal(cached("repeat me twice"), first);
   assert.equal(cached("never seen before"), cached("never seen before"));
 });
+
+export {};
