@@ -1,5 +1,6 @@
 import db = require("./db");
 import log = require("./log");
+import helperRoute = require("./helperRoute");
 
 interface DbRow {
   id: number;
@@ -379,9 +380,6 @@ function nextEligibleHelper({
   exclude?: string[];
   expertiseRouting?: boolean;
 }): Record<string, unknown> | null {
-  // Inline on purpose: hoisting this fails with "used before its declaration", because
-  // helperRoute loads this module back while this module's exports are still being built.
-  const helperRoute = require("./helperRoute");
   const skip = helpersWhoPassed(programId, ticketId);
   for (const id of exclude) skip.add(id);
   const ranked = helperRoute.recommend({ programId, category, limit: 10, exclude: [...skip], expertiseRouting });
