@@ -49,3 +49,5 @@ test("a cap of zero empties the cache", () => {
   pruneCache(cache, 0, NOW);
   assert.equal(cache.size, 0);
 });
+
+export {};

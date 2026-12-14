@@ -54,3 +54,5 @@ test("a single day gives a single bucket", () => {
   assert.equal(series.length, 1);
   assert.equal(series[0].date, "2026-12-12");
 });
+
+export {};
