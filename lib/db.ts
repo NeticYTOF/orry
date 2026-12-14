@@ -2,6 +2,7 @@ import path = require("node:path");
 import sqlite = require("bun:sqlite");
 import type { Database as DatabaseType, SQLQueryBindings } from "bun:sqlite";
 import schema = require("./schema");
+const { CREDIT_SQL } = require("./ticketSql");
 import log = require("./log");
 import type {
   AuditEventRow,
@@ -276,16 +277,8 @@ function backfillResolvedCredits(database: DatabaseType) {
   const version = "resolved_credit_v1";
   if (database.query("SELECT 1 FROM ticket_metrics_migrations WHERE version = ?").get(version)) return;
   database.exec(`
-    UPDATE tickets AS t SET resolved_credit_id = COALESCE(
-      (SELECT e.actor_id FROM ticket_events e
-       WHERE e.ticket_id = t.id AND e.program_id = t.program_id
-         AND e.event_type = 'helper_reply' AND e.actor_id IS NOT NULL
-         AND EXISTS (SELECT 1 FROM program_helpers ph
-                     WHERE ph.program_id = t.program_id AND ph.user_id = e.actor_id)
-       ORDER BY e.created_at DESC, e.id DESC LIMIT 1),
-      t.assignee_id,
-      t.resolved_by
-    ) WHERE t.status = 'resolved' AND t.resolved_credit_id IS NULL;
+    UPDATE tickets AS t SET resolved_credit_id = ${CREDIT_SQL}
+    WHERE t.status = 'resolved' AND t.resolved_credit_id IS NULL;
   `);
   database.query("INSERT INTO ticket_metrics_migrations (version, applied_at) VALUES (?, ?)").run(version, now());
 }

@@ -1,4 +1,5 @@
 import db = require("./db");
+const { CREDIT_SQL } = require("./ticketSql");
 
 interface MetricRow {
   active?: number;
@@ -85,18 +86,6 @@ function median(values: number[]): number | null {
 function rate(numerator: number, denominator: number): number | null {
   return denominator > 0 ? Number((numerator / denominator).toFixed(3)) : null;
 }
-
-const CREDIT_SQL = `COALESCE(
-  t.resolved_credit_id,
-  (SELECT e.actor_id FROM ticket_events e
-   WHERE e.ticket_id = t.id AND e.program_id = t.program_id
-     AND e.event_type = 'helper_reply' AND e.actor_id IS NOT NULL
-     AND EXISTS (SELECT 1 FROM program_helpers ph
-                 WHERE ph.program_id = t.program_id AND ph.user_id = e.actor_id)
-   ORDER BY e.created_at DESC, e.id DESC LIMIT 1),
-  t.assignee_id,
-  t.resolved_by
-)`;
 
 function programTotals(programId: string, { since }: SinceOptions = {}): ProgramTotals {
   const cutoff = sinceValue(since);
