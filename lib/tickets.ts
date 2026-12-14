@@ -15,6 +15,7 @@ import shadowRoutingModule = require("./shadowRouting");
 import policy = require("./tickets/policy");
 import type { ChannelRole, Program, SlackClient, Ticket } from "./types";
 import type {
+  TicketTransitionOptions,
   FinishResolveOptions,
   ParsedTicketAction,
   SlackBlock,
@@ -1341,14 +1342,7 @@ function claimTicket({
   workspaceId = null,
   client = null,
   program = null,
-}: {
-  ticketId: number;
-  actorId: string;
-  programId?: string | null;
-  workspaceId?: string | null;
-  client?: SlackClient | null;
-  program?: Program | null;
-}): TicketActionResult {
+}: TicketTransitionOptions & { actorId: string }): TicketActionResult {
   const ticket = db.getTicket(ticketId);
   const err = authorize(ticket, { programId, workspaceId, actorId });
   if (err) return { error: err };
@@ -1374,14 +1368,7 @@ function unclaimTicket({
   workspaceId = null,
   client = null,
   program = null,
-}: {
-  ticketId: number;
-  actorId?: string | null;
-  programId?: string | null;
-  workspaceId?: string | null;
-  client?: SlackClient | null;
-  program?: Program | null;
-}): TicketActionResult {
+}: TicketTransitionOptions): TicketActionResult {
   const ticket = db.getTicket(ticketId);
   const err = authorize(ticket, { programId, workspaceId, actorId });
   if (err) return { error: err };
@@ -1414,16 +1401,7 @@ function declineAssignment({
   client = null,
   program = null,
   role = null,
-}: {
-  ticketId: number;
-  actorId?: string | null;
-  reason?: unknown;
-  programId?: string | null;
-  workspaceId?: string | null;
-  client?: SlackClient | null;
-  program?: Program | null;
-  role?: string | null;
-}): TicketActionResult {
+}: TicketTransitionOptions & { reason?: unknown; role?: string | null }): TicketActionResult {
   const ticket = db.getTicket(ticketId);
   const err = authorize(ticket, { programId, workspaceId, actorId });
   if (err) return { error: err };
@@ -1623,15 +1601,7 @@ function assignTicket({
   workspaceId = null,
   client = null,
   program = null,
-}: {
-  ticketId: number;
-  actorId?: string | null;
-  assigneeId: string;
-  programId?: string | null;
-  workspaceId?: string | null;
-  client?: SlackClient | null;
-  program?: Program | null;
-}): TicketActionResult {
+}: TicketTransitionOptions & { assigneeId: string }): TicketActionResult {
   const ticket = db.getTicket(ticketId);
   const err = authorize(ticket, { programId, workspaceId, actorId });
   if (err) return { error: err };
@@ -1712,15 +1682,7 @@ function duplicateTicket({
   workspaceId = null,
   client = null,
   program = null,
-}: {
-  ticketId: number;
-  actorId?: string | null;
-  canonicalId: number;
-  programId?: string | null;
-  workspaceId?: string | null;
-  client?: SlackClient | null;
-  program?: Program | null;
-}): TicketActionResult {
+}: TicketTransitionOptions & { canonicalId: number }): TicketActionResult {
   const ticket = db.getTicket(ticketId);
   const err = authorize(ticket, { programId, workspaceId, actorId });
   if (err) return { error: err };
@@ -1747,14 +1709,7 @@ function escalateStatusTicket({
   workspaceId = null,
   client = null,
   program = null,
-}: {
-  ticketId: number;
-  actorId?: string | null;
-  programId?: string | null;
-  workspaceId?: string | null;
-  client?: SlackClient | null;
-  program?: Program | null;
-}): TicketActionResult {
+}: TicketTransitionOptions): TicketActionResult {
   const ticket = db.getTicket(ticketId);
   const err = authorize(ticket, { programId, workspaceId, actorId });
   if (err) return { error: err };
@@ -1775,15 +1730,7 @@ function reopenTicket({
   workspaceId = null,
   client = null,
   program = null,
-}: {
-  ticketId: number;
-  actorId?: string | null;
-  source?: string | null;
-  programId?: string | null;
-  workspaceId?: string | null;
-  client?: SlackClient | null;
-  program?: Program | null;
-}): TicketActionResult {
+}: TicketTransitionOptions & { source?: string | null }): TicketActionResult {
   const ticket = db.getTicket(ticketId);
   const err = authorize(ticket, { programId, workspaceId, actorId });
   if (err) return { error: err };
@@ -1804,14 +1751,7 @@ function closeTicket({
   workspaceId = null,
   client = null,
   program = null,
-}: {
-  ticketId: number;
-  actorId?: string | null;
-  programId?: string | null;
-  workspaceId?: string | null;
-  client?: SlackClient | null;
-  program?: Program | null;
-}): TicketActionResult {
+}: TicketTransitionOptions): TicketActionResult {
   const ticket = db.getTicket(ticketId);
   const err = authorize(ticket, { programId, workspaceId, actorId });
   if (err) return { error: err };
