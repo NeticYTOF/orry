@@ -34,7 +34,7 @@ function safeGit(args) {
   }
 }
 
-export function syncOnce({ log = console.log } = {}) {
+function syncOnce({ log = console.log } = {}) {
   const before = safeGit(["rev-parse", "HEAD"]);
   if (!before.ok) {
     log(`[autosync] cannot read HEAD - skipping`);
@@ -72,7 +72,12 @@ export function syncOnce({ log = console.log } = {}) {
       .map((line) => line.slice(3).trim())
       .filter(Boolean);
     const incoming = safeGit(["diff", "--name-only", "HEAD", `HEAD..${upstream.out}`]);
-    const incomingFiles = incoming.ok ? incoming.out.split("\n").map((s) => s.trim()).filter(Boolean) : [];
+    const incomingFiles = incoming.ok
+      ? incoming.out
+          .split("\n")
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : [];
     const clash = dirtyFiles.filter((f) => incomingFiles.includes(f));
     if (clash.length) {
       log(`[autosync] SKIPPED - ${behind} new commit(s) but local edits conflict: ${clash.join(", ")}`);
@@ -109,9 +114,7 @@ export function syncOnce({ log = console.log } = {}) {
 // Compare resolved paths, not strings: on Windows process.argv[1] is often
 // relative ("scripts/autosync.mjs"), so a file:// string comparison never
 // matches and the script silently does nothing.
-const isEntrypoint =
-  process.argv[1] &&
-  pathToFileURL(path.resolve(ROOT, process.argv[1])).href === import.meta.url;
+const isEntrypoint = process.argv[1] && pathToFileURL(path.resolve(ROOT, process.argv[1])).href === import.meta.url;
 
 if (isEntrypoint) {
   syncOnce();

@@ -730,8 +730,6 @@ function helperSetActive(programId: string, body: DashboardParams = {}) {
 }
 
 export = {
-  OPEN_GROUP,
-  RESOLVED_GROUP,
   ticketSearchScoped,
   ticketDetailScoped,
   ticketEventsPage,
