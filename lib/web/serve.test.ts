@@ -757,3 +757,66 @@ test("every /api route refuses an anonymous caller", async () => {
 });
 
 export {};
+
+// The routes whose path carries a segment. They are found by prefix before the exact-path
+// table, so the anonymous-refusal list above never touched them; these pin the same gate for
+// each one, and then that an admin session actually reaches the handler.
+const PREFIX_ROUTES: Array<[string, string]> = [
+  ["/api/queue/1/approve", "POST"],
+  ["/api/queue/1", "PATCH"],
+  ["/api/gaps/1", "PATCH"],
+  ["/api/gaps/1/rejudge", "POST"],
+  ["/api/cache/some-hash", "DELETE"],
+  ["/api/programs/some-program", "DELETE"],
+  ["/api/programs/some-program/posture", "PATCH"],
+  ["/api/channels/some-program/C123", "DELETE"],
+];
+
+test("every /api route with a path segment refuses an anonymous caller", async () => {
+  const serve = require("./serve");
+  const refused: string[] = [];
+  for (const [path, method] of PREFIX_ROUTES) {
+    const res = await serve.handleRequest(new Request(`http://localhost${path}`, { method }));
+    if (res.status < 400 || res.status >= 500 || res.status === 404) refused.push(`${method} ${path} -> ${res.status}`);
+  }
+  assert.deepEqual(refused, [], "these prefix routes did not refuse an anonymous caller");
+});
+
+test("an admin session reaches the prefix routes and they do what they say", async () => {
+  const serve = require("./serve");
+  const auth = require("./auth");
+  const programs = require("../programs");
+  const adminHeaders = { Cookie: `${auth.COOKIE_NAME}=${auth.signSession("admin", "Admin", "admin")}` };
+  const send = (path: string, method: string, body?: unknown) =>
+    serve.handleRequest(
+      new Request(`http://localhost${path}`, {
+        method,
+        headers: adminHeaders,
+        body: body === undefined ? undefined : JSON.stringify(body),
+      }),
+    );
+
+  programs.saveProgram({ id: "prefix-route-prog", name: "Prefix Route" });
+  const posture = await send("/api/programs/prefix-route-prog/posture", "PATCH", { posture: "docs-only" });
+  assert.equal(posture.status, 200);
+  assert.equal((await posture.json()).ok, true);
+  assert.equal(programs.get("prefix-route-prog").posture, "docs-only");
+
+  const removed = await send("/api/programs/prefix-route-prog", "DELETE");
+  assert.equal(removed.status, 200);
+  assert.equal(programs.get("prefix-route-prog"), null, "programs.get returns null once the program is gone");
+
+  // The queue, gaps and cache routes take an id or a hash that may not exist. They answer ok
+  // and change nothing, which is the behaviour the if-chain had; what is pinned here is that
+  // the route is reachable at all and does not throw.
+  for (const [path, method, body] of [
+    ["/api/queue/999999/approve", "POST", undefined],
+    ["/api/queue/999999", "PATCH", { question: "q", answer: "a" }],
+    ["/api/gaps/999999", "PATCH", { kind: "noise" }],
+    ["/api/gaps/999999/rejudge", "POST", undefined],
+    ["/api/cache/no-such-hash", "DELETE", undefined],
+  ] as Array<[string, string, unknown]>) {
+    const res = await send(path, method, body);
+    assert.equal(res.status, 200, `${method} ${path}`);
+  }
+});
