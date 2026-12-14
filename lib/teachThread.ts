@@ -3,11 +3,9 @@ const { answerProviderOptions } = require("./config");
 import llm = require("./llm");
 import learn = require("./learn");
 import answer = require("./answer");
-import type { ProviderTier } from "./types";
 
 const { config } = configModule;
 const { MAX_TOKENS } = answer;
-const answerConfig: ProviderTier = config.answer;
 
 interface ThreadMessage {
   text?: string;
