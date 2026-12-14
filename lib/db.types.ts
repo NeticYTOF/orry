@@ -10,15 +10,6 @@ export interface ThreadRow {
 
 export type TicketRow = Ticket;
 
-export interface ProgramRow {
-  id: string;
-  name: string;
-  workspace_id: string | null;
-  behavior: string | null;
-  status: string | null;
-  [key: string]: unknown;
-}
-
 export interface ChannelClaimRow {
   workspace_id: string;
   channel_id: string;
