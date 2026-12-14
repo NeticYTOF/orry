@@ -126,3 +126,15 @@ export interface Ticket {
   reopened_by?: string | null;
   [key: string]: unknown;
 }
+
+export interface ThreadMessage {
+  text?: string;
+  bot_id?: string;
+  user?: string;
+}
+
+export interface ThreadClient {
+  conversations: {
+    replies(args: { channel: string; ts: string; limit: number }): Promise<{ messages?: ThreadMessage[] }>;
+  };
+}

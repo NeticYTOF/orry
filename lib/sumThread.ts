@@ -1,19 +1,10 @@
-const { answerProviderOptions } = require("./config");
 import llm = require("./llm");
+import threadSummary = require("./threadSummary");
+import type { ThreadClient, ThreadMessage } from "./types";
 require("./log");
 
-interface ThreadMessage {
-  text?: string;
-  bot_id?: string;
-  user?: string;
-}
-interface ThreadClient {
-  conversations: {
-    replies(args: { channel: string; ts: string; limit: number }): Promise<{ messages?: ThreadMessage[] }>;
-  };
-}
+const { fetchThread, completeThreadPrompt, THREAD_FETCH_LIMIT } = threadSummary;
 
-const THREAD_FETCH_LIMIT = 50;
 const SUMMARY_MAX_TOKENS = 1000;
 
 const HELPER_SUMMARY_SYSTEM_PROMPT = [
@@ -43,26 +34,14 @@ async function summarizeThreadForHelper({
   channel: string;
   threadTs: string;
 }): Promise<string | null> {
-  const { messages } = await client.conversations.replies({
-    channel,
-    ts: threadTs,
-    limit: THREAD_FETCH_LIMIT,
-  });
-  const transcript = buildTranscript(messages || []);
+  const transcript = buildTranscript(await fetchThread({ client, channel, threadTs }));
   if (!transcript) return null;
-  const { text } = await llm.complete(
-    {
-      ...answerProviderOptions(),
-      maxTokens: SUMMARY_MAX_TOKENS,
-      temperature: 0,
-      thinking: { type: "disabled" },
-      messages: [
-        { role: "system", content: HELPER_SUMMARY_SYSTEM_PROMPT },
-        { role: "user", content: `Here is the Slack thread transcript:\n\n${transcript}` },
-      ],
-    },
-    "sum-thread",
-  );
+  const text = await completeThreadPrompt({
+    label: "sum-thread",
+    maxTokens: SUMMARY_MAX_TOKENS,
+    systemPrompt: HELPER_SUMMARY_SYSTEM_PROMPT,
+    userContent: `Here is the Slack thread transcript:\n\n${transcript}`,
+  });
   const reply = llm.stripThinking((text || "").trim());
   return reply || null;
 }

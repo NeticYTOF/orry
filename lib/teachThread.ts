@@ -1,25 +1,17 @@
-const { answerProviderOptions } = require("./config");
 import llm = require("./llm");
 import learn = require("./learn");
 import answer = require("./answer");
+import threadSummary = require("./threadSummary");
+import type { ThreadClient, ThreadMessage } from "./types";
 
 const { MAX_TOKENS } = answer;
+const { fetchThread, completeThreadPrompt, THREAD_FETCH_LIMIT } = threadSummary;
 
-interface ThreadMessage {
-  text?: string;
-  bot_id?: string;
-}
-interface ThreadClient {
-  conversations: {
-    replies(args: { channel: string; ts: string; limit: number }): Promise<{ messages?: ThreadMessage[] }>;
-  };
-}
 interface TeachResult {
   question: string;
   answer: string;
 }
 
-const THREAD_FETCH_LIMIT = 50;
 const DECLINE_MARKER = "NONE";
 
 const SYSTEM_PROMPT = [
@@ -70,22 +62,14 @@ async function summarizeThread({
   channel: string;
   threadTs: string;
 }): Promise<TeachResult | null> {
-  const { messages } = await client.conversations.replies({ channel, ts: threadTs, limit: THREAD_FETCH_LIMIT });
-  const transcript = buildTranscript(messages || []);
+  const transcript = buildTranscript(await fetchThread({ client, channel, threadTs }));
   if (!transcript) return null;
-  const { text } = await llm.complete(
-    {
-      ...answerProviderOptions(),
-      maxTokens: MAX_TOKENS,
-      temperature: 0,
-      thinking: { type: "disabled" },
-      messages: [
-        { role: "system", content: SYSTEM_PROMPT },
-        { role: "user", content: transcript },
-      ],
-    },
-    "teach-thread",
-  );
+  const text = await completeThreadPrompt({
+    label: "teach-thread",
+    maxTokens: MAX_TOKENS,
+    systemPrompt: SYSTEM_PROMPT,
+    userContent: transcript,
+  });
   return parseModelReply(text);
 }
 
