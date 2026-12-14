@@ -1,4 +1,5 @@
 import configModule = require("./config");
+const { answerProviderOptions } = require("./config");
 import llm = require("./llm");
 import log = require("./log");
 import type { ProviderTier } from "./types";
@@ -56,11 +57,7 @@ async function summarizeThreadForHelper({
   if (!transcript) return null;
   const { text } = await llm.complete(
     {
-      baseUrl: answerConfig.baseUrl,
-      apiKey: answerConfig.apiKey,
-      model: answerConfig.model,
-      fallback: answerConfig.fallback,
-      onRateLimited: answerConfig.onRateLimited,
+      ...answerProviderOptions(),
       maxTokens: SUMMARY_MAX_TOKENS,
       temperature: 0,
       thinking: { type: "disabled" },

@@ -1,4 +1,5 @@
 import configModule = require("./config");
+const { answerProviderOptions } = require("./config");
 import llm = require("./llm");
 import learn = require("./learn");
 import answer = require("./answer");
@@ -78,11 +79,7 @@ async function summarizeThread({
   if (!transcript) return null;
   const { text } = await llm.complete(
     {
-      baseUrl: answerConfig.baseUrl,
-      apiKey: answerConfig.apiKey,
-      model: answerConfig.model,
-      fallback: answerConfig.fallback,
-      onRateLimited: answerConfig.onRateLimited,
+      ...answerProviderOptions(),
       maxTokens: MAX_TOKENS,
       temperature: 0,
       thinking: { type: "disabled" },

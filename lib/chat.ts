@@ -1,4 +1,4 @@
-const { config } = require("./config");
+const { config, answerProviderOptions } = require("./config");
 const { complete } = require("./llm");
 const { VOICE, programGuardrail, normalizeEmoji, looksLikeCode, MAX_TOKENS, DEBUG_MAX_TOKENS } = require("./answer");
 const brand = require("./brand");
@@ -45,11 +45,7 @@ async function getChatReply(message: string, additionalContext = "", inHelpChann
 
   const { text } = await complete(
     {
-      baseUrl: config.answer.baseUrl,
-      apiKey: config.answer.apiKey,
-      model: config.answer.model,
-      fallback: config.answer.fallback,
-      onRateLimited: config.answer.onRateLimited,
+      ...answerProviderOptions(),
       maxTokens: isDebug ? DEBUG_MAX_TOKENS : MAX_TOKENS,
       thinking: { type: "disabled" },
       messages: [

@@ -506,6 +506,19 @@ function requireGroundedAnswer(): boolean {
   return envOn("REQUIRE_GROUNDED_ANSWER");
 }
 
+// The five provider fields every llm.complete call spreads from the answer tier. A function, not a
+// constant, so a call made after startup still reads the current config, like reading the fields inline.
+function answerProviderOptions() {
+  const answer = config.answer;
+  return {
+    baseUrl: answer.baseUrl,
+    apiKey: answer.apiKey,
+    model: answer.model,
+    fallback: answer.fallback,
+    onRateLimited: answer.onRateLimited,
+  };
+}
+
 export = {
   config,
   jevConfig,
@@ -541,5 +554,6 @@ export = {
   DEFAULT_GROQ_INTENT_MODEL,
   envText,
   envOn,
+  answerProviderOptions,
   requireGroundedAnswer,
 };
