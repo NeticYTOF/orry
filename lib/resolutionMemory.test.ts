@@ -154,10 +154,35 @@ test("approve/reject fail closed on unknown ids", () => {
   assert.match(memory.rejectCandidate({ id: 999999999, actorId: "U-helper" }).error, /not found/);
 });
 
-test("listCandidates is scoped and bounded", () => {
-  const rows = memory.listCandidates("rm-hwy", memory.CANDIDATE, 5);
-  assert.ok(Array.isArray(rows) && rows.length <= 5);
-  assert.ok(rows.every((r) => r.status === memory.CANDIDATE));
+test("listCandidates is scoped to its program and honours the limit", () => {
+  seedProgram();
+  db.saveProgram({ id: "rm-other", name: "Other", helpChannel: "C-OTHER", channels: ["C-OTHER"] });
+  programs.invalidate();
+  const addFact = (db as unknown as { addLearnedFact: (entry: Record<string, unknown>) => unknown }).addLearnedFact;
+  for (const question of ["rm scoped one", "rm scoped two", "rm scoped three"]) {
+    addFact({ question, answer: "an answer", programId: "rm-hwy", status: memory.CANDIDATE });
+  }
+  addFact({ question: "rm other program", answer: "an answer", programId: "rm-other", status: memory.CANDIDATE });
+
+  // A limit of 2 must come back with 2, not with an empty array that also satisfies "<= 5".
+  const two = memory.listCandidates("rm-hwy", memory.CANDIDATE, 2);
+  assert.equal(two.length, 2, "the limit is honoured");
+  assert.deepEqual(
+    two.map((row) => row.program_id),
+    ["rm-hwy", "rm-hwy"],
+    "every row belongs to the program that was asked for",
+  );
+  assert.ok(
+    two.every((row) => row.status === memory.CANDIDATE),
+    "only candidates come back",
+  );
+
+  const other = memory.listCandidates("rm-other", memory.CANDIDATE, 10);
+  assert.deepEqual(
+    other.map((row) => row.question),
+    ["rm other program"],
+    "another program sees only its own candidate",
+  );
 });
 export {};
 import type { TestDb, TestMemory } from "./test.types";
