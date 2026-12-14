@@ -306,23 +306,6 @@ function fakeClient() {
   };
 }
 
-async function withStreamedAnswer(chunks: string[], fn: () => Promise<unknown>) {
-  const original = answer.getAnswerOrChatStream;
-  answer.getAnswerOrChatStream = async (_q: string, _corpus: string, _ctx: string, { onText }: StreamOptions = {}) => {
-    let seen = "";
-    for (const chunk of chunks) {
-      seen += chunk;
-      if (onText) onText(seen);
-    }
-    return { source: "Acme FAQ", answer: seen };
-  };
-  try {
-    return await fn();
-  } finally {
-    answer.getAnswerOrChatStream = original;
-  }
-}
-
 function stubAnswers(impl: (...args: never[]) => unknown) {
   const original = lookup.answerOrChat;
   lookup.answerOrChat = async (q: string, ctx: string, opts: Record<string, unknown> = {}) => {

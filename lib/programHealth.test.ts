@@ -34,7 +34,6 @@ test("reports 'not enough data' instead of a fake score for a quiet program", ()
 
 test("computes a versioned score with all four components once there's enough volume", () => {
   seedProgram("health-b");
-  const now = Date.now();
   for (let i = 0; i < 6; i++) {
     const id = db.createTicket({
       programId: "health-b",

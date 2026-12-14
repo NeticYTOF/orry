@@ -130,20 +130,6 @@ const topGaps = (
     ) => Array<{ ask_count: number; question: string }>
   )(limit, sinceMs, options);
 const teach = (input: TeachInput): number | null => (learn.teach as (value: TeachInput) => number | null)(input);
-const addToThread = (
-  threadTs: string,
-  role: string,
-  content: string,
-  userId?: string | null,
-  channel?: string | null,
-): unknown =>
-  (context.addToThread as (ts: string, r: string, text: string, u?: string | null, c?: string | null) => unknown)(
-    threadTs,
-    role,
-    content,
-    userId,
-    channel,
-  );
 
 function errorMessage(error: unknown): string | undefined {
   if (typeof error !== "object" || error === null || !("message" in error)) return undefined;

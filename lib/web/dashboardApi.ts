@@ -425,12 +425,6 @@ function ticketClosing(programId: string, params: DashboardParams = {}) {
   return { ...base, rows };
 }
 
-function median(values: number[]): number | null {
-  const sorted = [...values].filter((n) => Number.isFinite(n) && n >= 0).sort((a, b) => a - b);
-  if (sorted.length === 0) return null;
-  return sorted[Math.floor(sorted.length / 2)];
-}
-
 function average(values: number[]): number | null {
   const clean = [...values].filter((n) => Number.isFinite(n) && n >= 0);
   if (clean.length === 0) return null;

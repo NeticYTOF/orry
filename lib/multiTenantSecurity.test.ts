@@ -175,22 +175,6 @@ test("ticket cards NEVER go to public help channels — only organizer channels"
 
 test("internal helper notes NEVER leak to requester threads or public channels", async () => {
   const postedMessages: Array<Record<string, TestAny>> = [];
-  const fakeSlackClient = {
-    chat: {
-      postMessage: async (payload: TestAny) => {
-        postedMessages.push(payload);
-        return { ts: "msg-ts" };
-      },
-    },
-  };
-
-  const prog = {
-    id: "prog-privacy",
-    name: "Privacy Program",
-    posture: "active",
-    helpChannel: "C_PRIV_HELP",
-    organizerChannel: "C_PRIV_ORG",
-  };
 
   const ticketId = db.createTicket({
     programId: "prog-privacy",

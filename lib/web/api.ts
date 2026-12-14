@@ -1193,7 +1193,6 @@ function internalTicketSearch(params: TicketSearchParams): ApiResponse {
 function internalTicketAction(id: number, action: string, body: TicketActionBody = {}): ApiResponse {
   const guard = requireTicketAction(id, body);
   if ("error" in guard) return guard.error;
-  const ticket = guard.ticket;
   const actorId = body.actorId || null;
 
   const tickets = require("../tickets");
@@ -1302,7 +1301,6 @@ function internalTicketAction(id: number, action: string, body: TicketActionBody
 async function internalTicketReply(id: number, body: TicketActionBody = {}): Promise<ApiResponse> {
   const guard = requireTicketAction(id, body);
   if ("error" in guard) return guard.error;
-  const ticket = guard.ticket;
   const actorId = body.actorId || null;
   if (!slackClient) return { error: "slack client unavailable" };
   const tickets = require("../tickets");
@@ -1320,7 +1318,6 @@ async function internalTicketReply(id: number, body: TicketActionBody = {}): Pro
 function internalTicketNote(id: number, body: TicketActionBody = {}): ApiResponse {
   const guard = requireTicketAction(id, body);
   if ("error" in guard) return guard.error;
-  const ticket = guard.ticket;
   const actorId = body.actorId || null;
   const tickets = require("../tickets");
   return tickets.addInternalNote({
