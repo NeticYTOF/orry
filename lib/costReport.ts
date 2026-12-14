@@ -4,12 +4,16 @@
 
 const db = require("./db");
 const brand = require("./brand");
+const { dayOf } = require("./daySeries");
 
 const COST_METRIC = "daily_cost_report";
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+// The digest is a day a person reads, so the day is IST (UTC+05:30), the same frame the
+// analytics chart and resolvedToday use. Under a UTC key a digest posted at 00:30 IST was
+// labelled with yesterday's date.
 function dayKey(at = new Date()): string {
-  return at.toISOString().slice(0, 10);
+  return dayOf(at.getTime());
 }
 
 function costDigestText(rows: Array<Record<string, unknown>> = [], at = new Date()): string | null {
