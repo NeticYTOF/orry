@@ -1,6 +1,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { stripChannelMentions, stripThinkBlocks } = require("./textCleanup") as typeof import("./textCleanup");
+const { stripChannelMentions, stripSafetyPrefixes, stripThinkBlocks } =
+  require("./textCleanup") as typeof import("./textCleanup");
 
 test("stripChannelMentions returns an empty string for nothing", () => {
   assert.equal(stripChannelMentions(""), "");
@@ -41,6 +42,25 @@ test("stripThinkBlocks drops everything before a closing tag the model echoed", 
 
 test("stripThinkBlocks leaves an answer with no tags untouched", () => {
   assert.equal(stripThinkBlocks("plain answer"), "plain answer");
+});
+
+test("stripSafetyPrefixes removes a leading safety verdict line", () => {
+  assert.equal(stripSafetyPrefixes("Safety: low risk\nHere is the answer"), "Here is the answer");
+  assert.equal(stripSafetyPrefixes("Content Filter: none\n\nBody text"), "Body text");
+});
+
+test("stripSafetyPrefixes removes stacked prefix lines in one pass", () => {
+  assert.equal(
+    stripSafetyPrefixes("User Safety: ok\nSafety Assessment: fine\nSafety Category: none\nThe real answer"),
+    "The real answer",
+  );
+});
+
+test("stripSafetyPrefixes leaves ordinary text and empty input alone", () => {
+  assert.equal(stripSafetyPrefixes("Safety first, then speed"), "Safety first, then speed");
+  assert.equal(stripSafetyPrefixes(""), "");
+  assert.equal(stripSafetyPrefixes(null), "");
+  assert.equal(stripSafetyPrefixes("  padded  "), "padded");
 });
 
 export {};
