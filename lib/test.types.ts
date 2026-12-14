@@ -26,7 +26,7 @@ export interface TestRow {
   [key: string]: unknown;
 }
 
-export interface TestQuery {
+interface TestQuery {
   all(...args: unknown[]): TestRow[];
   get(...args: unknown[]): TestRow;
   run(...args: unknown[]): TestRow;
@@ -70,7 +70,7 @@ export interface TestDb {
   upsertHistoryImportProgress(...args: unknown[]): unknown;
 }
 
-export interface TestActionResult {
+interface TestActionResult {
   ok?: boolean;
   error?: string;
   ticket?: Ticket | null;
@@ -102,7 +102,7 @@ export interface TestTickets {
   unclaimTicket(...args: unknown[]): TestActionResult;
 }
 
-export interface TestIncident {
+interface TestIncident {
   id: number;
   status: string;
   title: string;
@@ -144,7 +144,7 @@ export interface TestIncidentApi {
   unlinkTicket(...args: unknown[]): { ok?: boolean; error?: string };
 }
 
-export interface TestMacro {
+interface TestMacro {
   id: number;
   trigger: string;
   name: string;

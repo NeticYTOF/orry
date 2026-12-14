@@ -99,5 +99,4 @@ export = {
   isPublicV6,
   hostnameLooksPrivate,
   MAX_REDIRECTS,
-  DEFAULT_FETCH_TIMEOUT_MS,
 };
