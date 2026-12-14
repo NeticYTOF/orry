@@ -116,7 +116,7 @@ test("429 with Retry-After is honored once, then the send succeeds", async () =>
 async function withCapturedSleeps(fn: any) {
   const delays: number[] = [];
   const orig = global.setTimeout;
-  global.setTimeout = ((cb: (...args: any[]) => void, ms: number, ...rest: any[]) => {
+  global.setTimeout = ((cb: (...args: any[]) => void, ms: number) => {
     delays.push(ms);
     cb();
     return 0;

@@ -55,7 +55,7 @@ test("hosted loop end to end for Highway and Acme", async () => {
   assert.equal(programs.forChannel("C-E2E-PXL", "TE2E").id, "e2e-acme");
 
   const realAnswer = lookup.answerOrChat;
-  lookup.answerOrChat = async (question: string, contextPrompt: string, opts: TestRow = {}) => {
+  lookup.answerOrChat = async (_question: string, _contextPrompt: string, opts: TestRow = {}) => {
     const pid = opts.program ? opts.program.id : null;
     return pid === "e2e-hwy"
       ? { source: "E2E Highway Docs", answer: "October 31" }

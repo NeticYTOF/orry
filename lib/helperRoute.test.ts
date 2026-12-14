@@ -118,7 +118,7 @@ test("recommend prefers the less-recently-pinged helper between two similarly-qu
   helperRoute.recordResolution({ programId: "fair-tiebreak", userId: "U-quiet", category: "general_support" });
   helperRoute.recordResolution({ programId: "fair-tiebreak", userId: "U-busy", category: "general_support" });
 
-  const ticket = newTicket("fair-tiebreak");
+  const _ticket = newTicket("fair-tiebreak");
   for (let i = 0; i < 3; i += 1) {
     const t = newTicket("fair-tiebreak");
     assignmentLifecycle.recordOffer({ ticket: t, to: "U-busy", source: "ping" });

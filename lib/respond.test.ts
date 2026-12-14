@@ -1210,7 +1210,7 @@ test("help channel answers an unclear question with the uncertainty text and fil
   const restoreCache = stubNoCache();
   intent.classifyIntent = async () => intent.HELP_NEEDED;
 
-  await withHelpProgram({ id: "help-unclear" }, async (programId: string, channel: string) => {
+  await withHelpProgram({ id: "help-unclear" }, async (_programId: string, channel: string) => {
     const client = richClient();
     try {
       const replied = await respond.respond({
@@ -1247,7 +1247,7 @@ test("a ping in the help channel gets the answer and files no ticket", async () 
   const restoreCache = stubNoCache();
   intent.classifyIntent = async () => intent.HELP_NEEDED;
 
-  await withHelpProgram({ id: "help-firmware" }, async (programId: string, channel: string) => {
+  await withHelpProgram({ id: "help-firmware" }, async (_programId: string, channel: string) => {
     const client = richClient();
     try {
       const replied = await respond.respond({
@@ -1313,7 +1313,7 @@ test("an ungrounded answer in help declines with uncertainty even when ORRY_REQU
   intent.classifyIntent = async () => intent.HELP_NEEDED;
   process.env.ORRY_REQUIRE_GROUNDED_ANSWER = "1";
 
-  await withHelpProgram({ id: "help-grounded-req" }, async (programId: string, channel: string) => {
+  await withHelpProgram({ id: "help-grounded-req" }, async (_programId: string, channel: string) => {
     const client = richClient();
     try {
       const replied = await respond.respond({
@@ -1598,7 +1598,7 @@ test("a support question in an active help channel gets the answer and files no 
   const restoreCache = stubNoCache();
   intent.classifyIntent = async () => intent.HELP_NEEDED;
 
-  await withHelpProgram({ id: "one-terminal" }, async (programId: string, channel: string) => {
+  await withHelpProgram({ id: "one-terminal" }, async (_programId: string, channel: string) => {
     const client = richClient();
     try {
       const threadTs = "t-help-open";
@@ -1666,7 +1666,7 @@ test("answer generation throwing gives an addressed question an honest decline a
     throw new Error("provider error");
   };
 
-  await withHelpProgram({ id: "esc-throw" }, async (programId: string, channel: string) => {
+  await withHelpProgram({ id: "esc-throw" }, async (_programId: string, channel: string) => {
     const client = richClient();
     try {
       const threadTs = "t-esc-throw";
@@ -1836,7 +1836,7 @@ function richClient() {
 
 test("HELP_ONLY rejects intent before answer generation and ticket creation", async () => {
   const lookup = require("./lookup");
-  await withHelpProgram({ id: "intent-first" }, async (programId: string, channel: string) => {
+  await withHelpProgram({ id: "intent-first" }, async (_programId: string, channel: string) => {
     const client = richClient();
     const originalLookup = lookup.answerOrChat;
     const originalIntent = intent.classifyIntent;
@@ -1868,7 +1868,7 @@ test("HELP_ONLY rejects intent before answer generation and ticket creation", as
 
 test("chatter that clears the noise filter still selects no helper and opens no ticket", async () => {
   const lookup = require("./lookup");
-  await withHelpProgram({ id: "chatter-no-select", helperPing: true }, async (programId: string, channel: string) => {
+  await withHelpProgram({ id: "chatter-no-select", helperPing: true }, async (_programId: string, channel: string) => {
     for (const chatter of ["lol what do u think", "wtf is happening", "hii everyone"]) {
       const client = richClient();
       const originalLookup = lookup.answerOrChat;
@@ -1939,7 +1939,7 @@ test("grounded HELP_ONLY support still answers when tickets are disabled", async
 
 test("an accepted support question with no grounded answer stays quiet and files no ticket", async () => {
   const lookup = require("./lookup");
-  await withHelpProgram({ id: "no-grounding" }, async (programId: string, channel: string) => {
+  await withHelpProgram({ id: "no-grounding" }, async (_programId: string, channel: string) => {
     const client = richClient();
     const originalLookup = lookup.answerOrChat;
     const originalIntent = intent.classifyIntent;
@@ -1966,7 +1966,7 @@ test("an accepted support question with no grounded answer stays quiet and files
 
 test("persisted aiAnswers=false skips answer generation and stays silent with no ticket", async () => {
   const lookup = require("./lookup");
-  await withHelpProgram({ id: "answers-off", aiAnswers: false }, async (programId: string, channel: string) => {
+  await withHelpProgram({ id: "answers-off", aiAnswers: false }, async (_programId: string, channel: string) => {
     const client = richClient();
     const originalLookup = lookup.answerOrChat;
     const originalIntent = intent.classifyIntent;
@@ -1998,7 +1998,7 @@ test("persisted aiAnswers=false skips answer generation and stays silent with no
 
 test("a grounded answer in help files no ticket and carries no ticket buttons", async () => {
   const db = require("./db");
-  await withHelpProgram({ id: "grounded" }, async (programId: string, channel: string) => {
+  await withHelpProgram({ id: "grounded" }, async (_programId: string, channel: string) => {
     const client = richClient();
     const originalIntent = intent.classifyIntent;
     const restoreAnswers = stubAnswers(async () => ({ source: "Docs", answer: "export as PNG at native size" }));
@@ -2117,7 +2117,7 @@ function answerText(client: { posts: SlackPost[] }) {
 test("a program's reply signature ends its genuine answers (grounded and conversational)", async () => {
   const SIG = "stay helpful :signal:";
 
-  await withHelpProgram({ id: "hw-sig-grounded", replySignature: SIG }, async (programId: string, channel: string) => {
+  await withHelpProgram({ id: "hw-sig-grounded", replySignature: SIG }, async (_programId: string, channel: string) => {
     const client = richClient();
     const oi = intent.classifyIntent;
     const restoreAnswers = stubAnswers(async () => ({ source: "Docs", answer: "Tier 2 needs a testbench." }));
@@ -2141,7 +2141,7 @@ test("a program's reply signature ends its genuine answers (grounded and convers
     }
   });
 
-  await withHelpProgram({ id: "hw-sig-chat", replySignature: SIG }, async (programId: string, channel: string) => {
+  await withHelpProgram({ id: "hw-sig-chat", replySignature: SIG }, async (_programId: string, channel: string) => {
     const client = richClient();
     const oi = intent.classifyIntent;
     intent.classifyIntent = async () => intent.HELP_NEEDED;
@@ -2172,7 +2172,7 @@ test("a program's reply signature ends its genuine answers (grounded and convers
 test("the reply signature is never stapled to a fallback or an escalation acknowledgement", async () => {
   const SIG = "stay helpful :signal:";
 
-  await withHelpProgram({ id: "hw-sig-fb", replySignature: SIG }, async (programId: string, channel: string) => {
+  await withHelpProgram({ id: "hw-sig-fb", replySignature: SIG }, async (_programId: string, channel: string) => {
     const client = richClient();
     const restoreAnswers = stubAnswers(async () => ({ source: null, answer: "", unclear: true }));
     const restoreCache = stubNoCache();
@@ -2197,7 +2197,7 @@ test("the reply signature is never stapled to a fallback or an escalation acknow
 
   await withHelpProgram(
     { id: "hw-sig-esc", replySignature: SIG, organizerChannel: "C-hw-sig-esc-org" },
-    async (programId: string, channel: string) => {
+    async (_programId: string, channel: string) => {
       const client = richClient();
       const oi = intent.classifyIntent;
       const restoreAnswers = stubAnswers(async () => ({ source: null, answer: "", unclear: true }));
@@ -2236,7 +2236,7 @@ test("the reply signature is never stapled to a fallback or an escalation acknow
 });
 
 test("reply signature stays scoped to its program — an unsigned program never inherits it", async () => {
-  await withHelpProgram({ id: "acme-unsigned" }, async (programId: string, channel: string) => {
+  await withHelpProgram({ id: "acme-unsigned" }, async (_programId: string, channel: string) => {
     const client = richClient();
     const oi = intent.classifyIntent;
     const restoreAnswers = stubAnswers(async () => ({ source: "Docs", answer: "export as PNG at native size" }));
@@ -2264,7 +2264,7 @@ test("reply signature stays scoped to its program — an unsigned program never 
 
 test("chatter addressed in a help channel gets no reply and opens no ticket", async () => {
   const db = require("./db");
-  await withHelpProgram({ id: "chatter" }, async (programId: string, channel: string) => {
+  await withHelpProgram({ id: "chatter" }, async (_programId: string, channel: string) => {
     const client = richClient();
     const originalIntent = intent.classifyIntent;
     const restoreAnswers = stubAnswers(async () => ({ source: null, answer: "haha yeah" }));
@@ -2369,7 +2369,7 @@ test("two tenants asking the identical question in their own help channels are e
 
 test("public_tickets_enabled=false: Orry still answers, but no ticket is created", async () => {
   const db = require("./db");
-  await withHelpProgram({ id: "notix", publicTicketsEnabled: false }, async (programId: string, channel: string) => {
+  await withHelpProgram({ id: "notix", publicTicketsEnabled: false }, async (_programId: string, channel: string) => {
     const client = richClient();
     const originalIntent = intent.classifyIntent;
     const restoreAnswers = stubAnswers(async () => ({ source: "Docs", answer: "still answering" }));
@@ -2395,7 +2395,7 @@ test("public_tickets_enabled=false: Orry still answers, but no ticket is created
 
 test("public_tickets_enabled=true (default): a same-thread follow-up is answered and still files no ticket", async () => {
   const db = require("./db");
-  await withHelpProgram({ id: "dedupe" }, async (programId: string, channel: string) => {
+  await withHelpProgram({ id: "dedupe" }, async (_programId: string, channel: string) => {
     const client = richClient();
     const originalIntent = intent.classifyIntent;
     let answerText = "first answer";
@@ -2435,7 +2435,7 @@ test("public_tickets_enabled=true (default): a same-thread follow-up is answered
 });
 
 test("HELP_ONLY answers HELP_NEEDED, drops on CASUAL_CHAT", async () => {
-  await withHelpProgram({ id: "chargate" }, async (programId: string, channel: string) => {
+  await withHelpProgram({ id: "chargate" }, async (_programId: string, channel: string) => {
     const originalIntent = intent.classifyIntent;
     try {
       let restoreAnswers = stubAnswers(async () => ({ source: "Docs", answer: "held answer text" }));
@@ -2480,7 +2480,7 @@ test("HELP_ONLY answers HELP_NEEDED, drops on CASUAL_CHAT", async () => {
 });
 
 test("HELP_ONLY classifier failure is silence: no reply and no ticket", async () => {
-  await withHelpProgram({ id: "charnull" }, async (programId: string, channel: string) => {
+  await withHelpProgram({ id: "charnull" }, async (_programId: string, channel: string) => {
     const originalIntent = intent.classifyIntent;
     const restoreAnswers = stubAnswers(async () => ({ source: "Docs", answer: "a docs answer" }));
     const restoreCache = stubNoCache();
@@ -2543,7 +2543,7 @@ test("a program help channel still attempts its owned answer when intent classif
 });
 
 test("OFF_TOPIC in a help channel stays silent", async () => {
-  await withHelpProgram({ id: "charoff", scope: "program" }, async (programId: string, channel: string) => {
+  await withHelpProgram({ id: "charoff", scope: "program" }, async (_programId: string, channel: string) => {
     const original = answer.getAnswerOrChatStream;
     const originalIntent = intent.classifyIntent;
     answer.getAnswerOrChatStream = async () => ({
@@ -2570,7 +2570,7 @@ test("OFF_TOPIC in a help channel stays silent", async () => {
 });
 
 test("ALWAYS mode still says nothing to chatter, and opens no ticket", async () => {
-  await withHelpProgram({ id: "charworthy" }, async (programId: string, channel: string) => {
+  await withHelpProgram({ id: "charworthy" }, async (_programId: string, channel: string) => {
     const originalIntent = intent.classifyIntent;
     const restoreAnswers = stubAnswers(async () => ({ source: null, answer: "haha yeah" }));
     intent.classifyIntent = async () => intent.CASUAL_CHAT;
@@ -2595,7 +2595,7 @@ test("ALWAYS mode still says nothing to chatter, and opens no ticket", async () 
 });
 
 test("neither chatter addressed at orry nor a real support question files a ticket", async () => {
-  await withHelpProgram({ id: "charground" }, async (programId: string, channel: string) => {
+  await withHelpProgram({ id: "charground" }, async (_programId: string, channel: string) => {
     const originalIntent = intent.classifyIntent;
     const restoreAnswers = stubAnswers(async () => ({ source: "Docs", answer: "export as PNG at native size" }));
     intent.classifyIntent = async () => intent.CASUAL_CHAT;
@@ -2631,7 +2631,7 @@ test("neither chatter addressed at orry nor a real support question files a tick
 });
 
 test("shadow program evaluates but posts nothing publicly", async () => {
-  await withHelpProgram({ id: "charshadow", shadowMode: true }, async (programId: string, channel: string) => {
+  await withHelpProgram({ id: "charshadow", shadowMode: true }, async (_programId: string, channel: string) => {
     const originalIntent = intent.classifyIntent;
     const restoreAnswers = stubAnswers(async () => ({ source: "Docs", answer: "a grounded answer" }));
     intent.classifyIntent = async () => intent.HELP_NEEDED;
@@ -2683,7 +2683,7 @@ test("sensitive match makes zero model calls and files no ticket", async () => {
 });
 
 test("accepted support with model outage files no ticket, stays quiet and claims no helper", async () => {
-  await withHelpProgram({ id: "charoutage" }, async (programId: string, channel: string) => {
+  await withHelpProgram({ id: "charoutage" }, async (_programId: string, channel: string) => {
     const original = answer.getAnswerOrChatStream;
     const originalLookup = lookup.answerOrChat;
     const originalSuggestion = lookup.suggestedSourceForQuestion;

@@ -159,9 +159,9 @@ test("openLoad counts only claimed|assigned|waiting_for_helper|escalated|reopene
   db.syncHelper({ programId: "hr-char-statuses", userId: "U-s" });
   const counted = ["claimed", "assigned", "waiting_for_helper", "escalated", "reopened"];
   const ignored = ["open", "ai_answered", "resolved", "closed", "duplicate", "snoozed", "spam"];
-  counted.forEach((s, i) => charTicket("hr-char-statuses", `hr-counted-${s}`, "U-s", s));
+  counted.forEach((s) => charTicket("hr-char-statuses", `hr-counted-${s}`, "U-s", s));
   assert.equal(helperRoute.openLoad("hr-char-statuses", "U-s"), counted.length);
-  ignored.forEach((s, i) => charTicket("hr-char-statuses", `hr-ignored-${s}`, "U-s", s));
+  ignored.forEach((s) => charTicket("hr-char-statuses", `hr-ignored-${s}`, "U-s", s));
   assert.equal(helperRoute.openLoad("hr-char-statuses", "U-s"), counted.length);
 });
 
