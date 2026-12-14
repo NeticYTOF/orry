@@ -36,6 +36,7 @@ Real paths and commands for this checkout. Names only for secrets, never values.
 - Stats (`lib/stats.ts`): covered by `lib/stats.test.ts`, green. `relativeTime` and the `coverageStats` percentages are pinned; note that 30 seconds rounds to "1m ago", so "just now" only covers under 30 seconds.
 - SLA (`lib/sla.ts`): `lib/sla.test.ts` covers the three breach rules, the strict boundary at the threshold, a zero threshold, the notify channel and the 24h cooldown.
 - Radar (`lib/radar.ts`), copilot (`lib/copilot.ts`), knowledge and learning (`lib/knowledge.ts`, `lib/learn.ts`): covered by tests, green.
+- Day buckets (`lib/daySeries.ts`): the analytics chart buckets and the `resolvedToday` count are IST days (UTC+05:30), not UTC days, so the day turns over at midnight IST instead of 05:30 IST. `dayOf` is the UTC day of the instant shifted by the offset and `dayStart` is the instant that day began; `lib/daySeries.test.ts` pins both against Intl's Asia/Kolkata calendar.
 - Wizard (`rivet-wizard/`): its dependencies are installed as of 2026-12-14 (`bun install` in `rivet-wizard/`, which reconciled `rivet-wizard/bun.lock` with `package.json`: `next` 16.2.6 -> 16.5.1 and sharp 0.34.5 -> 0.35.6 were the only version moves). All 20 wizard test files pass under `bun run test:all` and `bun run typecheck` in `rivet-wizard/` exits 0.
 - Migration tools (`scripts/migrate-railway.mjs`): unverified against a real database.
 
