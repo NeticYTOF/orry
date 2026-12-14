@@ -4,6 +4,7 @@ import configModule = require("./config");
 import db = require("./db");
 import log = require("./log");
 import ticketCategory = require("./ticketCategory");
+import guards = require("./guards");
 import type { Program, ProgramSource } from "./types";
 
 const { config } = configModule;
@@ -66,12 +67,8 @@ interface RawProgramConfig {
 
 type ProgramRecord = Program & { [key: string]: unknown };
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
-}
-
 function isRawProgram(value: unknown): value is RawProgramConfig {
-  return isRecord(value) && (value.id === undefined || typeof value.id === "string");
+  return guards.isRecord(value) && (value.id === undefined || typeof value.id === "string");
 }
 
 // Config precedence
@@ -112,7 +109,7 @@ function alt(p: RawProgramConfig | ProgramRecord, ...keys: string[]): string | u
 function normalizeCrisisResources(value: unknown): { label: string; detail: string }[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((entry) => {
-    if (!isRecord(entry)) return [];
+    if (!guards.isRecord(entry)) return [];
     const label = typeof entry.label === "string" ? entry.label.trim() : "";
     const detail = typeof entry.detail === "string" ? entry.detail.trim() : "";
     return label && detail ? [{ label, detail }] : [];
@@ -192,7 +189,7 @@ function loadEnvPrograms(): ProgramRecord[] | null {
 
   const list = Array.isArray(parsed)
     ? parsed
-    : isRecord(parsed) && Array.isArray(parsed.programs)
+    : guards.isRecord(parsed) && Array.isArray(parsed.programs)
       ? parsed.programs
       : null;
   if (!list) {
