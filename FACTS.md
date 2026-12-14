@@ -16,7 +16,7 @@ Real paths and commands for this checkout. Names only for secrets, never values.
 - `bun index.ts` starts the bot and the web server. `bun run ask` opens the local ask prompt.
 - Web server listens on port 4100 by default: `ORRY_WEB_PORT`, then `RIVET_WEB_PORT`, then `PORT`, then 4100, and the host is `ORRY_WEB_HOST` then `RIVET_WEB_HOST`, then `0.0.0.0` (`lib/web/serve.ts:1133`). Base URL `http://localhost:4100`.
 - `bun run typecheck` runs `tsc -p tsconfig.json`. Green today.
-- `bun run test` runs `scripts/run-tests.mjs`: 124 test files, all passing today.
+- `bun run test` runs `scripts/run-tests.mjs`: 125 test files, all passing today.
 - `bun run battery` (same as `bun scripts/judgement-battery.ts`) runs the offline judgement battery: 45 decision cases (answer vs escalate, crisis, refusals, stale tickets, SLA boundaries, owner-only actions, shadow routing, prompt injection) against an in-memory database with Slack stubbed, one PASS/FAIL line each quoting the decision the code returned, exit 1 on any failure. No model call, no network.
 - `bun run format` and `bun run format:check` cover `index.ts` and `lib/**/*.ts` only.
 - `bun test lib/<file>.test.ts` runs one file.
