@@ -127,7 +127,7 @@ function sourceLineFor(source: SourceLike | string, program: ProgramLike | strin
 
   let url = knowledge.getSourceUrl(sourceName);
   if (program) {
-    const record = typeof program === "string" ? require("./programs").get(program) : program;
+    const record = typeof program === "string" ? programs.get(program) : program;
     const owned = (record?.sources || []).find(
       (candidate: SourceLike) =>
         candidate?.name &&
