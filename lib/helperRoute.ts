@@ -368,5 +368,4 @@ export = {
   pingFatigue,
   recommend,
   scoreHelper,
-  scoreWorkload,
 };

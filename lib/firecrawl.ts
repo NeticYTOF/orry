@@ -141,5 +141,4 @@ export = {
   scrapeUrl,
   searchWeb,
   clearScrapeCache,
-  SCRAPE_CACHE_TTL_MS,
 };

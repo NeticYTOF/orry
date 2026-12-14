@@ -280,8 +280,4 @@ export = {
   reviewBlocks,
   coverageBlocks,
   reviewAction,
-  onAppHomeOpened,
-  HOME_REVIEW_LIMIT,
-  HOME_LEARNED_LIMIT,
-  HEALTHY_COVERAGE,
 };

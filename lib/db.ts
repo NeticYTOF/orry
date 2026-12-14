@@ -1949,8 +1949,6 @@ export = {
   now,
   handle,
   sweep,
-  purgeOutboundMessages,
-  OUTBOUND_ROW_TTL_MS,
   recordAnsweredThread,
   getRecentAnsweredThreads,
   getLearnedFactsWithThreads,
