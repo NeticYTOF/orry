@@ -109,4 +109,4 @@ async function judgeResolution(
   }
 }
 
-export = { judgeResolution, boundedTranscript, QUESTIONS, MAX_MESSAGES, MAX_CHARS };
+export = { judgeResolution, QUESTIONS };
