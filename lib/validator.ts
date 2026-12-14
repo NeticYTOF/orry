@@ -1,5 +1,5 @@
 import axios = require("axios");
-import log = require("./log");
+require("./log");
 
 interface ReadmeAnalysis {
   hasReadme: boolean;

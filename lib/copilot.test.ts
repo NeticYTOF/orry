@@ -212,8 +212,6 @@ test("copilot API enforces program scope, actors, and budgets", async () => {
 });
 
 test("copilot never sends — read-only helper surface", async () => {
-  const fs = require("fs");
-  const path = require("path");
   const src = readSource("copilot.js");
   assert.equal(src.includes("postMessage"), false);
   assert.equal(src.includes("postEphemeral"), false);

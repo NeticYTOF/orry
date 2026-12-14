@@ -100,10 +100,6 @@ function effectiveConfig(): JevConfig {
   return config.jev;
 }
 
-function providerOf() {
-  return "experiential";
-}
-
 function providerKeyPresent(cfg = effectiveConfig()) {
   if (!cfg) return false;
   return Boolean(cfg.experientialApiKeyPresent);

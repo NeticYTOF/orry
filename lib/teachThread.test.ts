@@ -135,8 +135,6 @@ What is show and tell? :: Participants showcase their projects in a huddle, and 
 });
 
 test("teachThread is read-only — fetch-only client, no db writes", async () => {
-  const fs = require("fs");
-  const path = require("path");
   const src = readSource("teachThread.js");
   assert.equal(src.includes("postMessage"), false);
   assert.equal(src.includes("postEphemeral"), false);

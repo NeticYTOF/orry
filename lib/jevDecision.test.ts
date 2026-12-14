@@ -2,8 +2,6 @@ process.env.ORRY_DB_PATH = ":memory:";
 
 const { test, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const jev = require("./jevDecision");
 const log = require("./log");
 const { readSource } = require("./test-source");

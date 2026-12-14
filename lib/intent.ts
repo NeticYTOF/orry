@@ -1,4 +1,3 @@
-import configModule = require("./config");
 const { intentProviderOptions } = require("./config");
 import llm = require("./llm");
 import answer = require("./answer");

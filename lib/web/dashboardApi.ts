@@ -5,7 +5,7 @@ const ticketMetrics = require("../ticketMetrics");
 const { publicSourceUrl } = require("./sourceUrl");
 const { analyticsDays } = require("./analyticsDays");
 const { ticketActorAllowed } = require("./ticketActor");
-const { utcDay, dailySeries } = require("../daySeries");
+const { dailySeries } = require("../daySeries");
 import type { Ticket } from "../types";
 
 interface DashboardParams {

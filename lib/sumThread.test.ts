@@ -2,7 +2,7 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const sumThread = require("./sumThread");
 const handlers = require("./handlers");
-const { config } = require("./config");
+require("./config");
 const { readSource } = require("./test-source");
 
 test("buildTranscript formats messages with proper sender tags", () => {
@@ -57,8 +57,6 @@ test("summarizeThreadForHelper returns null when thread has no messages", async 
 });
 
 test("sumThread output is a helper string or null — never a write", async () => {
-  const fs = require("fs");
-  const path = require("path");
   const src = readSource("sumThread.js");
   assert.equal(src.includes("postMessage"), false);
   assert.equal(src.includes("postEphemeral"), false);
@@ -116,8 +114,6 @@ test("sumThread output is a helper string or null — never a write", async () =
 });
 
 test("registry: !sum writes nothing — no tickets, no helper pings, no learned knowledge", () => {
-  const fs = require("fs");
-  const path = require("path");
   const src = readSource("sumThread.js");
   assert.equal(src.includes('require("./db")'), false);
   assert.equal(src.includes('require("./tickets")'), false);

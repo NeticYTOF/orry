@@ -251,7 +251,6 @@ test("nextEligibleHelper skips a helper who declined", () => {
 });
 
 test("nextEligibleHelper is wired into tickets.js's decline path", () => {
-  const fs = require("fs");
   const src = readSource("tickets.js");
   assert.ok(src.includes("nextEligibleHelper"));
 });

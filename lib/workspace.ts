@@ -1,5 +1,5 @@
 // Workspace-scoped IDs
-import configModule = require("./config");
+require("./config");
 
 interface SlackBody {
   team_id?: string;

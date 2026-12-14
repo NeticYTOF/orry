@@ -1,5 +1,5 @@
 const db = require("./db");
-const retrieve = require("./retrieve");
+require("./retrieve");
 const audit = require("./audit");
 const programs = require("./programs");
 const log = require("./log");
