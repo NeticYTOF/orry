@@ -1340,7 +1340,6 @@ function claimTicket({
   programId = null,
   workspaceId = null,
   client = null,
-  program = null,
 }: TicketTransitionOptions & { actorId: string }): TicketActionResult {
   const ticket = db.getTicket(ticketId);
   const err = authorize(ticket, { programId, workspaceId, actorId });
@@ -1365,7 +1364,6 @@ function unclaimTicket({
   programId = null,
   workspaceId = null,
   client = null,
-  program = null,
 }: TicketTransitionOptions): TicketActionResult {
   const ticket = db.getTicket(ticketId);
   const err = authorize(ticket, { programId, workspaceId, actorId });
@@ -1597,7 +1595,6 @@ function assignTicket({
   programId = null,
   workspaceId = null,
   client = null,
-  program = null,
 }: TicketTransitionOptions & { assigneeId: string }): TicketActionResult {
   const ticket = db.getTicket(ticketId);
   const err = authorize(ticket, { programId, workspaceId, actorId });
@@ -1677,7 +1674,6 @@ function duplicateTicket({
   programId = null,
   workspaceId = null,
   client = null,
-  program = null,
 }: TicketTransitionOptions & { canonicalId: number }): TicketActionResult {
   const ticket = db.getTicket(ticketId);
   const err = authorize(ticket, { programId, workspaceId, actorId });
@@ -1703,7 +1699,6 @@ function escalateStatusTicket({
   programId = null,
   workspaceId = null,
   client = null,
-  program = null,
 }: TicketTransitionOptions): TicketActionResult {
   const ticket = db.getTicket(ticketId);
   const err = authorize(ticket, { programId, workspaceId, actorId });

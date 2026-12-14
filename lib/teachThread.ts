@@ -4,7 +4,6 @@ import llm = require("./llm");
 import learn = require("./learn");
 import answer = require("./answer");
 
-const { config } = configModule;
 const { MAX_TOKENS } = answer;
 
 interface ThreadMessage {

@@ -7,7 +7,6 @@ import programs = require("./programs");
 import log = require("./log");
 import type { Program } from "./types";
 
-const { config } = configModule;
 const { looksLikeCode } = answer;
 const recordMetric = db.recordMetric as (...args: unknown[]) => unknown;
 const recentUserMessages = db.recentUserMessages as (
