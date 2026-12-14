@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const db = require("./db") as unknown as TestDb;
 const tickets = require("./tickets") as typeof import("./tickets");
 const analytics = require("./supportAnalytics") as typeof import("./supportAnalytics");
+const daySeries = require("./daySeries") as typeof import("./daySeries");
 
 const DAY = 86400000;
 const HOUR = 3600000;
@@ -18,11 +19,11 @@ before(() => {
 
 test("overview counts every ticket surface and status within the analytics window", async () => {
   const now = Date.now();
-  // supportAnalytics counts "resolved today" from the UTC day boundary, so the rows that stand for
-  // "today" have to be anchored to that boundary and not to now: in the first hours of a UTC day a
-  // two-hour-old row is still yesterday, and the counts below would read zero through no fault of
-  // the code under test.
-  const dayStart = Date.parse(new Date(now).toISOString().slice(0, 10) + "T00:00:00Z");
+  // supportAnalytics counts "resolved today" from the IST day boundary in lib/daySeries.ts, so the
+  // rows that stand for "today" are anchored to that boundary rather than to now. The boundary
+  // itself is pinned in lib/daySeries.test.ts; this file only needs one row inside today and one
+  // row an hour before today started.
+  const dayStart = daySeries.dayStart(now);
   const intoDay = now - dayStart;
   const TODAY_MS = Math.max(0, intoDay - 60000);
   const YESTERDAY_MS = intoDay + HOUR;

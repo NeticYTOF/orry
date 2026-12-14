@@ -1,6 +1,6 @@
 import db = require("./db");
 import ticketMetrics = require("./ticketMetrics");
-const { utcDay, dailySeries } = require("./daySeries");
+const { dayStart, dailySeries } = require("./daySeries");
 
 interface AnalyticsRow {
   created_at: number;
@@ -85,7 +85,7 @@ function overview(programId: string, sinceMs = DEFAULT_SINCE_MS): SupportOvervie
   const waitingCount = counts.waiting_for_helper || 0;
 
   const resolvedToday = ticketMetrics.programTotals(programId, {
-    since: Date.parse(`${utcDay(now)}T00:00:00Z`),
+    since: dayStart(now),
   }).resolvedInWindow;
 
   const times = db
