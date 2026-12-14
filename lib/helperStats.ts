@@ -1,6 +1,7 @@
 import db = require("./db");
 import assignmentLifecycle = require("./assignmentLifecycle");
 import ticketMetrics = require("./ticketMetrics");
+const { rate } = require("./ratio");
 
 interface DbRow {
   id: number;
@@ -67,10 +68,6 @@ function median(values: number[]): number | null {
   if (sorted.length === 0) return null;
   const middle = Math.floor(sorted.length / 2);
   return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
-}
-
-function rate(numerator: number, denominator: number): number | null {
-  return denominator > 0 ? Number((numerator / denominator).toFixed(3)) : null;
 }
 
 function detail(row: DbRow | null | undefined): Detail {
