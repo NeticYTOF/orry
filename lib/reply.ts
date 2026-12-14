@@ -1,5 +1,5 @@
 const knowledge = require("./knowledge");
-const { stripThinkBlocks } = require("./textCleanup");
+const { stripSafetyPrefixes, stripThinkBlocks } = require("./textCleanup");
 const log = require("./log");
 const { config } = require("./config");
 
@@ -170,16 +170,7 @@ function stripReasoning(text: string) {
 
   clean = stripThinkBlocks(clean);
 
-  while (true) {
-    const next = clean
-      .replace(
-        /^(?:User\s+Safety|Safety\s+Assessment|Safety|Content\s+Filter|Safety\s+Category|Safety\s+Verdict):\s*[^\n]+\s*\n*/i,
-        "",
-      )
-      .trim();
-    if (next === clean) break;
-    clean = next;
-  }
+  clean = stripSafetyPrefixes(clean);
 
   if (
     /^(?:Here(?:\x27s|\x20is) (?:a |the )?thinking process:?|\*\*Thinking Process:?\*\*|Thinking Process:?)/i.test(

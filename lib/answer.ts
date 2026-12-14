@@ -1,5 +1,5 @@
 const { config, requireGroundedAnswer } = require("./config");
-const { stripChannelMentions, stripThinkBlocks } = require("./textCleanup");
+const { stripChannelMentions, stripSafetyPrefixes, stripThinkBlocks } = require("./textCleanup");
 const programs = require("./programs");
 const llm = require("./llm");
 const grounding = require("./grounding");
@@ -293,21 +293,8 @@ function systemPrompt(
   return parts.join("\n");
 }
 
-function stripLeadingSafety(text: string) {
-  if (!text) return "";
-  let clean = text.trim();
-  while (true) {
-    const next = clean
-      .replace(
-        /^(?:User\s+Safety|Safety\s+Assessment|Safety|Content\s+Filter|Safety\s+Category|Safety\s+Verdict):\s*[^\n]+\s*\n*/i,
-        "",
-      )
-      .trim();
-    if (next === clean) break;
-    clean = next;
-  }
-  return clean;
-}
+// answer's public name for the shared helper in textCleanup.
+const stripLeadingSafety = stripSafetyPrefixes;
 
 function sanitizeAnswer(text: string) {
   if (!text) return "";

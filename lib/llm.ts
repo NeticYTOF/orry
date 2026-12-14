@@ -1,7 +1,7 @@
 const axios = require("axios");
 const https = require("https");
 const log = require("./log");
-const { stripThinkBlocks } = require("./textCleanup");
+const { stripSafetyPrefixes, stripThinkBlocks } = require("./textCleanup");
 const db = require("./db");
 const crypto = require("crypto");
 import type { ProviderTier } from "./types";
@@ -212,16 +212,7 @@ function stripThinking(text: string) {
   if (!text) return "";
   let clean = stripThinkBlocks(text);
 
-  while (true) {
-    const next = clean
-      .replace(
-        /^(?:User\s+Safety|Safety\s+Assessment|Safety|Content\s+Filter|Safety\s+Category|Safety\s+Verdict):\s*[^\n]+\s*\n*/i,
-        "",
-      )
-      .trim();
-    if (next === clean) break;
-    clean = next;
-  }
+  clean = stripSafetyPrefixes(clean);
 
   if (
     /^(?:Here(?:\x27s|\x20is) (?:a |the )?thinking process:?|\*\*Thinking Process:?\*\*|Thinking Process:?)/i.test(
