@@ -45,7 +45,46 @@ function isIdentityQuestion(text: string) {
 // Imperative requests ("give me a recipe"). Counted as question-shaped, or the
 // recipe case that motivated the shape test has neither a question mark nor a
 // question word and stays silent.
-const IMPERATIVE_WORDS = ["give", "tell", "show", "explain", "list", "recommend", "suggest", "describe", "find"];
+const IMPERATIVE_WORDS = [
+  "give",
+  "tell",
+  "show",
+  "explain",
+  "list",
+  "recommend",
+  "suggest",
+  "describe",
+  "find",
+  "help",
+];
+
+// A question that opens with a lead-in still opens with a question: "also how do i see my hours",
+// "btw can we pick the tshirt". Skipped before the first-word test, and never skipped past the
+// last word, so a message of nothing but lead-ins stays silent.
+const LEAD_IN_WORDS = new Set([
+  "also",
+  "and",
+  "btw",
+  "but",
+  "cos",
+  "cuz",
+  "hey",
+  "hi",
+  "hello",
+  "oh",
+  "ok",
+  "okay",
+  "please",
+  "pls",
+  "plus",
+  "so",
+  "tho",
+  "though",
+  "uh",
+  "umm",
+  "well",
+  "yo",
+]);
 
 const QUESTION_WORDS = new Set([
   "who",
@@ -78,8 +117,10 @@ function looksLikeQuestion(text: string) {
     .toLowerCase();
   if (!t) return false;
   if (t.endsWith("?")) return true;
-  const first = t.split(/\s+/)[0].replace(/[^a-z]/g, "");
-  return QUESTION_WORDS.has(first);
+  const words = t.split(/\s+/).map((word: string) => word.replace(/[^a-z]/g, ""));
+  let i = 0;
+  while (i < words.length - 1 && LEAD_IN_WORDS.has(words[i])) i += 1;
+  return QUESTION_WORDS.has(words[i]);
 }
 
 // Words that mark a message as being about Loadout or Hack Club. Matched on word
@@ -157,6 +198,9 @@ interface TopicalContext {
 function looksTopical(text: string, program: unknown, context: TopicalContext = {}) {
   const t = String(text || "")
     .replace(/^<@[^>]+>\s*/, "")
+    // A broadcast ping is an audience, not a subject: "@channel Important update above!" is not
+    // about channels. Stripped before matching so "channel" still counts when it is meant.
+    .replace(/@(?:channel|here|everyone)\b/g, " ")
     .trim()
     .toLowerCase();
   if (!t) return false;
