@@ -268,7 +268,7 @@ function buildSlackPermalink(channel: string, threadTs: string) {
 
 async function findRelatedThread(
   question: string,
-  { currentThreadTs = null, channel = null, result = null, threshold = 0.35 }: RelatedOptions = {},
+  { currentThreadTs = null, result = null, threshold = 0.35 }: RelatedOptions = {},
 ): Promise<RelatedThread | null> {
   if (isSimpleLookupQuestion(question, result)) {
     return null;

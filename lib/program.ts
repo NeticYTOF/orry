@@ -149,11 +149,7 @@ function extractMilestones(dataOrMilestones: ProgramData | Milestone[] | null | 
   return [];
 }
 
-function corpusSection(
-  now = new Date(),
-  dataOrMilestones: ProgramData | Milestone[] | null = load(),
-  metadata: ProgramMetadata | null = null,
-) {
+function corpusSection(now = new Date(), dataOrMilestones: ProgramData | Milestone[] | null = load()) {
   const entries = extractMilestones(dataOrMilestones);
   if (entries.length === 0) return "";
 

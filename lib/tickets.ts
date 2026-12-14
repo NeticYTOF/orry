@@ -912,7 +912,6 @@ function markWaitingForHelper({
   ticketId,
   client = null,
   program = null,
-  question = null,
   role = null,
   explicit = false,
 }: {

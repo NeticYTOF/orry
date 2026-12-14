@@ -404,17 +404,7 @@ async function handleMute({
 
 const link = require("./link");
 
-async function handleSensitiveMatch({
-  trimmed,
-  prog,
-  programId,
-  channel,
-  threadTs,
-  userId,
-  client,
-  workspaceId,
-  startedAt,
-}: SensitiveArgs) {
+async function handleSensitiveMatch({ trimmed, prog, programId, channel, threadTs, userId, startedAt }: SensitiveArgs) {
   if (!require("./eligibility").sensitiveHit(trimmed, prog)) return false;
   log.debug("respond", `sensitive-category match, not answering`);
   db.recordMetric("silent", Date.now() - startedAt, "sensitive", programId);
@@ -486,16 +476,10 @@ async function handleLookupFailure({
   client,
   channel,
   threadTs,
-  userId,
-  question,
   prog,
   programId,
-  inHelpChannel,
   mayChat,
-  seedClient,
-  workspaceId,
   placeholder,
-  streamer,
   startedAt,
   silencedBefore = null,
 }: LookupFailureArgs) {

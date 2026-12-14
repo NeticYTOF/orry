@@ -499,7 +499,6 @@ function checkEligibility({
   event,
   prog,
   workspaceId,
-  threadTs,
   question,
   isDm,
 }: {
