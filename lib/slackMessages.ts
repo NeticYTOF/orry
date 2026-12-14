@@ -1,6 +1,7 @@
 import log = require("./log");
 const outboundLog = require("./outboundLog");
 const botBrand = require("./brand");
+const db = require("./db");
 import type { Program, SlackClient } from "./types";
 import type { ChatPostMessageArguments } from "@slack/web-api";
 
@@ -32,12 +33,7 @@ const MAX_RETRY_AFTER_MS = 30 * 1000;
 function recordSendFailure(program: Program | null | undefined, err: SlackError): void {
   try {
     const code = (err && (err.code || (err.data && err.data.error))) || "unknown";
-    require("./db").recordMetric(
-      "slack_send_failure",
-      null,
-      String(code).slice(0, 40),
-      program && program.id ? program.id : null,
-    );
+    db.recordMetric("slack_send_failure", null, String(code).slice(0, 40), program && program.id ? program.id : null);
   } catch (_) {}
 }
 
