@@ -3,10 +3,6 @@ const assert = require("node:assert/strict");
 
 const auth = require("./auth");
 
-test("parseCookies returns empty object for no header", () => {
-  assert.ok(true);
-});
-
 test("requireAdmin returns 401 with no session", () => {
   const req = { headers: new Map() };
   const result = auth.requireAdmin(req);
