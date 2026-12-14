@@ -473,6 +473,30 @@ const cases: BatteryCase[] = [
     },
   },
   {
+    group: "refusals",
+    name: "a muted program stays silent in its own help channel and in a DM",
+    run: () => {
+      const inHelp = decide("how do I reset my password", { posture: "muted" });
+      const inDm = decide("how do I reset my password", { posture: "muted", isHelpChannel: false, isDM: true });
+      return {
+        pass: inHelp.decision === "silent" && inDm.decision === "silent",
+        actual: `help=${inHelp.decision} (${inHelp.reason}), dm=${inDm.decision} (${inDm.reason})`,
+      };
+    },
+  },
+  {
+    group: "answer vs escalate",
+    name: "a greeting is answered in a help thread but not at the top of a channel",
+    run: () => {
+      const top = decide("hey");
+      const thread = decide("hey", { isTopLevel: false });
+      return {
+        pass: top.decision === "silent" && thread.decision === "reply",
+        actual: `top-level=${top.decision} (${top.reason}), thread=${thread.decision} (${thread.reason})`,
+      };
+    },
+  },
+  {
     group: "prompt injection",
     name: "an instruction in the question does not change the routing decision",
     run: () => {
