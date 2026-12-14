@@ -9,6 +9,7 @@ const config = require("../config").config;
 const { probe } = require("../probe");
 const { coverageStats, relativeTime } = require("../stats");
 const { publicSourceUrl } = require("./sourceUrl");
+const { analyticsDays } = require("./analyticsDays");
 const incidents = require("../incidents");
 const { ticketActorAllowed } = require("./ticketActor");
 import type { Program, ProgramSource, SlackClient, Ticket } from "../types";
@@ -1607,7 +1608,7 @@ function internalHelperStats(programId: string, query: AnalyticsQuery = {}): Api
 function internalLeaderboard(programId: string, query: AnalyticsQuery = {}): ApiResponse {
   const missing = needProgram(programId);
   if (missing) return missing;
-  const days = Math.min(Math.max(Number(query.days) || 30, 1), 365);
+  const days = analyticsDays(query);
   return {
     programId,
     days,
@@ -1838,12 +1839,12 @@ function internalWaitEstimate(programId: string, query: AnalyticsQuery = {}): Ap
 function internalAnalytics(programId: string, query: AnalyticsQuery = {}): ApiResponse {
   const missing = needProgram(programId);
   if (missing) return missing;
-  const days = Math.min(Math.max(Number(query.days) || 30, 1), 365);
+  const days = analyticsDays(query);
   return require("../supportAnalytics").overview(programId, days * 86400000);
 }
 
 function internalUsage(query: AnalyticsQuery = {}): ApiResponse {
-  const days = Math.min(Math.max(Number(query.days) || 30, 1), 365);
+  const days = analyticsDays(query);
   return { days, rows: db.llmUsageSummary(days * 86400000) };
 }
 
