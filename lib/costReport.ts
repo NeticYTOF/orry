@@ -8,11 +8,6 @@ const brand = require("./brand");
 const COST_METRIC = "daily_cost_report";
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-function cents(usd: number | null | undefined): number {
-  if (!Number.isFinite(usd as number)) return 0;
-  return Math.round((usd as number) * 100);
-}
-
 function dayKey(at = new Date()): string {
   return at.toISOString().slice(0, 10);
 }
