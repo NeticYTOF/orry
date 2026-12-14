@@ -5,7 +5,7 @@ Real paths and commands for this checkout. Names only for secrets, never values.
 ## Where things are
 - Repo root: `C:\Users\aarav\orry` (remote `https://github.com/NeticYTOF/orry`, branch `main`).
 - Local database: `C:\Users\aarav\orry\rivet.db` (SQLite; override with `ORRY_DB_PATH`).
-- Environment file: `.env` at the repo root, not in git. Template: `.env.example`.
+- Environment file: there is **no** `.env` at the repo root as of 2026-12-14 06:17 (only `.env.example`), and `.gitignore` ignores `.env`, `.env.local` and `.env.*.local`. `bun index.ts` therefore fails `lib/envContract.cjs` on the four required names below unless they are supplied some other way. No orry process was running when this was checked.
 - Deploy files: `Dockerfile`, `railway.json`, `deploy/`, `.railwayignore`, `.dockerignore`.
 - Docs: `docs/` (architecture, deployment, self-hosting, slack-setup, staging, migrating-to-shared, ORRY, setting-up-a-bot).
 - Notes owned by the agent: `C:\Users\aarav\.instinct\notes\` (`orry.md` holds decisions and open items; `index.md` is the table).
@@ -14,7 +14,7 @@ Real paths and commands for this checkout. Names only for secrets, never values.
 ## Run and check
 - `bun install --frozen-lockfile` to install.
 - `bun index.ts` starts the bot and the web server. `bun run ask` opens the local ask prompt.
-- Web server listens on port 4100 by default (`ORRY_WEB_PORT`, then `RIVET_WEB_PORT`, then 4100). Base URL `http://localhost:4100`.
+- Web server listens on port 4100 by default: `ORRY_WEB_PORT`, then `RIVET_WEB_PORT`, then `PORT`, then 4100 (`lib/web/serve.ts:1141`). Base URL `http://localhost:4100`.
 - `bun run typecheck` runs `tsc -p tsconfig.json`. Green today.
 - `bun run test` runs `scripts/run-tests.mjs`: 116 test files, all passing today.
 - `bun run format` and `bun run format:check` cover `index.ts` and `lib/**/*.ts` only.
@@ -36,7 +36,7 @@ Real paths and commands for this checkout. Names only for secrets, never values.
 - Stats (`lib/stats.ts`): covered by `lib/stats.test.ts`, green. `relativeTime` and the `coverageStats` percentages are pinned; note that 30 seconds rounds to "1m ago", so "just now" only covers under 30 seconds.
 - SLA (`lib/sla.ts`): `lib/sla.test.ts` covers the three breach rules, the strict boundary at the threshold, a zero threshold, the notify channel and the 24h cooldown.
 - Radar (`lib/radar.ts`), copilot (`lib/copilot.ts`), knowledge and learning (`lib/knowledge.ts`, `lib/learn.ts`): covered by tests, green.
-- Wizard (`rivet-wizard/`): unverified. `bun run test:wizard` has not been run here.
+- Wizard (`rivet-wizard/`): its test files do run under `bun run test:all`, which was run on 2026-12-14: 11 of the 20 wizard files pass and 9 fail (activationGuards, behaviorSync, hostedPrograms, hostedReconcile, onboardingActions, programAccess, programClaim, quota, wizardControlPlane) because react types, clsx and tailwind-merge are not installed. `bun run typecheck` in `rivet-wizard/` fails for the same reason. Installing them needs his say-so.
 - Migration tools (`scripts/migrate-railway.mjs`): unverified against a real database.
 
 ## Last verified
