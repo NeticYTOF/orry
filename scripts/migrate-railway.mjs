@@ -192,7 +192,8 @@ async function main() {
   if (cmd === "--check" || cmd === "--write") {
     const file = args[1];
     if (!file) {
-      console.error(`usage: bun run migrate-railway.js ${cmd} FILE`);
+      const script = cmd === "--check" ? "migrate:check" : "migrate:write";
+      console.error(`usage: bun run ${script} FILE`);
       process.exit(2);
     }
     const desired = loadFile(file);
