@@ -1,6 +1,7 @@
 const { messageOrValue } = require("./errors");
 const knowledge = require("./knowledge");
 const { stripSafetyPrefixes, stripThinkBlocks } = require("./textCleanup");
+import guards = require("./guards");
 const log = require("./log");
 require("./config");
 
@@ -73,17 +74,13 @@ function withReplySignature(text: string, program: ProgramLike | null) {
   return `${body}\n\n${sig}`;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
-}
-
 function plainDashesInBlocks<T extends object>(blocks: T[]): T[];
 function plainDashesInBlocks(blocks: unknown[]): unknown[];
 function plainDashesInBlocks(blocks: unknown[]): unknown[] {
   if (!Array.isArray(blocks)) return blocks;
   return blocks.map((block) => {
-    if (!isRecord(block)) return block;
-    const textObject = isRecord(block.text) ? block.text : null;
+    if (!guards.isRecord(block)) return block;
+    const textObject = guards.isRecord(block.text) ? block.text : null;
     const text = textObject && typeof textObject.text === "string" ? textObject.text : null;
     if (text) return { ...block, text: { ...textObject, text: plainDashes(text) } };
     if (Array.isArray(block.elements)) {
