@@ -49,4 +49,4 @@ function helperLastWord({
   return { helperId: last.userId, at: last.at };
 }
 
-export = { helperLastWord, everHelper, LAST_WORD_QUIET_MS };
+export = { helperLastWord, LAST_WORD_QUIET_MS };

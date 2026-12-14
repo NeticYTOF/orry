@@ -26,7 +26,6 @@ const DEFAULT_HCAI_MODEL = "openrouter/free";
 const DEFAULT_HCAI_VISION_MODEL = "xiaomi/mimo-v2-omni";
 
 const GROQ_BASE_URL = "https://api.groq.com/openai/v1";
-const DEFAULT_GROQ_MODEL = "qwen/qwen3.8-27b";
 const DEFAULT_GROQ_INTENT_MODEL = "qwen/qwen3.8-27b";
 
 // SLACK_HELP_CHANNEL is optional: a help channel replies to every top-level
@@ -556,7 +555,6 @@ export = {
   GROQ_BASE_URL,
   DEFAULT_MODEL,
   DEFAULT_VISION_MODEL,
-  DEFAULT_GROQ_MODEL,
   envText,
   envOn,
   answerProviderOptions,

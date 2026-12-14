@@ -208,4 +208,4 @@ function handleMessageChange(event: ChangeEvent, workspaceId: string | null = nu
   }
 }
 
-export = { handleMessageChange, redactDeletedRoot, redactEditedRoot, redactEventTexts };
+export = { handleMessageChange };
