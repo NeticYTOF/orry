@@ -1,3 +1,4 @@
+const { messageOrValue } = require("./errors");
 const lookup = require("./lookup");
 const grounding = require("./grounding");
 const reply = require("./reply");
@@ -98,10 +99,6 @@ interface RespondOptions {
   rateLimitReserved?: boolean;
   program?: Program | null;
   programSettings?: Record<string, boolean> | null;
-}
-
-function errorMessage(error: unknown) {
-  return error instanceof Error ? error.message : String(error);
 }
 
 const MENTION_FALLBACK = "hmm not totally sure about that one :oke:";
@@ -342,7 +339,7 @@ async function replyFromCache({
       blocks: reply.plainDashesInBlocks(reply.blocksFor(text)),
     });
   } catch (error: unknown) {
-    log.debug("respond", `cached post failed, falling through: ${errorMessage(error)}`);
+    log.debug("respond", `cached post failed, falling through: ${messageOrValue(error)}`);
     return null;
   }
 
@@ -708,7 +705,7 @@ async function handleActiveIncident({
   try {
     matched = require("./incidents").matchActiveIncident({ programId, question });
   } catch (error: unknown) {
-    log.debug("respond", `incident match failed: ${errorMessage(error)}`);
+    log.debug("respond", `incident match failed: ${messageOrValue(error)}`);
     return null;
   }
   if (!matched) return null;
@@ -734,7 +731,7 @@ async function handleActiveIncident({
     }
     log.info("respond", `posted active incident #${matched.id} note to the thread (${programId})`);
   } catch (error: unknown) {
-    log.warn("respond", `active incident reply failed: ${errorMessage(error)}`);
+    log.warn("respond", `active incident reply failed: ${messageOrValue(error)}`);
   }
   return { handled: true, incidentId: matched.id };
 }
@@ -885,7 +882,7 @@ async function respond({
   const prefetchedUrl = isAddressed && settings?.generalMentionChat !== false ? link.extractUrl(trimmed) : null;
   const linkStartedAt = prefetchedUrl ? Date.now() : null;
   const prefetchedLink = prefetchedUrl
-    ? link.fetchUrlContent(prefetchedUrl).catch((error: unknown) => ({ error: true, message: errorMessage(error) }))
+    ? link.fetchUrlContent(prefetchedUrl).catch((error: unknown) => ({ error: true, message: messageOrValue(error) }))
     : null;
 
   const classifyStartedAt = Date.now();
@@ -1076,12 +1073,12 @@ async function respond({
       trace.finish({ finalAction: "silence", reason: "provider_unavailable" });
       return false;
     }
-    log.error("respond", "answer lookup failed:", errorMessage(error));
+    log.error("respond", "answer lookup failed:", messageOrValue(error));
     trace.set({ answerMs: Date.now() - answerStartedAt });
     try {
       await streamer?.settle();
     } catch (settleError: unknown) {
-      log.debug("respond", `stream settlement failed after lookup error: ${errorMessage(settleError)}`);
+      log.debug("respond", `stream settlement failed after lookup error: ${messageOrValue(settleError)}`);
     }
     trace.finish({
       finalAction: isAddressed ? "error_reply" : "silence",

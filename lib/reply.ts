@@ -1,3 +1,4 @@
+const { messageOrValue } = require("./errors");
 const knowledge = require("./knowledge");
 const { stripSafetyPrefixes, stripThinkBlocks } = require("./textCleanup");
 const log = require("./log");
@@ -34,10 +35,6 @@ interface StreamWriterOptions {
 interface SilenceState {
   muted: boolean;
   takeover: boolean;
-}
-
-function errorMessage(error: unknown) {
-  return error instanceof Error ? error.message : String(error);
 }
 
 function sendProgramMessage(args: Record<string, unknown>) {
@@ -122,7 +119,7 @@ function sourceLineFor(source: SourceLike | string, program: ProgramLike | strin
         isHidden = true;
       }
     } catch (error: unknown) {
-      log.debug("reply", `source hidden check: ${errorMessage(error)}`);
+      log.debug("reply", `source hidden check: ${messageOrValue(error)}`);
     }
   }
   if (isHidden) return "";
@@ -160,7 +157,7 @@ function postThinking(client: SlackClient, channel: string, threadTs: string, pr
   return sendProgramMessage({ client, program, channel, threadTs, text: THINKING, logSource: "placeholder" })
     .then((res: { ts?: string }) => res.ts || null)
     .catch((error: unknown) => {
-      log.debug("respond", `could not post placeholder: ${errorMessage(error)}`);
+      log.debug("respond", `could not post placeholder: ${messageOrValue(error)}`);
       return null;
     });
 }
@@ -244,7 +241,7 @@ function makeStreamWriter({
         if (threadTs && newlySilenced(threadTs, silencedBefore)) return null;
         return client.chat.update({ channel, ts, text: plainDashes(text) });
       })
-      .catch((error: unknown) => log.debug("respond", `stream update failed: ${errorMessage(error)}`));
+      .catch((error: unknown) => log.debug("respond", `stream update failed: ${messageOrValue(error)}`));
   };
 
   return {
@@ -336,7 +333,7 @@ async function finalize(
       logAnswerUpdate(program, channel, placeholderTs, payload.text, payload.blocks);
       return placeholderTs;
     } catch (error: unknown) {
-      log.debug("respond", `update failed, posting fresh: ${errorMessage(error)}`);
+      log.debug("respond", `update failed, posting fresh: ${messageOrValue(error)}`);
       await discardPlaceholder(client, channel, placeholderTs);
     }
   }

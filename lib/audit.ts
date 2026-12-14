@@ -1,10 +1,7 @@
+const { messageOrValue } = require("./errors");
 // Append-only audit
 import db = require("./db");
 import log = require("./log");
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
 
 function packMetadata(metadata: unknown) {
   if (metadata === null || metadata === undefined) return null;
@@ -40,7 +37,7 @@ function record({
       metadata: packMetadata(metadata),
     });
   } catch (e: unknown) {
-    log.warn("audit", `record failed (${action}): ${errorMessage(e)}`);
+    log.warn("audit", `record failed (${action}): ${messageOrValue(e)}`);
     return null;
   }
 }

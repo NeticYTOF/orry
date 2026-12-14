@@ -1,3 +1,4 @@
+const { messageOrValue } = require("./errors");
 // When a participant deletes or edits their message in Slack, the copy Orry
 // stored must not outlive it. This handles the root message of a ticket (the
 // question) and replies inside a ticket thread whose text was stored on an
@@ -29,10 +30,6 @@ interface TicketRef {
 
 // Detail keys that can hold message text or a paraphrase of it.
 const TEXT_KEYS = ["text", "reason"];
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
 
 function findTicket(channel: string, threadTs: string, workspaceId: string | null): TicketRef | null {
   return (
@@ -206,7 +203,7 @@ function handleMessageChange(event: ChangeEvent, workspaceId: string | null = nu
     }
     return null;
   } catch (e: unknown) {
-    log.warn("redaction", `message change handling failed: ${errorMessage(e)}`);
+    log.warn("redaction", `message change handling failed: ${messageOrValue(e)}`);
     return null;
   }
 }
