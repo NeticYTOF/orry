@@ -64,10 +64,6 @@ async function readJsonBody(req: Request, method: string): Promise<JsonObject> {
   }
 }
 
-async function optionalJsonBody(req: Request): Promise<JsonObject> {
-  return (await req.json().catch(() => ({}))) as JsonObject;
-}
-
 function isHelperDenied(err: string | null | undefined): boolean {
   return !!err && err.includes("not a helper");
 }
@@ -923,7 +919,7 @@ async function handleInternalApi(req: Request, url: URL, method: string): Promis
   return json({ error: "unknown internal route" }, 404);
 }
 
-const SIMPLE_API_ROUTES: Record<string, (ctx: { url: URL; req: Request }) => unknown> = {
+const SIMPLE_API_ROUTES: Record<string, (ctx: { url: URL; req: Request; method: string }) => unknown> = {
   "GET /api/silence": () => api.silenceList(),
   "GET /api/knowledge": () => api.knowledgeInfo(),
   "GET /api/knowledge/corpus": () => api.knowledgeCorpus(),
@@ -935,9 +931,9 @@ const SIMPLE_API_ROUTES: Record<string, (ctx: { url: URL; req: Request }) => unk
   "GET /api/report": ({ url }) => api.reportText(Number(url.searchParams.get("week") || "0")),
   "POST /api/report/post": async () => ({ ok: await api.reportPost() }),
   "GET /api/slack/channels": async () => api.slackChannels(),
-  "POST /api/programs": async ({ req }) => api.programSave(await optionalJsonBody(req)),
-  "POST /api/channels/toggle": async ({ req }) => api.channelToggle(await optionalJsonBody(req)),
-  "POST /api/channels": async ({ req }) => api.channelAdd(await optionalJsonBody(req)),
+  "POST /api/programs": async ({ req, method }) => api.programSave(await readJsonBody(req, method)),
+  "POST /api/channels/toggle": async ({ req, method }) => api.channelToggle(await readJsonBody(req, method)),
+  "POST /api/channels": async ({ req, method }) => api.channelAdd(await readJsonBody(req, method)),
   "GET /api/queue": () => api.queueList(),
   "GET /api/gaps": () => api.gapsList(),
   "GET /api/health": () => api.healthCheck(),
@@ -951,7 +947,7 @@ const SIMPLE_API_ROUTES: Record<string, (ctx: { url: URL; req: Request }) => unk
 const PREFIX_API_ROUTES: Array<{
   method: string;
   test: (pathname: string) => boolean;
-  run: (ctx: { url: URL; req: Request }) => unknown;
+  run: (ctx: { url: URL; req: Request; method: string }) => unknown;
 }> = [
   {
     method: "POST",
@@ -968,9 +964,9 @@ const PREFIX_API_ROUTES: Array<{
   {
     method: "PATCH",
     test: (p) => p.startsWith("/api/queue/"),
-    run: async ({ url, req }) => {
+    run: async ({ url, req, method }) => {
       const id = Number(url.pathname.split("/")[3]);
-      const body = await optionalJsonBody(req);
+      const body = await readJsonBody(req, method);
       api.queueEdit(id, body.question, body.answer);
       return { ok: true };
     },
@@ -978,10 +974,10 @@ const PREFIX_API_ROUTES: Array<{
   {
     method: "PATCH",
     test: (p) => p.startsWith("/api/gaps/"),
-    run: async ({ url, req }) => {
+    run: async ({ url, req, method }) => {
       const parts = url.pathname.split("/");
       const id = Number(parts[3]);
-      const body = await optionalJsonBody(req);
+      const body = await readJsonBody(req, method);
       api.gapsMove(id, body.kind);
       return { ok: true };
     },
@@ -1007,9 +1003,9 @@ const PREFIX_API_ROUTES: Array<{
   {
     method: "PATCH",
     test: (p) => p.startsWith("/api/programs/") && p.endsWith("/posture"),
-    run: async ({ url, req }) => {
+    run: async ({ url, req, method }) => {
       const id = url.pathname.split("/")[3];
-      const body = await optionalJsonBody(req);
+      const body = await readJsonBody(req, method);
       return api.programSetPosture(id, body.posture);
     },
   },
@@ -1044,7 +1040,7 @@ async function handleApi(req: Request): Promise<Response | null> {
 
   if (url.pathname === "/api/ask" && method === "POST") {
     if (denied) return denied;
-    const body = await optionalJsonBody(req);
+    const body = await readJsonBody(req, method);
     const result = await api.handleAsk(body.question || "");
     return json(result);
   }
@@ -1052,18 +1048,18 @@ async function handleApi(req: Request): Promise<Response | null> {
   const prefixRoute = PREFIX_API_ROUTES.find((r) => r.method === method && r.test(url.pathname));
   if (prefixRoute) {
     if (denied) return denied;
-    return json(await prefixRoute.run({ url, req }));
+    return json(await prefixRoute.run({ url, req, method }));
   }
 
   const simpleRoute = SIMPLE_API_ROUTES[`${method} ${url.pathname}`];
   if (simpleRoute) {
     if (denied) return denied;
-    return json(await simpleRoute({ url, req }));
+    return json(await simpleRoute({ url, req, method }));
   }
 
   if (url.pathname === "/api/teach" && method === "POST") {
     if (denied) return denied;
-    const body = await optionalJsonBody(req);
+    const body = await readJsonBody(req, method);
     const taught = api.handleTeach(body.question, body.answer, adminResult.session.userId, body.programId);
     if (taught && taught.error) return json(taught, 400);
     return json({ ok: true });
@@ -1079,7 +1075,7 @@ async function handleApi(req: Request): Promise<Response | null> {
   if (/^\/api\/tickets\/\d+$/.test(url.pathname) && method === "PATCH") {
     if (denied) return denied;
     const id = Number(url.pathname.split("/")[3]);
-    const body = await optionalJsonBody(req);
+    const body = await readJsonBody(req, method);
     if (!body.status) return json({ error: "status required" }, 400);
     return json(api.ticketUpdate(id, body.status, body.assigneeId, adminResult.session?.userId || null));
   }
