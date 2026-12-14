@@ -1,4 +1,5 @@
 import db = require("./db");
+const { answerProviderOptions } = require("./config");
 import llm = require("./llm");
 import log = require("./log");
 import configModule = require("./config");
@@ -172,14 +173,9 @@ async function summarizeResolution({
       .filter(Boolean)
       .join("\n\n")
       .slice(0, MAX_TRANSCRIPT_CHARS);
-    const answerConfig = config.answer as import("./types").ProviderTier;
     const { text } = await llm.complete(
       {
-        baseUrl: config.answer.baseUrl,
-        apiKey: config.answer.apiKey,
-        model: config.answer.model,
-        fallback: config.answer.fallback,
-        onRateLimited: answerConfig.onRateLimited,
+        ...answerProviderOptions(),
         maxTokens: SUMMARY_MAX_TOKENS,
         temperature: 0,
         thinking: { type: "disabled" },

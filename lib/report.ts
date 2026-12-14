@@ -4,7 +4,7 @@ const learn = require("./learn");
 const knowledge = require("./knowledge");
 const answer = require("./answer");
 const teachThread = require("./teachThread");
-const { config } = require("./config");
+const { config, answerProviderOptions } = require("./config");
 const programs = require("./programs");
 const costReport = require("./costReport");
 
@@ -202,11 +202,7 @@ async function draftDoc(question: string, corpus = "", threadContext = ""): Prom
     const userContent = threadContext ? `${question}\n\n=== SLACK THREAD(S) ===\n${threadContext}` : question;
     const { text } = await llm.complete(
       {
-        baseUrl: config.answer.baseUrl,
-        apiKey: config.answer.apiKey,
-        model: config.answer.model,
-        fallback: config.answer.fallback,
-        onRateLimited: config.answer.onRateLimited,
+        ...answerProviderOptions(),
         maxTokens: DRAFT_MAX_TOKENS,
         temperature: 0.2,
         timeout: DRAFT_TIMEOUT_MS,
