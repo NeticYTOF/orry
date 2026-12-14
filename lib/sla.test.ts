@@ -124,7 +124,7 @@ test("suggestAction names the next step for each rule", () => {
 
 test("waiting_for_helper fires past the threshold and not at it", () => {
   program("p-waiting-edge", { waiting: HOUR });
-  const past = ticket("p-waiting-edge", "waiting_for_helper", NOW - HOUR - 1000);
+  const past = ticket("p-waiting-edge", "waiting_for_helper", NOW - HOUR - 1);
   ticket("p-waiting-edge", "waiting_for_helper", NOW - HOUR);
   const violations = violationsOf("p-waiting-edge");
   assert.equal(violations.length, 1);
