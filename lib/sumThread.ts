@@ -3,8 +3,6 @@ const { answerProviderOptions } = require("./config");
 import llm = require("./llm");
 import log = require("./log");
 
-const { config } = configModule;
-
 interface ThreadMessage {
   text?: string;
   bot_id?: string;
