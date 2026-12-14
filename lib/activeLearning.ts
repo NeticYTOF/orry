@@ -219,6 +219,5 @@ async function learnFromResolution({
 export = {
   learnFromResolution,
   similarity,
-  canSupersede,
   SIMILARITY_THRESHOLD,
 };

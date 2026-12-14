@@ -389,23 +389,15 @@ function nextEligibleHelper({
 }
 
 export = {
-  OFFERED,
-  CLAIMED,
-  DECLINED,
-  RELEASED,
-  TIMED_OUT,
   EVENT_TYPES,
-  MIN_COMPLETED_OFFERS_FOR_RATE,
   recordOffer,
   recordClaim,
   recordDecline,
   recordRelease,
-  recordTimeout,
   helperAcceptStats,
   programAcceptStats,
   offersFromEvents,
   openOfferFor,
-  pendingTimeoutOffers,
   sweepProgramTimeouts,
   helpersWhoPassed,
   nextEligibleHelper,
