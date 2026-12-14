@@ -11,14 +11,6 @@ interface SlackError {
   retryAfter?: unknown;
   headers?: Record<string, unknown>;
 }
-interface MessagePayload {
-  channel: string;
-  thread_ts?: string;
-  text?: string;
-  blocks?: unknown[];
-  username?: string;
-  icon_url?: string;
-}
 interface SendResult {
   ok?: boolean;
   shadowed?: boolean;

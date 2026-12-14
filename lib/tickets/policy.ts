@@ -1,21 +1,6 @@
 import programModel = require("../programModel");
 import type { Program, ChannelRole, ProgramBehavior } from "../types";
 
-interface PolicyHelp {
-  enabled: boolean;
-  ticketsEnabled: boolean;
-  autoCreateTickets: boolean;
-  escalateUnknown: boolean;
-  helperPings: boolean;
-  expertiseRouting: boolean;
-}
-
-interface PolicyMain {
-  enabled: boolean;
-  ticketsEnabled: boolean;
-  helperEscalationEnabled: boolean;
-}
-
 const DENY_ALL = Object.freeze({
   createOnSupport: false,
   recordTicket: false,

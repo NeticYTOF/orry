@@ -81,7 +81,6 @@ const DEFAULT_EMOJI =
 const CASUAL_EMOJI = ((process.env.ORRY_EMOJI ?? process.env.RIVET_EMOJI) || DEFAULT_EMOJI).trim();
 const MD_BOLD = /\*\*([^*\n]+)\*\*/g;
 const MD_UNDERSCORE_BOLD = /__([^_\n]+)__/g;
-const PASSAGE_CITATION = /\[(E\d+)\]/g;
 
 function linkifyHelpChannel(text: string, program: ProgramRef = null) {
   const resolved = resolveProgram(program);

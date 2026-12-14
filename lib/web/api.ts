@@ -55,9 +55,6 @@ interface CacheEntryRow {
   question: string;
   ask_count: number;
 }
-interface ChannelCountRow {
-  count: number;
-}
 interface ChannelConfigRow {
   channelId: string;
   [key: string]: unknown;

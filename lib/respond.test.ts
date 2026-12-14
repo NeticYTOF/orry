@@ -24,13 +24,6 @@ type SlackPost = {
 };
 type StreamOptions = { onText?: (text: string) => void };
 type AnswerOptions = StreamOptions & { inHelpChannel?: boolean };
-type RichClient = {
-  posts: SlackPost[];
-  chat: {
-    postMessage: (payload: SlackPost) => Promise<{ ts: string }>;
-    update: (payload: SlackPost) => Promise<Record<string, unknown>>;
-  };
-};
 
 db.open(":memory:");
 

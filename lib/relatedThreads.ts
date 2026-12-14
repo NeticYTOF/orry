@@ -215,9 +215,6 @@ const SIMPLE_LOOKUP_PATTERNS = [
 ];
 
 const MIN_SHARED_TOKENS = 2;
-const DEFAULT_THRESHOLD = 0.35;
-const CANDIDATE_LIMIT = 200;
-const SLACK_ARCHIVE_HOST = "https://hackclub.slack.com/archives";
 
 function isSimpleLookupQuestion(question: string, answerResult: { direct?: boolean } | null = null) {
   const q = (question || "").trim().toLowerCase();

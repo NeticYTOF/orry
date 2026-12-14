@@ -15,7 +15,7 @@ const jobLease = require("./jobLease");
 const outboundLog = require("./outboundLog");
 const { coverageStats, relativeTime } = require("./stats");
 const { completeJudge } = require("./judgeRequest");
-import type { Program, SlackClient } from "./types";
+import type { SlackClient } from "./types";
 
 interface GapSummary {
   id: number;

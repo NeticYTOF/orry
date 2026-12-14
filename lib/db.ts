@@ -4,15 +4,7 @@ import type { Database as DatabaseType, SQLQueryBindings } from "bun:sqlite";
 import schema = require("./schema");
 const { CREDIT_SQL } = require("./ticketSql");
 import log = require("./log");
-import type {
-  AuditEventRow,
-  ChannelClaimRow,
-  LearnedFactRow,
-  ProgramRow,
-  TicketEventRow,
-  TicketRow,
-  ThreadRow,
-} from "./db.types";
+import type { AuditEventRow, ChannelClaimRow, LearnedFactRow, TicketEventRow, TicketRow } from "./db.types";
 import type { Program } from "./types";
 
 const { Database } = sqlite;
