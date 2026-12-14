@@ -2,9 +2,9 @@ import type { WebClient } from "@slack/web-api";
 
 export type SlackClient = WebClient;
 
-export type Posture = "active" | "passive" | "muted";
-export type TicketVisibility = "thread" | "organizer" | "dashboard";
-export type ProgramStatus = "sandbox" | "live" | "paused";
+type Posture = "active" | "passive" | "muted";
+type TicketVisibility = "thread" | "organizer" | "dashboard";
+type ProgramStatus = "sandbox" | "live" | "paused";
 export type ChannelRole = "main" | "help" | "organizer" | "dm" | "none";
 
 export interface TeachInput {
@@ -82,7 +82,7 @@ export interface ProgramSource {
   [key: string]: unknown;
 }
 
-export type TicketStatus =
+type TicketStatus =
   "open" | "claimed" | "waiting_for_helper" | "waiting_for_user" | "resolved" | "closed" | (string & {});
 
 export interface Ticket {
