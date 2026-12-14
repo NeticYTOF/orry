@@ -37,5 +37,4 @@ function buildCrisisReply(crisisResources: unknown = []): string {
 
 export = {
   buildCrisisReply,
-  MAX_LENGTH,
 };

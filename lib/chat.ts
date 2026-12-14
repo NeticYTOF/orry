@@ -71,5 +71,4 @@ export = {
   looksLikeQuestion,
   chatSystemPrompt,
   debugSystemPrompt,
-  QUESTION_WORD,
 };
