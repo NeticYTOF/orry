@@ -14,7 +14,7 @@ Real paths and commands for this checkout. Names only for secrets, never values.
 ## Run and check
 - `bun install --frozen-lockfile` to install.
 - `bun index.ts` starts the bot and the web server. `bun run ask` opens the local ask prompt.
-- Web server listens on port 4100 by default: `ORRY_WEB_PORT`, then `RIVET_WEB_PORT`, then `PORT`, then 4100 (`lib/web/serve.ts:1141`). Base URL `http://localhost:4100`.
+- Web server listens on port 4100 by default: `ORRY_WEB_PORT`, then `RIVET_WEB_PORT`, then `PORT`, then 4100, and the host is `ORRY_WEB_HOST` then `RIVET_WEB_HOST`, then `0.0.0.0` (`lib/web/serve.ts:1137`). Base URL `http://localhost:4100`.
 - `bun run typecheck` runs `tsc -p tsconfig.json`. Green today.
 - `bun run test` runs `scripts/run-tests.mjs`: 121 test files, all passing today.
 - `bun run format` and `bun run format:check` cover `index.ts` and `lib/**/*.ts` only.
