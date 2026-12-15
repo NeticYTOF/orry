@@ -13,7 +13,10 @@ interface KeyPoolState {
 // assume no claimed channels fail, with no obvious link to the cause.
 if ((process.env.ORRY_SKIP_DOTENV ?? process.env.RIVET_SKIP_DOTENV) !== "1") dotenv.config();
 
-const ZEN_BASE_URL = "https://opencode.ai/zen/v1";
+// The Vercel AI Gateway is the only answer path. Each tier reads its base URL
+// from env (ORRY_ANSWER_BASE_URL / INTENT_CLASSIFIER_BASE_URL /
+// ORRY_VISION_BASE_URL); this is the default when none is set.
+const AI_GATEWAY_BASE_URL = "https://ai-gateway.vercel.sh/v1";
 const DEFAULT_MODEL = "deepseek-v4-flash-free";
 const DEFAULT_INTENT_MODEL = "gpt-5.4-nano";
 
@@ -43,15 +46,6 @@ function normalizeBaseUrl(url: string | undefined, fallback: string) {
 const KEY_COOLDOWN_MS = 60 * 1000;
 const coolingUntil = new Map();
 
-function penalizeZenKey(key: string | undefined, ms = KEY_COOLDOWN_MS) {
-  if (!key) return;
-  if (ms <= 0) {
-    coolingUntil.delete(key);
-  } else if (config.zenApiKeys.includes(key)) {
-    coolingUntil.set(key, Date.now() + ms);
-  }
-}
-
 function scanPool(keys: string[], coolingUntil: Map<string, number>, state: KeyPoolState) {
   // One pool lap
   for (let i = 0; i < keys.length; i++) {
@@ -71,46 +65,8 @@ function soonestRecovery(keys: string[], coolingUntil: Map<string, number>): str
   );
 }
 
-let zenKeyIndex = 0;
-function nextZenApiKey() {
-  const keys = config.zenApiKeys;
-  if (!keys || keys.length === 0) return undefined;
-
-  const state = { index: zenKeyIndex, now: Date.now() };
-  const fresh = scanPool(keys, coolingUntil, state);
-  zenKeyIndex = state.index;
-  if (fresh) return fresh;
-  return soonestRecovery(keys, coolingUntil);
-}
-
 const OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1";
 const DEFAULT_OPENROUTER_MODEL = "google/gemini-2.5-flash";
-
-function zenStandby(baseUrl: string, model = DEFAULT_MODEL): ProviderTier | null {
-  // No self-fallback
-  if (baseUrl === ZEN_BASE_URL) return null;
-  return {
-    baseUrl: ZEN_BASE_URL,
-    apiKey: () => nextZenApiKey(),
-    model,
-  };
-}
-
-function standbyFallback(baseUrl: string, defaultZenModel = DEFAULT_MODEL): ProviderTier | null {
-  if (baseUrl === OPENROUTER_BASE_URL) return zenStandby(baseUrl, defaultZenModel);
-  if (baseUrl === ZEN_BASE_URL && !process.env.OPENROUTER_API_KEY) return null;
-
-  if (process.env.OPENROUTER_API_KEY) {
-    return {
-      baseUrl: normalizeBaseUrl(process.env.OPENROUTER_BASE_URL, OPENROUTER_BASE_URL),
-      apiKey: () => process.env.OPENROUTER_API_KEY,
-      model: process.env.OPENROUTER_MODEL || DEFAULT_OPENROUTER_MODEL,
-      fallback: zenStandby(process.env.OPENROUTER_BASE_URL || OPENROUTER_BASE_URL, defaultZenModel),
-    };
-  }
-
-  return zenStandby(baseUrl, defaultZenModel);
-}
 
 function parseChannels(raw: string | undefined) {
   return (raw || "")
@@ -197,14 +153,14 @@ const adminUserIds = parseChannels(process.env.ORRY_ADMIN_USER_IDS ?? process.en
 
 const intentBaseUrl = normalizeBaseUrl(
   process.env.INTENT_CLASSIFIER_BASE_URL,
-  process.env.GROQ_API_KEY ? GROQ_BASE_URL : ZEN_BASE_URL,
+  process.env.GROQ_API_KEY ? GROQ_BASE_URL : AI_GATEWAY_BASE_URL,
 );
 const visionBaseUrl = normalizeBaseUrl(
-  (process.env.ORRY_VISION_BASE_URL ?? process.env.RIVET_VISION_BASE_URL) || process.env.OPENCODE_BASE_URL,
-  ZEN_BASE_URL,
+  process.env.ORRY_VISION_BASE_URL ?? process.env.RIVET_VISION_BASE_URL,
+  AI_GATEWAY_BASE_URL,
 );
 
-function zenKeyOrder(name: string) {
+function keyOrder(name: string) {
   const m = name.match(/_(\d+)$/);
   return m ? Number(m[1]) : 1;
 }
@@ -213,16 +169,10 @@ function collectNumberedKeys(env: NodeJS.ProcessEnv, prefix: string) {
   const pattern = new RegExp(`^${prefix}(_\\d+)?$`);
   return Object.keys(env)
     .filter((k) => pattern.test(k))
-    .sort((a, b) => zenKeyOrder(a) - zenKeyOrder(b))
+    .sort((a, b) => keyOrder(a) - keyOrder(b))
     .map((k) => (env[k] || "").trim())
     .filter(Boolean);
 }
-
-function collectZenKeys(env = process.env) {
-  return collectNumberedKeys(env, "OPENCODE_API_KEY");
-}
-
-const zenApiKeys = collectZenKeys();
 
 const hcaiCoolingUntil = new Map();
 let hcaiKeyIndex = 0;
@@ -304,10 +254,7 @@ const nineRouterSecondaryFallbackTier = {
     NINE_ROUTER_BASE_URL,
   ),
   model: (process.env.ORRY_FALLBACK_MODEL ?? process.env.RIVET_FALLBACK_MODEL) || DEFAULT_FALLBACK_MODEL,
-  fallback: standbyFallback(
-    normalizeBaseUrl(process.env.ORRY_ANSWER_BASE_URL ?? process.env.RIVET_ANSWER_BASE_URL, NINE_ROUTER_BASE_URL),
-    DEFAULT_MODEL,
-  ),
+  fallback: null,
 };
 
 const nineRouterAnswerTier = {
@@ -361,26 +308,24 @@ const legacyIntentTier = {
   apiKey: () => {
     if (process.env.INTENT_CLASSIFIER_API_KEY) return process.env.INTENT_CLASSIFIER_API_KEY;
     if (intentBaseUrl === GROQ_BASE_URL) return nextGroqApiKey();
-    return nextZenApiKey();
+    return process.env.VERCEL_AI_GATEWAY_KEY || undefined;
   },
   baseUrl: intentBaseUrl,
   model:
     process.env.INTENT_CLASSIFIER_MODEL ||
     (intentBaseUrl === GROQ_BASE_URL ? process.env.GROQ_MODEL || DEFAULT_GROQ_INTENT_MODEL : DEFAULT_INTENT_MODEL),
-  fallback: standbyFallback(intentBaseUrl, DEFAULT_INTENT_MODEL),
-  onRateLimited: intentBaseUrl === GROQ_BASE_URL ? penalizeGroqKey : penalizeZenKey,
+  fallback: null,
+  onRateLimited: intentBaseUrl === GROQ_BASE_URL ? penalizeGroqKey : undefined,
 };
 
 const legacyVisionTier = {
-  apiKey: () => process.env.VISION_API_KEY || nextZenApiKey(),
+  apiKey: () => process.env.VISION_API_KEY || process.env.VERCEL_AI_GATEWAY_KEY,
   baseUrl: visionBaseUrl,
   model: (process.env.ORRY_VISION_MODEL ?? process.env.RIVET_VISION_MODEL) || DEFAULT_VISION_MODEL,
-  fallback: standbyFallback(visionBaseUrl, DEFAULT_VISION_MODEL),
-  onRateLimited: penalizeZenKey,
+  fallback: null,
 };
 
 const config = {
-  zenApiKeys,
   hcaiApiKeys,
   groqApiKeys,
   firecrawlApiKey: process.env.FIRECRAWL_API_KEY || null,
@@ -539,17 +484,13 @@ export = {
   isAdmin,
   resolveBotUserId,
   normalizeBaseUrl,
-  zenStandby,
-  nextZenApiKey,
-  collectZenKeys,
-  penalizeZenKey,
   nextHcaiApiKey,
   collectHcaiKeys,
   penalizeHcaiKey,
   nextGroqApiKey,
   collectGroqKeys,
   penalizeGroqKey,
-  ZEN_BASE_URL,
+  AI_GATEWAY_BASE_URL,
   HCAI_BASE_URL,
   OPENROUTER_BASE_URL,
   GROQ_BASE_URL,

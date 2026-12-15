@@ -1,6 +1,6 @@
 process.env.ORRY_SKIP_DOTENV = "1";
 process.env.ORRY_DB_PATH = ":memory:";
-process.env.OPENCODE_API_KEY = "zen-test-key";
+process.env.VERCEL_AI_GATEWAY_KEY = "gateway-test-key";
 delete process.env.HCAI_API_KEY;
 delete process.env.HCAI_API_KEY_2;
 delete process.env.HCAI_INTENT_MODEL;

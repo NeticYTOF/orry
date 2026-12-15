@@ -8,7 +8,7 @@
 //   bun scripts/golden-eval.ts --live --out <path>   also write the results as JSON
 //
 // --live environment:
-//   - OPENCODE_API_KEY in a .env file at the repo root. Copy .env.example to
+//   - VERCEL_AI_GATEWAY_KEY in a .env file at the repo root. Copy .env.example to
 //     .env and fill it in. lib/config.ts validate() refuses to start without
 //     this key, so the runner stops early with a message if it is missing.
 //     (The ORRY_ fallback key names in lib/config.ts do not pass validate(),
@@ -153,10 +153,10 @@ function checkAnswer(c: GoldenCase, answer: string) {
 async function runLive(opts: Options): Promise<void> {
   dotenv.config({ path: join(repoRoot, ".env") });
 
-  if (!process.env.OPENCODE_API_KEY?.trim()) {
+  if (!process.env.VERCEL_AI_GATEWAY_KEY?.trim()) {
     console.error(
-      "golden-eval --live: OPENCODE_API_KEY is not set.\n" +
-        "Copy .env.example to .env at the repo root, fill in OPENCODE_API_KEY, then run this again.",
+      "golden-eval --live: VERCEL_AI_GATEWAY_KEY is not set.\n" +
+        "Copy .env.example to .env at the repo root, fill in VERCEL_AI_GATEWAY_KEY, then run this again.",
     );
     process.exit(1);
   }
