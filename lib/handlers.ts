@@ -153,6 +153,7 @@ interface HandlerVision {
     token?: string,
     docs?: string,
     requireGrounded?: boolean,
+    signal?: { blind?: boolean } | null,
   ): Promise<string | null>;
   isGroundedImageReply(reply: string, question: string, docs: string): boolean;
   groundedImageReply(reply: string, question: string, docs: string): string | null;
@@ -282,6 +283,7 @@ async function handleImage({ event, client, imageFile, program = null }: ImageAr
   try {
     context.addToThread(threadTs, "user", `[uploaded image] ${question}`, event.user, event.channel);
     const docs = question ? knowledge.getContext(question, program?.id || null) : "";
+    const visionSignal: { blind?: boolean } = {};
     const reply = await vision.analyzeImage(
       imageFile.url_private,
       question,
@@ -289,9 +291,30 @@ async function handleImage({ event, client, imageFile, program = null }: ImageAr
       config.slack.botToken,
       docs,
       Boolean(program?.requireGroundedAnswer || configModule.requireGroundedAnswer()),
+      visionSignal,
     );
 
     const requiresGrounding = Boolean(program?.requireGroundedAnswer || configModule.requireGroundedAnswer());
+
+    if (visionSignal.blind) {
+      db.recordMetric("silent", null, "vision_blind_model", program?.id || null);
+      if (question && question.trim()) {
+        await respond.respond({
+          client,
+          channel: event.channel,
+          threadTs,
+          userId: event.user,
+          question,
+          messageTs: event.ts,
+          mode: respond.ALWAYS,
+          seedClient: client,
+          addressed: true,
+          addressedHow: "mention",
+          program,
+        });
+      }
+      return;
+    }
     const groundedReply = reply && requiresGrounding ? vision.groundedImageReply(reply, question, docs) : reply;
     if (reply && requiresGrounding && !groundedReply) {
       db.recordMetric("silent", null, "vision_ungrounded", program?.id || null);
