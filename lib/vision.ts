@@ -11,9 +11,11 @@ const SLACK_FILE_HOST = "https://files.slack.com/";
 const SLACK_FETCH_TIMEOUT_MS = 10000;
 const DEFAULT_QUESTION = "can you help with this?";
 
-async function fetchSlackImageAsDataUri(imageUrl: string, slackToken: string | null) {
+async function fetchImageAsDataUri(imageUrl: string, slackToken: string | null) {
+  const headers: Record<string, string> = {};
+  if (needsSlackFetch(imageUrl, slackToken) && slackToken) headers.Authorization = `Bearer ${slackToken}`;
   const res = await axios.get(imageUrl, {
-    headers: { Authorization: `Bearer ${slackToken}` },
+    headers,
     responseType: "arraybuffer",
     timeout: SLACK_FETCH_TIMEOUT_MS,
   });
@@ -48,6 +50,14 @@ function visionSystemPrompt(context: string, docs = "", requireGrounded = false)
     .join("\n");
 }
 
+function visionCanSee() {
+  return (process.env.ORRY_VISION_CAN_SEE ?? "0") === "1";
+}
+
+function visionModelLabel() {
+  return typeof config.vision.model === "string" ? config.vision.model : "rotating";
+}
+
 async function analyzeImage(
   imageUrl: string,
   question: string,
@@ -55,15 +65,33 @@ async function analyzeImage(
   slackToken: string | null = null,
   docs = "",
   requireGrounded = false,
+  signal: { blind?: boolean } | null = null,
 ) {
+  // A model that cannot see will either return nothing or invent a picture it never
+  // looked at, so an image request against one is answered from text alone.
+  if (!visionCanSee()) {
+    if (signal) signal.blind = true;
+    log.warn(
+      "vision",
+      `vision_blind_model model=${visionModelLabel()} is not a seeing model; answering from text only`,
+    );
+    return null;
+  }
+
+  // Always inline the bytes. Handing the model a bare URL lets a text-only model
+  // "read" the words inside the URL and invent an answer about a picture it never saw.
   let finalImageUrl = imageUrl;
-  if (needsSlackFetch(imageUrl, slackToken)) {
-    try {
-      finalImageUrl = await fetchSlackImageAsDataUri(imageUrl, slackToken);
-    } catch (error: unknown) {
-      log.error("vision", "failed to fetch Slack image:", error instanceof Error ? error.message : String(error));
+  try {
+    finalImageUrl = await fetchImageAsDataUri(imageUrl, slackToken);
+  } catch (error: unknown) {
+    const reason = error instanceof Error ? error.message : String(error);
+    if (needsSlackFetch(imageUrl, slackToken)) {
+      log.error("vision", "failed to fetch Slack image:", reason);
       throw new Error("couldn't grab that image from Slack");
     }
+    log.warn("vision", `image_fetch_failed url=${imageUrl} reason=${reason}; falling back to text only`);
+    if (signal) signal.blind = true;
+    return null;
   }
 
   const { text } = await complete(
@@ -90,7 +118,15 @@ async function analyzeImage(
   );
 
   const reply = text?.trim();
-  if (!reply || reply.replace(/[.!\s]/g, "").toUpperCase() === SKIP) return null;
+  if (!reply) {
+    if (signal) signal.blind = true;
+    log.warn(
+      "vision",
+      `vision_blind_model model=${visionModelLabel()} returned no text for an image request; falling back to text only`,
+    );
+    return null;
+  }
+  if (reply.replace(/[.!\s]/g, "").toUpperCase() === SKIP) return null;
   return normalizeEmoji(reply);
 }
 

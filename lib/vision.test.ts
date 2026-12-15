@@ -1,6 +1,7 @@
 const { test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
 const axios = require("axios");
+process.env.ORRY_VISION_CAN_SEE = "1";
 const vision = require("./vision");
 
 type AxiosResponseBody = { messages: Array<{ content: Array<{ image_url: { url: string } }> }> };
@@ -73,10 +74,18 @@ test("grounded image prompt preserves general coding help", () => {
   assert.match(prompt, /reply exactly SKIP/);
 });
 
+const IMAGE_BYTES = { data: Buffer.from("fake-image"), headers: { "content-type": "image/png" } };
+
 test("a SKIP reply means say nothing", async () => {
-  for (const content of ["SKIP", "skip.", " SKIP! "]) {
-    axios.post = async () => ({ data: { choices: [{ message: { content } }] } });
-    assert.equal(await vision.analyzeImage("https://example.com/a.png", "hmm"), null);
+  axios.get = async () => IMAGE_BYTES;
+  try {
+    for (const content of ["SKIP", "skip.", " SKIP! "]) {
+      axios.post = async () => ({ data: { choices: [{ message: { content } }] } });
+      assert.equal(await vision.analyzeImage("https://example.com/a.png", "hmm"), null);
+    }
+  } finally {
+    axios.get = realGet;
+    axios.post = realPost;
   }
 });
 
@@ -98,28 +107,49 @@ test("Slack fetch failure surfaces a friendly error, never the raw axios error",
   }
 });
 
-test("public URLs skip the Slack fetch entirely", async () => {
-  let fetched = false;
-  axios.get = async () => {
-    fetched = true;
-    throw new Error("must not fetch");
+test("public URLs are inlined as bytes so the model cannot read the URL text", async () => {
+  let sentImage = "";
+  axios.get = async () => IMAGE_BYTES;
+  axios.post = async (_url: any, body: AxiosResponseBody) => {
+    sentImage = body.messages[body.messages.length - 1].content[1].image_url.url;
+    return { data: { choices: [{ message: { content: "a cat diagram  " } }] } };
   };
-  axios.post = async () => ({ data: { choices: [{ message: { content: "a cat diagram  " } }] } });
   try {
     const reply = await vision.analyzeImage("https://example.com/cat.png", "what is this?");
     assert.equal(reply, "a cat diagram");
-    assert.equal(fetched, false);
+    assert.match(sentImage, /^data:image\/png;base64,/);
   } finally {
     axios.get = realGet;
     axios.post = realPost;
   }
 });
 
-test("empty model replies resolve to null, not empty strings", async () => {
+test("empty model replies resolve to null and are flagged blind", async () => {
+  axios.get = async () => IMAGE_BYTES;
   axios.post = async () => ({ data: { choices: [{ message: { content: "   " } }] } });
   try {
-    assert.equal(await vision.analyzeImage("https://example.com/x.png", "q?"), null);
+    const signal: { blind?: boolean } = {};
+    assert.equal(await vision.analyzeImage("https://example.com/x.png", "q?", "", null, "", false, signal), null);
+    assert.equal(signal.blind, true);
   } finally {
+    axios.get = realGet;
+    axios.post = realPost;
+  }
+});
+
+test("an unfetchable image falls back to text instead of guessing", async () => {
+  axios.get = async () => {
+    throw new Error("404 not found");
+  };
+  axios.post = async () => {
+    throw new Error("must not reach the model");
+  };
+  try {
+    const signal: { blind?: boolean } = {};
+    assert.equal(await vision.analyzeImage("https://example.com/gone.png", "q?", "", null, "", false, signal), null);
+    assert.equal(signal.blind, true);
+  } finally {
+    axios.get = realGet;
     axios.post = realPost;
   }
 });
