@@ -111,7 +111,8 @@ Answer HELP_NEEDED when:
 - they were just given help and are asking a follow-up ("where do i put that API key")
 
 Answer CASUAL_CHAT when:
-- speaking to or addressing someone else by name or mention (e.g. "ricky i see another bug", "orpheus check this out", "hey @bob")
+- speaking to or addressing someone else by name or mention (e.g. "ricky i see another bug", "orpheus check this out", "hey @bob") — a request aimed at one person stays CASUAL_CHAT even when it mentions code, a PR or a review ("hey @sam can you review my pr")
+- asking about a different program, or a general how-to that is not about ${name} (e.g. "how do i submit my pixl project", "how do i reset my github password")
 - venting, complaining, expressing frustration, or cursing about external apps, third-party download timeouts, OS quirks, or internet speed without asking for help with their project (e.g. "went to download taut but the linux download is timing out", "slack is lagging so bad", "my wifi is dead", "arch is driving me crazy")
 - thinking out loud, riffing, banter, jokes, hypotheticals ("what if i just used 60 api keys", "imagine if...")
 - narrating daily life or what they're doing without asking for help ("gonna go eat dinner", "finally finished my homework")

@@ -195,6 +195,38 @@ interface TopicalContext {
 // True when the message names a Loadout / Hack Club thing or the configured
 // program, or - the outage fallback - when it is a question the classifiers
 // could not judge in a channel the bot owns for the program.
+// A message that names a different configured program is not this program's
+// question, even when it borrows this program's vocabulary ("what are the
+// tracks in horizon"). Only fires when the message does not also name ours.
+function namesOtherProgram(text: string, program: unknown) {
+  const t = String(text || "").toLowerCase();
+  if (!t) return false;
+  const own = [program && (program as { id?: string }).id, program && (program as { name?: string }).name]
+    .map((l) =>
+      String(l || "")
+        .trim()
+        .toLowerCase(),
+    )
+    .filter((l) => l.length >= 2);
+  const namesOwn = own.some((l) => new RegExp(`\\b${termPattern(l)}\\b`).test(t));
+  if (namesOwn) return false;
+  let labels: string[] = [];
+  try {
+    const programs = require("../programs");
+    labels = (programs.all() || [])
+      .flatMap((p: { id?: string; name?: string }) => [p.id, p.name])
+      .map((l) =>
+        String(l || "")
+          .trim()
+          .toLowerCase(),
+      )
+      .filter((l) => l.length >= 2 && !own.includes(l));
+  } catch {
+    labels = [];
+  }
+  return labels.some((l) => new RegExp(`\\b${termPattern(l)}\\b`).test(t));
+}
+
 function looksTopical(text: string, program: unknown, context: TopicalContext = {}) {
   const t = String(text || "")
     .replace(/^<@[^>]+>\s*/, "")
@@ -204,6 +236,7 @@ function looksTopical(text: string, program: unknown, context: TopicalContext = 
     .trim()
     .toLowerCase();
   if (!t) return false;
+  if (namesOtherProgram(t, program)) return false;
   if (TOPIC_RE.test(t)) return true;
   const own = program as { id?: string; name?: string } | null;
   for (const label of [own?.id, own?.name]) {
@@ -320,9 +353,139 @@ interface ClassifyOptions extends EngagementContext {
 // Both paths that produce a *general* answer are topical-gated: a classifier's
 // addressed_general_request is accepted only if the message is about Loadout or
 // Hack Club, and so is the shape rescue. Program intents are trusted as-is.
+const PROGRAM_INTENT_LOCAL: Record<string, true> = {
+  support_question: true,
+  direct_program_question: true,
+  ambiguous_followup: true,
+};
+
+// A pronoun with nothing to resolve to is not a program question. Before a
+// program is bound to a channel, "is it out yet" names no subject, and engaging
+// on it is a guess. An explicit program mention, a program bound to the channel,
+// or a thread that already established the program is required.
+const LEAD_IN = new Set([
+  "how",
+  "what",
+  "when",
+  "where",
+  "why",
+  "who",
+  "which",
+  "whose",
+  "do",
+  "does",
+  "did",
+  "is",
+  "are",
+  "was",
+  "were",
+  "can",
+  "could",
+  "will",
+  "would",
+  "should",
+  "shall",
+  "may",
+  "might",
+  "have",
+  "has",
+  "had",
+  "i",
+  "we",
+  "you",
+  "they",
+  "he",
+  "she",
+  "and",
+  "but",
+  "so",
+  "also",
+  "then",
+  "about",
+  "for",
+  "to",
+  "on",
+  "in",
+  "of",
+  "with",
+  "at",
+  "from",
+  "the",
+  "a",
+  "an",
+  "my",
+  "our",
+  "your",
+  "their",
+  "its",
+  "his",
+  "her",
+  "please",
+  "hey",
+  "orry",
+  "there",
+  "any",
+  "much",
+  "many",
+  "long",
+]);
+
+// Only a bare "it", "that", "this" as the thing being asked about is
+// unresolvable. "how do i get my grant code" names its subject even though no
+// program is bound yet, so it is answered.
+const BARE_REFERENT = new Set(["it", "this", "that", "these", "those", "them", "they", "one"]);
+
+function hasResolvableSubject(text: string, program: unknown, threadContext?: string) {
+  if (program) return true;
+  if (threadContext && threadContext.trim()) return true;
+  const t = String(text || "")
+    .replace(/^<@[^>]+>\s*/, "")
+    .toLowerCase();
+  if (!t) return false;
+  const words = t
+    .replace(/[^a-z0-9'\s-]/g, " ")
+    .split(/\s+/)
+    .filter(Boolean);
+  const subject = words.find((w) => !LEAD_IN.has(w));
+  if (!subject) return false;
+  if (!BARE_REFERENT.has(subject)) return true;
+  // A topic word ("deadline", "shop") is not a subject: only a configured
+  // program's own id or name names what the message is about.
+  let labels: string[] = [];
+  try {
+    const programs = require("../programs");
+    labels = (programs.all() || []).flatMap((p: { id?: string; name?: string }) => [p.id, p.name]);
+  } catch {
+    labels = [];
+  }
+  return labels
+    .map((l) =>
+      String(l || "")
+        .trim()
+        .toLowerCase(),
+    )
+    .filter((l) => l.length >= 2)
+    .some((l) => new RegExp(`\\b${termPattern(l)}\\b`).test(t));
+}
+
 async function classify(options: ClassifyOptions) {
+  // Scope before classification: a message that names another configured
+  // program is not this program's question, whatever vocabulary it borrows.
+  // This runs ahead of the FAQ path too, which otherwise matches on topic words
+  // alone and answered "what are the tracks in horizon" from Loadout's docs.
+  if (namesOtherProgram(options.message, options.program)) {
+    return { engage: false, intent: "other_program", error: null, source: "program_scope" };
+  }
   const decision = await classifyWithModels(options);
   const topical = () => looksTopical(options.message, options.program, { role: options.role, error: decision.error });
+  if (
+    decision.engage &&
+    decision.intent &&
+    PROGRAM_INTENT_LOCAL[decision.intent] &&
+    !hasResolvableSubject(options.message, options.program, options.threadContext)
+  ) {
+    return { engage: false, intent: "unresolved_referent", error: null, source: decision.source };
+  }
   if (
     decision.engage &&
     decision.intent === "addressed_general_request" &&
@@ -330,6 +493,18 @@ async function classify(options: ClassifyOptions) {
     !topical()
   ) {
     return { engage: false, intent: "off_topic", error: null, source: decision.source };
+  }
+  // A short fragment that names something the program owns ("and the ore
+  // thing?", "what about xp") is a follow-up question, not chatter. The
+  // classifier reads it as conversation because there is no sentence around
+  // it. Bounded on purpose: at most six words, question-shaped, and it has to
+  // name a topic, so "so?" and "thanks for the ore" stay silent.
+  const words = String(options.message || "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (!decision.engage && !decision.error && words.length <= 6 && looksLikeQuestion(options.message) && topical()) {
+    return { engage: true, intent: "support_question", error: null, source: "fragment_rescue" };
   }
   if (
     !decision.engage &&
