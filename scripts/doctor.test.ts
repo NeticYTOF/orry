@@ -27,7 +27,7 @@ const SECRET_VALUES = [
 ];
 
 const COMPLETE_ENV = {
-  OPENCODE_API_KEY: "sk-" + SECRET,
+  VERCEL_AI_GATEWAY_KEY: "sk-" + SECRET,
   SLACK_BOT_TOKEN: "xoxb-" + SECRET,
   SLACK_APP_TOKEN: "xapp-" + SECRET,
   SLACK_HELP_CHANNEL: "C0HELP0001",
@@ -175,7 +175,7 @@ test("every required variable is reported when the env is empty", () => {
   const check = checkRequiredEnv({});
   assert.equal(check.status, "fail");
   for (const name of [
-    "OPENCODE_API_KEY",
+    "VERCEL_AI_GATEWAY_KEY",
     "SLACK_BOT_TOKEN",
     "SLACK_APP_TOKEN",
     "SLACK_FAQ_CHANNELS",
