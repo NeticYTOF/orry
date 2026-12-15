@@ -554,6 +554,14 @@ function checkEligibility({
   if (decision.decision === elig.SILENT) {
     if (mentionsOrryDirectly(question) || mentionsOrryByName(question)) return "proceed";
     db.recordMetric("silent", null, `eligibility:${decision.reason}`, prog.id);
+    // A message dropped here never reaches the pipeline trace, so it used to
+    // leave no verdict at all. Log the same shape so every message has a line.
+    log.info(
+      "pipeline",
+      `[pipeline] program_id=${prog.id} channel_role=${channelPolicy.resolve(event.channel, workspaceId).role} ` +
+        `addressed=false classifier=eligibility intent=null should_engage=false retrieval_hit=null ` +
+        `grounding_pass=null final_action=silence reason=eligibility:${decision.reason}`,
+    );
     return "stop";
   }
   if (decision.decision === elig.HUMAN_DEFER) {
