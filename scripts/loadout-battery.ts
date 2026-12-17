@@ -96,6 +96,9 @@ async function main() {
       answer = posted
         .map((p) => String(p.text || ""))
         .join(" | ")
+        // The model writes typographic apostrophes, so a check for "don't" missed
+        // "don’t" and scored a correct answer as a miss.
+        .replace(/[\u2018\u2019]/g, "'")
         .trim();
     } catch (e: any) {
       error = e && e.message ? e.message : String(e);
