@@ -1087,7 +1087,18 @@ async function lookupAnswer(
         log.info("answer", "direct_passage_answer was rejected by the grounding boundary");
       }
     } else {
-      log.info("answer", `direct_passage_answer no heading match question="${question}"`);
+      const body = bodyMatchAnswer(question, passages);
+      if (body) {
+        const grounded = applyGroundingBoundary(body, prog, question, corpus);
+        if (grounded) {
+          log.info("answer", `body_match replaced ${hedged ? "a hedged reply" : "no reply"} source=${body.source || "NONE"} question="${question}"`);
+          result = grounded;
+        } else {
+          log.info("answer", "body_match rejected by the grounding boundary");
+        }
+      } else {
+        log.info("answer", `direct_passage_answer no heading match question="${question}"`);
+      }
     }
   }
   if (result) {
@@ -1152,6 +1163,46 @@ function directPassageAnswer(question: string, passages: Array<{ source?: string
     return { source: passage.source || null, answer: sentence, direct: true };
   }
   return null;
+}
+
+// Two tokens are the same word for matching purposes when one is a prefix of the
+// other and both are long enough to mean something ("fakes"/"fake", "approved"/"approve").
+function tokensOverlap(a: string, b: string) {
+  if (a === b) return true;
+  if (a.length < 4 || b.length < 4) return false;
+  return a.startsWith(b) || b.startsWith(a);
+}
+
+// The heading tier only fires when a heading is about the question. Plenty of answers
+// sit under a heading that names the page ("What an hour is worth") rather than the
+// question ("how much ore do i get per approved hour"), and those came back hedged.
+// Second tier: the sentence across the top passages that covers the question best, with
+// a hard floor on coverage, and a number in the sentence when the question asks for a
+// quantity. Verbatim from the corpus, and it still goes through the grounding boundary.
+function bodyMatchAnswer(question: string, passages: Array<{ source?: string; heading?: string | null; text?: string }>): AnswerResult | null {
+  const asked = questionTokens(question);
+  if (asked.length < 2) return null;
+  const wantsNumber = /\bhow (much|many)\b|\bprice\b|\bcost\b|\bhow long\b/i.test(question);
+  let best: { sentence: string; source: string | null; coverage: number } | null = null;
+  for (const passage of passages.slice(0, 4)) {
+    const body = String(passage.text || "")
+      .split("\n")
+      .filter((line) => !line.trim().startsWith("#"))
+      .join(" ")
+      .trim();
+    for (const raw of body.split(/(?<=[.!?])\s+/)) {
+      const sentence = raw.trim();
+      if (sentence.length < 20 || sentence.length > 400) continue;
+      const tokens = retrieve.tokenize(sentence.toLowerCase()) as string[];
+      const covered = asked.filter((token: string) => tokens.some((t: string) => tokensOverlap(t, token))).length;
+      const coverage = covered / asked.length;
+      if (coverage < 0.5) continue;
+      if (wantsNumber && !/\d/.test(sentence)) continue;
+      if (!best || coverage > best.coverage) best = { sentence, source: passage.source || null, coverage };
+    }
+  }
+  if (!best) return null;
+  return { source: best.source, answer: best.sentence, direct: true };
 }
 
 async function answerOrChat(
@@ -1243,7 +1294,18 @@ async function answerOrChat(
         log.info("answer", "direct_passage_answer rejected by the grounding boundary");
       }
     } else {
-      log.info("answer", `direct_passage_answer no heading match question="${question}"`);
+      const body = bodyMatchAnswer(question, passages);
+      if (body) {
+        const grounded = applyGroundingBoundary(body, prog, question, corpus);
+        if (grounded) {
+          log.info("answer", `body_match replaced ${hedged ? "a hedged reply" : "no reply"} source=${body.source || "NONE"} question="${question}"`);
+          result = grounded;
+        } else {
+          log.info("answer", "body_match rejected by the grounding boundary");
+        }
+      } else {
+        log.info("answer", `direct_passage_answer no heading match question="${question}"`);
+      }
     }
   }
   if (result?.unclear && !result.silent) result.suggestedSource = likelySource(passages, prog);
