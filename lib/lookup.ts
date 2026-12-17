@@ -1072,7 +1072,13 @@ async function lookupAnswer(
 
   if (!result && passages.length) {
     const direct = directPassageAnswer(question, passages);
-    if (direct) result = applyGroundingBoundary(direct, prog, question, corpus);
+    if (direct) {
+      log.info("answer", `direct_passage_answer fired source=${direct.source || "NONE"} question="${question}"`);
+      result = applyGroundingBoundary(direct, prog, question, corpus);
+      if (!result) log.info("answer", "direct_passage_answer was rejected by the grounding boundary");
+    } else {
+      log.info("answer", `direct_passage_answer no heading match question="${question}"`);
+    }
   }
   if (result) {
     if (!contextPrompt && !result.citationEvidence) cache.put(question, result, cacheScope(prog));
