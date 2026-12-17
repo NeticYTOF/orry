@@ -330,8 +330,13 @@ function canonicalFaqQuestion(question: string, prog: ProgramLike | string | nul
     if (/\bresearch\s+mode\b/i.test(normalized) && /\b(?:track|modifier|fifth)\b/i.test(normalized)) {
       return "How many tracks are there?";
     }
-    if (/\b(?:four|which|what|list|name)\b/i.test(normalized) && /\btracks?\b/i.test(normalized)) {
+    // "What are the four tracks?" asks for the names, not the count. Rewriting it to the
+    // count question made the bot answer "there are four tracks" and never name one.
+    if (/\bhow many\b|\bnumber of\b/i.test(normalized) && /\btracks?\b/i.test(normalized)) {
       return "How many tracks are there?";
+    }
+    if (/\b(?:four|which|what|list|name)\b/i.test(normalized) && /\btracks?\b/i.test(normalized)) {
+      return "What are the tracks?";
     }
     if (
       /\b(?:criteria|judg(?:e|ed|ing)|scor(?:e|ed|ing)|grading)\b/i.test(normalized) &&

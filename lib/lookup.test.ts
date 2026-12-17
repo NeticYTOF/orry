@@ -65,7 +65,7 @@ test("retrievalQuery does not append the original question when it aliases the s
 
 test("canonicalFaqQuestion cleans Orry addressing and routes common Loadout paraphrases", () => {
   const cases = [
-    ["<@U0ORRY> What are the four Loadout tracks?", "How many tracks are there?"],
+    ["<@U0ORRY> What are the four Loadout tracks?", "What are the tracks?"],
     ["Orry, what is the difference between Bolts and Track XP?", "What currency do I earn?"],
     ["Orry, is Research Mode a track or a modifier?", "How many tracks are there?"],
     ["Orry, which org leads this YSWS?", "Who is the org of this YSWS?"],
