@@ -1201,7 +1201,7 @@ function enumeratingQuestion(question: string) {
 // way a hedge is: the docs answer the question and the reply does not.
 function missesEnumeration(answer: string, passages: Array<{ heading?: string | null; text?: string }>) {
   const said = String(answer || "").toLowerCase();
-  for (const passage of passages.slice(0, 3)) {
+  for (const passage of passages) {
     const items = enumeratedItems(passage.text || "");
     if (items.length < 3) continue;
     const present = items.filter((item) => said.includes(item.toLowerCase())).length;
@@ -1235,8 +1235,11 @@ function enumerationSentence(text: string) {
 }
 
 function directPassageAnswer(question: string, passages: Array<{ source?: string; heading?: string | null; text?: string }>): AnswerResult | null {
-  const enumerating = /\bwhat are\b|\bwhich are\b|\blist\b|\bname the\b/i.test(question);
-  for (const passage of passages.slice(0, 3)) {
+  const enumerating = enumeratingQuestion(question);
+  // An enumeration is a list somewhere in the retrieved set, not necessarily in the top
+  // three: the row that names the items can rank below prose that repeats the noun.
+  const scope = enumerating ? passages : passages.slice(0, 3);
+  for (const passage of scope) {
     if (!headingCoversQuestion(passage.heading || "", question)) continue;
     if (enumerating) {
       const rows = enumerationRows(passage.text || "");
