@@ -1097,9 +1097,9 @@ function questionTokens(text: string) {
 function headingCoversQuestion(heading: string, question: string) {
   const asked = questionTokens(question);
   if (!asked.length) return false;
-  const headingTokens = new Set(retrieve.tokenize(String(heading || "").toLowerCase()));
+  const headingTokens = retrieve.tokenize(String(heading || "").toLowerCase()) as string[];
   const hits = asked.filter((token: string) =>
-    [...headingTokens].some((h: string) => h === token || (token.length >= 5 && h.startsWith(token.slice(0, 5)))),
+    headingTokens.some((h) => h === token || (token.length >= 5 && h.startsWith(token.slice(0, 5)))),
   ).length;
   return hits / asked.length >= 0.75;
 }
