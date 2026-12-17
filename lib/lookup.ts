@@ -1081,12 +1081,19 @@ async function lookupAnswer(
   const hedged = Boolean(
     result?.answer && /couldn'?t confirm|can'?t confirm this part|could not confirm|can'?t confirm that/i.test(result.answer),
   );
-  if ((!result || hedged) && passages.length) {
+  // An empty reply must not ship either: if the answer is missing or blank and this was
+  // not a deliberate silence, the passage tier gets its chance.
+  const emptyReply = !result || (!result.silent && !String(result.answer || "").trim());
+  const enumerationMiss = Boolean(
+    result?.answer && enumeratingQuestion(question) && missesEnumeration(result.answer, passages),
+  );
+  const why = hedged ? "a hedged reply" : enumerationMiss ? "a reply that names none of the items" : "no reply";
+  if ((emptyReply || hedged || enumerationMiss) && passages.length) {
     const direct = directPassageAnswer(question, passages);
     if (direct) {
       const grounded = applyGroundingBoundary(direct, prog, question, corpus);
       if (grounded) {
-        log.info("answer", `direct_passage_answer replaced ${hedged ? "a hedged reply" : "no reply"} source=${direct.source || "NONE"} question="${question}"`);
+        log.info("answer", `direct_passage_answer replaced ${why} source=${direct.source || "NONE"} question="${question}"`);
         result = grounded;
       } else {
         log.info("answer", "direct_passage_answer was rejected by the grounding boundary");
@@ -1167,6 +1174,40 @@ function enumerationRows(text: string) {
     .split("\n")
     .map((line) => line.trim())
     .filter((line) => line && !line.startsWith("#") && /[.!?]$/.test(line) && line.split(" ").length >= 4);
+}
+
+// The items of a list sentence ("The four tracks are Tools, Systems, Compute and
+// Hardware"), used to tell a complete answer from one that names none of them.
+function enumeratedItems(text: string): string[] {
+  const sentences = String(text || "").split(/(?<=[.!?])\s+/);
+  for (const sentence of sentences) {
+    if ((sentence.match(/,/g) || []).length < 2) continue;
+    const cut = Math.max(sentence.lastIndexOf(" are "), sentence.lastIndexOf(": "));
+    const tail = sentence.slice(cut === -1 ? 0 : cut + 4);
+    const items = tail
+      .split(/,\s*|\s+and\s+/i)
+      .map((item) => item.replace(/[^a-z0-9 ]/gi, " ").trim().split(" ")[0])
+      .filter((word) => word && word.length > 2);
+    if (items.length >= 3) return items;
+  }
+  return [];
+}
+
+function enumeratingQuestion(question: string) {
+  return /\bwhat are\b|\bwhich are\b|\blist\b|\bname the\b/i.test(question);
+}
+
+// A confident reply that names none of the items the passage lists is a miss, the same
+// way a hedge is: the docs answer the question and the reply does not.
+function missesEnumeration(answer: string, passages: Array<{ heading?: string | null; text?: string }>) {
+  const said = String(answer || "").toLowerCase();
+  for (const passage of passages.slice(0, 3)) {
+    const items = enumeratedItems(passage.text || "");
+    if (items.length < 3) continue;
+    const present = items.filter((item) => said.includes(item.toLowerCase())).length;
+    if (present < Math.ceil(items.length / 2)) return true;
+  }
+  return false;
 }
 
 // The sentence that lists things: two or more commas, and long enough to be a sentence.
@@ -1349,12 +1390,19 @@ async function answerOrChat(
   const hedged = Boolean(
     result?.answer && /couldn'?t confirm|can'?t confirm this part|could not confirm|can'?t confirm that/i.test(result.answer),
   );
-  if ((!result || hedged) && passages.length) {
+  // An empty reply must not ship either: if the answer is missing or blank and this was
+  // not a deliberate silence, the passage tier gets its chance.
+  const emptyReply = !result || (!result.silent && !String(result.answer || "").trim());
+  const enumerationMiss = Boolean(
+    result?.answer && enumeratingQuestion(question) && missesEnumeration(result.answer, passages),
+  );
+  const why = hedged ? "a hedged reply" : enumerationMiss ? "a reply that names none of the items" : "no reply";
+  if ((emptyReply || hedged || enumerationMiss) && passages.length) {
     const direct = directPassageAnswer(question, passages);
     if (direct) {
       const grounded = applyGroundingBoundary(direct, prog, question, corpus);
       if (grounded) {
-        log.info("answer", `direct_passage_answer replaced ${hedged ? "a hedged reply" : "no reply"} source=${direct.source || "NONE"} question="${question}"`);
+        log.info("answer", `direct_passage_answer replaced ${why} source=${direct.source || "NONE"} question="${question}"`);
         result = grounded;
       } else {
         log.info("answer", "direct_passage_answer rejected by the grounding boundary");
