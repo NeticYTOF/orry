@@ -528,12 +528,14 @@ test("status sanitizes remote URLs", () => {
   assert.deepEqual(sourceStatus, []);
 });
 
-test("deployment program config is gitignored, never committed", () => {
-  // config/programs.json holds a real deployment's channel ids, so it exists
-  // locally but must never be tracked. Asserting the file is absent instead
-  // would break the moment anyone deploys, which is exactly backwards.
-  const ignore = fs.readFileSync(".gitignore", "utf8");
-  assert.match(ignore, /^config\/$/m);
+test("deployment program config is gitignored, except the tracked programs.json", () => {
+  // config/* holds a real deployment's channel ids and must never be tracked, but
+  // config/programs.json is tracked on purpose: the bot cannot answer without a
+  // program config, and the container gets it from git. Line endings are normalised
+  // because .gitignore is checked out with CRLF on Windows.
+  const ignore = fs.readFileSync(".gitignore", "utf8").replace(/\r/g, "");
+  assert.match(ignore, /^config\/\*$/m);
+  assert.match(ignore, /^!config\/programs\.json$/m);
 });
 
 export {};
