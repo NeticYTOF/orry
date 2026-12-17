@@ -24,6 +24,7 @@ interface AnswerRequest {
   fallback: AnswerTier | null;
   onRateLimited?: (...args: unknown[]) => void;
   maxTokens: number;
+  temperature?: number;
   thinking: { type: string };
   reasoningEffort?: "max" | "high" | "low" | "minimal";
   messages: Array<{ role: string; content: string }>;
