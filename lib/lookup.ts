@@ -1155,9 +1155,26 @@ function bestSentenceFor(text: string, question: string) {
   return best.length > 320 ? `${best.slice(0, 317).trimEnd()}...` : best;
 }
 
+// "What are the four tracks?" wants the rows of a table, not one sentence of it. The
+// rows are the lines that end a sentence; a column header does not.
+function enumerationRows(text: string) {
+  return String(text || "")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line && !line.startsWith("#") && /[.!?]$/.test(line) && line.split(" ").length >= 4);
+}
+
 function directPassageAnswer(question: string, passages: Array<{ source?: string; heading?: string | null; text?: string }>): AnswerResult | null {
+  const enumerating = /\bwhat are\b|\bwhich are\b|\blist\b|\bname the\b/i.test(question);
   for (const passage of passages.slice(0, 3)) {
     if (!headingCoversQuestion(passage.heading || "", question)) continue;
+    if (enumerating) {
+      const rows = enumerationRows(passage.text || "");
+      if (rows.length >= 3) {
+        const answer = rows.join(" ").replace(/\s+/g, " ").trim();
+        return { source: passage.source || null, answer: answer.length > 420 ? `${answer.slice(0, 417).trimEnd()}...` : answer, direct: true };
+      }
+    }
     const sentence = bestSentenceFor(passage.text || "", question);
     if (!sentence) continue;
     return { source: passage.source || null, answer: sentence, direct: true };
@@ -1193,6 +1210,9 @@ function bodyMatchAnswer(question: string, passages: Array<{ source?: string; he
     for (const raw of body.split(/(?<=[.!?])\s+/)) {
       const sentence = raw.trim();
       if (sentence.length < 20 || sentence.length > 400) continue;
+      // A chunk on a Q/A page starts with the page's own question. That is not an
+      // answer, and answering with it is worse than the hedge it replaced.
+      if (/\?\s*$/.test(sentence) || /^Q:/.test(sentence)) continue;
       const tokens = retrieve.tokenize(sentence.toLowerCase()) as string[];
       const covered = asked.filter((token: string) => tokens.some((t: string) => tokensOverlap(t, token))).length;
       const coverage = covered / asked.length;
@@ -1200,6 +1220,19 @@ function bodyMatchAnswer(question: string, passages: Array<{ source?: string; he
       if (wantsNumber && !/\d/.test(sentence)) continue;
       if (!best || coverage > best.coverage) best = { sentence, source: passage.source || null, coverage };
     }
+  }
+  if (!best) {
+    // Nothing covers the question lexically. If the top passage opens with its own
+    // question and answers it on the next line, that answer is the page's answer to
+    // this question: retrieval already decided the passage is about it.
+    const top = String(passages[0]?.text || "");
+    const sentences = top
+      .split(/(?<=[.!?])\s+/)
+      .map((s: string) => s.trim())
+      .filter(Boolean);
+    const asked = sentences.findIndex((s: string) => /\?\s*$/.test(s));
+    const next = asked === -1 ? "" : sentences[asked + 1] || "";
+    if (next.length >= 20) best = { sentence: next, source: passages[0].source || null, coverage: 0.5 };
   }
   if (!best) return null;
   return { source: best.source, answer: best.sentence, direct: true };
