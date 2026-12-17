@@ -103,11 +103,15 @@ async function main() {
     let ok: boolean;
     if (error) ok = false;
     else if (c.expect === "silent") ok = answer.length === 0;
-    else
+    else {
+      // A hedged reply ("I couldn't confirm this part") is a miss, not an answer.
+      const hedged = /couldn'?t confirm|can'?t confirm this part|from the tunnels|could not confirm/i.test(answer);
       ok =
         answer.length > 0 &&
+        !hedged &&
         (!c.must || c.must.test(answer)) &&
         (!c.mustNot || !c.mustNot.test(answer));
+    }
     if (ok) pass++;
     else
       failures.push(
