@@ -106,6 +106,9 @@ async function main() {
         `FAIL ${c.id} [${c.expect}] q="${c.text}"\n  answer=${JSON.stringify(answer)}\n  error=${error}`,
       );
     console.log(`${ok ? "pass" : "FAIL"} ${c.id} -> ${JSON.stringify(answer).slice(0, 160)}`);
+    // Space the cases: a burst from one user trips orry's own rate limiter, which
+    // would test the limiter rather than the answering path.
+    await new Promise((r) => setTimeout(r, 5000));
   }
   console.log(`\n=== ${pass}/${CASES.length} passed ===`);
   for (const f of failures) console.log(f);
