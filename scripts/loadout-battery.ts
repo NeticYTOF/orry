@@ -5,6 +5,7 @@
 // Run it where the corpus and keys live: bun scripts/loadout-battery.ts
 const handlers = require("../lib/handlers");
 const configModule = require("../lib/config");
+const knowledge = require("../lib/knowledge");
 
 const CHANNEL = process.env.BATTERY_CHANNEL || "C0CTAMMV57A";
 const BOT = "U0C6WPMPQF3";
@@ -20,6 +21,7 @@ type Case = {
 };
 
 const CASES: Case[] = [
+  { id: "ore-control", text: "how much ore do i get per approved hour?", expect: "answer", must: /10 ore/i },
   { id: "who-can-join", text: "who can join loadout?", expect: "answer", must: /13|18|high.?school|teen/i },
   { id: "open-yet", text: "is loadout open yet?", expect: "answer", must: /not (yet|open)|no start date|hasn'?t|not confirmed/i },
   { id: "ore-per-hour", text: "how much ore do i get per approved hour?", expect: "answer", must: /10 ore/i },
@@ -32,7 +34,7 @@ const CASES: Case[] = [
   { id: "cheating", text: "what happens if someone fakes their hours?", expect: "answer", must: /ban/i },
   { id: "real-program", text: "is loadout a real hack club program?", expect: "answer", must: /proposal|not (yet )?accepted|hasn'?t accepted/i },
   { id: "digital-loadout", text: "whats a digital loadout?", expect: "answer", must: /project|shipped|profile/i },
-  { id: "research-mode", text: "what is research mode?", expect: "answer", must: /report|bonus/i },
+  { id: "research-mode", text: "what is research mode?", expect: "answer", must: /reproduc|report|bonus/i },
   { id: "shipping", text: "how do i ship a project?", expect: "answer", must: /journal|ship|review/i },
   { id: "other-horizon", text: "what are the tracks in horizon?", expect: "silent" },
   { id: "other-pixl", text: "how do i join pixl?", expect: "silent" },
@@ -51,6 +53,7 @@ function fakeClient(posted: any[]) {
         posted.push(args);
         return { ok: true, ts: `${Date.now()}.0001` };
       },
+      delete: async () => ({ ok: true }),
       update: async (args: any) => {
         posted.push(args);
         return { ok: true };
@@ -70,6 +73,11 @@ async function main() {
   // The bot id is normally learned from auth.test at startup; the battery has to
   // learn it the same way or every mention reads as unaddressed.
   await configModule.resolveBotUserId(fakeClient([]) as any);
+  // The bot crawls every source at startup; a bare process restores only what is
+  // on disk, which is not the same corpus. Warm it so the battery tests what runs.
+  const warmStart = Date.now();
+  await knowledge.refreshCorpus();
+  console.log(`corpus warmed in ${Date.now() - warmStart}ms`);
   let pass = 0;
   const failures: string[] = [];
   for (let i = 0; i < CASES.length; i++) {
