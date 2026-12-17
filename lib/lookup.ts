@@ -1169,6 +1169,30 @@ function enumerationRows(text: string) {
     .filter((line) => line && !line.startsWith("#") && /[.!?]$/.test(line) && line.split(" ").length >= 4);
 }
 
+// The sentence that lists things: two or more commas, and long enough to be a sentence.
+function enumerationSentence(text: string) {
+  const body = String(text || "")
+    .split("\n")
+    .filter((line) => !line.trim().startsWith("#"))
+    .join(" ")
+    .trim();
+  const sentences = body
+    .split(/(?<=[.!?])\s+/)
+    .map((sentence) => sentence.trim())
+    .filter((sentence) => sentence.length >= 30 && !/\?\s*$/.test(sentence));
+  let best = "";
+  let bestCommas = 1;
+  for (const sentence of sentences) {
+    const commas = (sentence.match(/,/g) || []).length;
+    if (commas > bestCommas) {
+      bestCommas = commas;
+      best = sentence;
+    }
+  }
+  if (!best) return "";
+  return best.length > 420 ? `${best.slice(0, 417).trimEnd()}...` : best;
+}
+
 function directPassageAnswer(question: string, passages: Array<{ source?: string; heading?: string | null; text?: string }>): AnswerResult | null {
   const enumerating = /\bwhat are\b|\bwhich are\b|\blist\b|\bname the\b/i.test(question);
   for (const passage of passages.slice(0, 3)) {
@@ -1179,6 +1203,10 @@ function directPassageAnswer(question: string, passages: Array<{ source?: string
         const answer = rows.join(" ").replace(/\s+/g, " ").trim();
         return { source: passage.source || null, answer: answer.length > 420 ? `${answer.slice(0, 417).trimEnd()}...` : answer, direct: true };
       }
+      // Prose instead of a table. The enumerating sentence is the one with the list in
+      // it, not the one that merely repeats the word "track".
+      const listed = enumerationSentence(passage.text || "");
+      if (listed) return { source: passage.source || null, answer: listed, direct: true };
     }
     const sentence = bestSentenceFor(passage.text || "", question);
     if (!sentence) continue;
