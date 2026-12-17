@@ -98,7 +98,8 @@ test("analytics daily series is zero-filled and splits a day by who answered", (
   db.handle().query("UPDATE tickets SET created_at = ? WHERE id = ?").run(threeDaysAgo, ids[2]);
 
   const { daily } = analytics.overview("an-daily");
-  const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+  // Same IST day boundary the series uses, not the UTC one.
+  const day = (ms: number) => new Date(ms + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
   assert.equal(daily.length, 31);
   assert.equal(daily.at(-1).date, day(now));
   assert.deepEqual(daily.at(-1), { date: day(now), questions: 2, aiOnly: 1, human: 1 });

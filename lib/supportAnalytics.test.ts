@@ -113,7 +113,10 @@ test("overview counts every ticket surface and status within the analytics windo
     spam: 1,
   };
   const expectedDaily = [{ createdAt: dashboardCreatedAt }, ...inWindow].reduce((days, row) => {
-    const date = new Date(row.createdAt).toISOString().slice(0, 10);
+    // The series buckets by IST days (lib/daySeries.ts), so the expectation has to
+    // use the same day boundary or it disagrees for the five and a half hours a day
+    // when the UTC and IST calendars differ.
+    const date = daySeries.dayOf(row.createdAt);
     days[date] = (days[date] || 0) + 1;
     return days;
   }, {});
