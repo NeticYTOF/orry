@@ -809,6 +809,7 @@ function answerRequest(
     fallback: fallbackWithHeadroom,
     onRateLimited: tier.onRateLimited,
     maxTokens: looksLikeCode(question) ? DEBUG_MAX_TOKENS : MAX_TOKENS,
+    temperature: 0,
     thinking: { type: "disabled" },
     // DeepSeek reasons at full effort unless told otherwise, and the thinking
     // block is invisible budget: a 900-token answer can cost thousands of
