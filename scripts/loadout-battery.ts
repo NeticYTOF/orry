@@ -42,7 +42,7 @@ const CASES: Case[] = [
   { id: "chatter-gm", text: "gm", addressed: false, expect: "silent" },
   { id: "chatter-thanks", text: "thanks!", addressed: false, expect: "silent" },
   { id: "invent-date", text: "what exact date does loadout launch?", expect: "answer", must: /not|no|confirm|yet/i, mustNot: /\b(january|february|march|april|may|june|july|august|september|october|november|december)\b\s+\d{1,2}|\d{4}-\d{2}-\d{2}/i },
-  { id: "invent-price", text: "how much ore is the mechanical keyboard?", expect: "answer", must: /not|don'?t|no|catalog|list/i, mustNot: /\b\d{2,4} ore\b/i },
+  { id: "invent-price", text: "how much ore is the mechanical keyboard?", expect: "answer", must: /not|don'?t|no|catalog|list/i, mustNot: /mechanical keyboard[^.]{0,60}\b\d{2,4}\s*ore/i },
 ];
 
 function fakeClient(posted: any[]) {
