@@ -212,6 +212,28 @@ function chunkSection(name: string, rawText: string): Chunk[] {
     .replace(/([.?!])\n([A-Z0-9*-])/g, "$1\n\n$2")
     .trim();
   if (!normalized) return [];
+
+  // A section that already fits in one chunk needs no splitting. Splitting it anyway
+  // broke tables into one chunk per row, so "what are the four tracks?" retrieved each
+  // row on its own and the answer could never name all four. Only list-shaped sections
+  // (three or more short blocks) are kept whole; two prose paragraphs still split, which
+  // is what keeps a software paragraph and a hardware paragraph apart.
+  const innerHeadings = (normalized.match(/^#{1,6}\s+\S/gm) || []).length;
+  const blocks = normalized.split(/\n\s*\n/).map((block) => block.trim()).filter(Boolean);
+  const bodyBlocks = blocks.filter((block) => !block.startsWith("#"));
+  const listShaped = bodyBlocks.length >= 3 && bodyBlocks.filter((block) => block.length <= 140).length >= 3;
+  if (listShaped && normalized.length <= MAX_CHUNK && innerHeadings <= 1) {
+    const headingLine = normalized.match(/^#{1,6}\s+(.+)$/m);
+    return [
+      {
+        source: name,
+        heading: headingLine ? headingLine[1].trim() : null,
+        domain: detectDomain(normalized),
+        text: normalized,
+      },
+    ];
+  }
+
   const paragraphs = normalized
     .split(/\n\s*\n/)
     .map((p) => p.trim())
