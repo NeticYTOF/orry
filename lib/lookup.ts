@@ -1070,12 +1070,22 @@ async function lookupAnswer(
     result = retry;
   }
 
-  if (!result && passages.length) {
+  // A hedged reply ("I couldn't confirm this part") is the same failure as no
+  // reply: the model did not stand behind the answer the docs contain. Treat it
+  // as a miss and prefer the passage's own sentence.
+  const hedged = Boolean(
+    result?.answer && /couldn'?t confirm|can'?t confirm this part|could not confirm|can'?t confirm that/i.test(result.answer),
+  );
+  if ((!result || hedged) && passages.length) {
     const direct = directPassageAnswer(question, passages);
     if (direct) {
-      log.info("answer", `direct_passage_answer fired source=${direct.source || "NONE"} question="${question}"`);
-      result = applyGroundingBoundary(direct, prog, question, corpus);
-      if (!result) log.info("answer", "direct_passage_answer was rejected by the grounding boundary");
+      const grounded = applyGroundingBoundary(direct, prog, question, corpus);
+      if (grounded) {
+        log.info("answer", `direct_passage_answer replaced ${hedged ? "a hedged reply" : "no reply"} source=${direct.source || "NONE"} question="${question}"`);
+        result = grounded;
+      } else {
+        log.info("answer", "direct_passage_answer was rejected by the grounding boundary");
+      }
     } else {
       log.info("answer", `direct_passage_answer no heading match question="${question}"`);
     }
