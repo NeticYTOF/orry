@@ -1069,11 +1069,73 @@ async function lookupAnswer(
     }
     result = retry;
   }
+
+  if (!result && passages.length) {
+    const direct = directPassageAnswer(question, passages);
+    if (direct) result = applyGroundingBoundary(direct, prog, question, corpus);
+  }
   if (result) {
     if (!contextPrompt && !result.citationEvidence) cache.put(question, result, cacheScope(prog));
     return result;
   }
   return citeTimelineFallback(dateFallback(question, contextPrompt, prog), passages, prog, question);
+}
+
+const QUESTION_STOPWORDS = new Set([
+  "the", "a", "an", "is", "are", "was", "were", "be", "been", "do", "does", "did", "can", "could",
+  "i", "you", "we", "they", "it", "this", "that", "these", "those", "my", "our", "your", "their",
+  "what", "which", "who", "how", "when", "where", "why", "of", "for", "to", "in", "on", "at", "and",
+  "or", "not", "real", "actually", "please", "orry", "about", "any", "there",
+]);
+
+function questionTokens(text: string) {
+  return retrieve
+    .tokenize(String(text || "").toLowerCase())
+    .filter((token: string) => token.length > 2 && !QUESTION_STOPWORDS.has(token));
+}
+
+function headingCoversQuestion(heading: string, question: string) {
+  const asked = questionTokens(question);
+  if (!asked.length) return false;
+  const headingTokens = new Set(retrieve.tokenize(String(heading || "").toLowerCase()));
+  const hits = asked.filter((token: string) =>
+    [...headingTokens].some((h: string) => h === token || (token.length >= 5 && h.startsWith(token.slice(0, 5)))),
+  ).length;
+  return hits / asked.length >= 0.75;
+}
+
+function bestSentenceFor(text: string, question: string) {
+  const body = String(text || "")
+    .split("\n")
+    .filter((line) => !line.trim().startsWith("#"))
+    .join(" ")
+    .trim();
+  const sentences = body
+    .split(/(?<=[.!?])\s+/)
+    .map((sentence) => sentence.trim())
+    .filter(Boolean);
+  if (!sentences.length) return "";
+  const asked = new Set(questionTokens(question));
+  let best = sentences[0];
+  let bestScore = -1;
+  for (const sentence of sentences) {
+    const score = retrieve.tokenize(sentence.toLowerCase()).filter((token: string) => asked.has(token)).length;
+    if (score > bestScore) {
+      bestScore = score;
+      best = sentence;
+    }
+  }
+  return best.length > 320 ? `${best.slice(0, 317).trimEnd()}...` : best;
+}
+
+function directPassageAnswer(question: string, passages: Array<{ source?: string; heading?: string | null; text?: string }>): AnswerResult | null {
+  for (const passage of passages.slice(0, 3)) {
+    if (!headingCoversQuestion(passage.heading || "", question)) continue;
+    const sentence = bestSentenceFor(passage.text || "", question);
+    if (!sentence) continue;
+    return { source: passage.source || null, answer: sentence, direct: true };
+  }
+  return null;
 }
 
 async function answerOrChat(
