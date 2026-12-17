@@ -291,12 +291,19 @@ async function evidenceForQuestion(
   if (!semanticFallback || !initial.weakMatch) return initial;
 
   const queries = await answer.expandSearchQueries(question, prog, channel);
-  if (!queries.length) return knowledge.getEvidenceContext(query, programId, { semanticFallback: true });
-  return knowledge.getEvidenceContext(query, programId, {
+  const plain = () => knowledge.getEvidenceContext(query, programId, { semanticFallback: true, matchQuestion: question });
+  if (!queries.length) return plain();
+  const expanded = knowledge.getEvidenceContext(query, programId, {
     semanticFallback: true,
     additionalQueries: queries,
     matchQuestion: question,
   });
+  // A model-written expansion is not repeatable: on some runs it finds nothing
+  // even though the plain semantic pass finds the answer. Never let the
+  // expansion leave retrieval worse than not expanding at all.
+  if (!expanded.weakMatch) return expanded;
+  const fallback = plain();
+  return fallback.weakMatch ? expanded : fallback;
 }
 
 function canonicalFaqQuestion(question: string, prog: ProgramLike | string | null) {
