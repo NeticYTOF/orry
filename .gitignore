@@ -3,7 +3,8 @@ node_modules/
 .DS_Store
 
 # deployment-specific program config (channel ids, local corpus wiring)
-config/
+config/*
+!config/programs.json
 
 # secrets
 .env
