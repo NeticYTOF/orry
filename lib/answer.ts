@@ -972,6 +972,7 @@ async function getGroundedAnswer(
       fallback: fallbackWithHeadroom,
       onRateLimited: tier.onRateLimited,
       maxTokens: MAX_TOKENS,
+      temperature: 0,
       thinking: { type: "disabled" },
       messages: [
         { role: "system", content: systemPrompt(corpus, additionalContext, program, channel) },
