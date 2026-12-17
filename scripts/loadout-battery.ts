@@ -4,6 +4,7 @@
 // answer is not in the docs must not be invented.
 // Run it where the corpus and keys live: bun scripts/loadout-battery.ts
 const handlers = require("../lib/handlers");
+const configModule = require("../lib/config");
 
 const CHANNEL = process.env.BATTERY_CHANNEL || "C0CTAMMV57A";
 const BOT = "U0C6WPMPQF3";
@@ -63,6 +64,9 @@ function fakeClient(posted: any[]) {
 }
 
 async function main() {
+  // The bot id is normally learned from auth.test at startup; the battery has to
+  // learn it the same way or every mention reads as unaddressed.
+  await configModule.resolveBotUserId(fakeClient([]) as any);
   let pass = 0;
   const failures: string[] = [];
   for (let i = 0; i < CASES.length; i++) {
