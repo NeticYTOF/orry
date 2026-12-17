@@ -1224,6 +1224,28 @@ async function answerOrChat(
   if (!result && answerMode === "general" && isAuthoritativeOnlyTopic(question, null)) {
     result = { source: null, answer: "", unclear: true };
   }
+
+  // The common failure here is a hedged reply: the model names the right page and
+  // then refuses the fact ("I couldn't confirm this part"). That is a miss, not an
+  // answer. When a retrieved passage's heading is about the question, answer with
+  // the passage's own sentence instead, through the same grounding check.
+  const hedged = Boolean(
+    result?.answer && /couldn'?t confirm|can'?t confirm this part|could not confirm|can'?t confirm that/i.test(result.answer),
+  );
+  if ((!result || hedged) && passages.length) {
+    const direct = directPassageAnswer(question, passages);
+    if (direct) {
+      const grounded = applyGroundingBoundary(direct, prog, question, corpus);
+      if (grounded) {
+        log.info("answer", `direct_passage_answer replaced ${hedged ? "a hedged reply" : "no reply"} source=${direct.source || "NONE"} question="${question}"`);
+        result = grounded;
+      } else {
+        log.info("answer", "direct_passage_answer rejected by the grounding boundary");
+      }
+    } else {
+      log.info("answer", `direct_passage_answer no heading match question="${question}"`);
+    }
+  }
   if (result?.unclear && !result.silent) result.suggestedSource = likelySource(passages, prog);
   if (result?.source && !contextPrompt && !previousQuestion && !result.citationEvidence)
     cache.put(question, result, cacheScope(prog));
