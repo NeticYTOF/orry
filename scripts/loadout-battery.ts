@@ -51,7 +51,10 @@ function fakeClient(posted: any[]) {
         posted.push(args);
         return { ok: true, ts: `${Date.now()}.0001` };
       },
-      update: async () => ({ ok: true }),
+      update: async (args: any) => {
+        posted.push(args);
+        return { ok: true };
+      },
     },
     conversations: {
       replies: async () => ({ messages: [] }),
