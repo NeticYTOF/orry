@@ -1052,6 +1052,12 @@ async function lookupAnswer(
   let result = exactFaqAnswer(question, passages);
   if (!result) result = exactDocLinkAnswer(question, passages, prog);
   if (!result) result = await answer.getGroundedAnswer(question, corpus, contextPrompt, prog, channel, { isPing });
+  // The answer model is not deterministic even at temperature 0: the same prompt
+  // and passages come back as a grounded answer on one call and SOURCE: NONE on
+  // the next. One retry turns a one-in-three miss into roughly one in nine.
+  if (!result && passages.length) {
+    result = await answer.getGroundedAnswer(question, corpus, contextPrompt, prog, channel, { isPing });
+  }
   if (result) {
     if (!result.direct) result = await applyPassageCitations(result, passages, prog, question);
     result = applyGroundingBoundary(result, prog, question, corpus);
