@@ -1310,6 +1310,17 @@ function restatesQuestion(question: string, sentence: string) {
   return said.every((token: string) => asked.includes(token));
 }
 
+// A chunk carries its own heading inline ("Ore to spend"), and a heading is not a sentence of
+// the body: with it in place, "Ore to spend Approved hours times 10 Ore" matched the question
+// "what can i spend ore on?" on both nouns and beat the sentence that lists what you can buy.
+// Drop the heading before the sentence is chosen.
+function withoutHeading(text: string, heading: string | null | undefined) {
+  const head = String(heading || "").trim();
+  if (!head) return String(text || "");
+  const escaped = head.replace(/[.*+?^$\(\)|\[\]\\]/g, "\\function bestSentenceFor(text: string, question: string) {");
+  return String(text || "").replace(new RegExp(escaped, "gi"), " ");
+}
+
 function bestSentenceFor(text: string, question: string) {
   const body = String(text || "")
     .split("\n")
@@ -1621,7 +1632,7 @@ function directPassageAnswer(question: string, passages: Array<{ source?: string
       const listed = enumerationSentence(passage.text || "");
       if (listed) return { source: passage.source || null, answer: listed, direct: true };
     }
-    const sentence = bestSentenceFor(passage.text || "", question);
+    const sentence = bestSentenceFor(withoutHeading(passage.text, passage.heading), question);
     if (!sentence) continue;
     const tokens = retrieve.tokenize(sentence.toLowerCase()) as string[];
     let score = tokens.filter((token: string) => asked.has(token)).length;
