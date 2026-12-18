@@ -1276,11 +1276,19 @@ function isBarePointer(answer: string) {
 // - a one-clause fragment ("Give credit where the work appears.") that never answers.
 const QUANTITY_QUESTION_RE = /\bhow (?:much|many|long)\b|\bprice\b|\bcost\b/i;
 
+// Page furniture that a crawler picked up ("Research is a mode PREVIOUSWhat can I build?")
+// is not an answer either.
+const NAV_JUNK_RE = /\bPREVIOUS\b|\bNEXT\b|On this page|Skip to content|Was this helpful/i;
+const QUESTION_SHAPE_RE = /^(?:what|why|how|when|where|who|which|whose|can|could|do|does|did|is|are|was|were|should|will|would|may|might)\b/i;
+
 function missingTheFact(question: string, answer: string) {
   const said = String(answer || "").trim();
   if (!said) return false;
+  if (NAV_JUNK_RE.test(said)) return true;
   if (QUANTITY_QUESTION_RE.test(question) && !/\d/.test(said)) return true;
-  if (said.length < 60 && /\?$/.test(String(question || "").trim())) return true;
+  // The canonical question has its trailing "?" stripped before it gets here, so question
+  // shape has to come from the opening word, not the punctuation.
+  if (said.length < 60 && QUESTION_SHAPE_RE.test(String(question || "").trim())) return true;
   return false;
 }
 
