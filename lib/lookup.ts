@@ -1607,7 +1607,10 @@ function bestRefusalSentence(question: string, passages: Array<{ source?: string
       if (sentence.length > 400 || NAV_JUNK_RE.test(sentence) || isFurniture(sentence)) continue;
       if (!isSubstantive(sentence) || /\?\s*$/.test(sentence)) continue;
       const tokens = retrieve.tokenize(sentence.toLowerCase()) as string[];
-      const covered = [...asked].filter((word: string) => tokens.some((token: string) => tokensOverlap(token, word))).length;
+      let covered = 0;
+      asked.forEach((word: unknown) => {
+        if (tokens.some((token: string) => tokensOverlap(token, String(word)))) covered += 1;
+      });
       if (covered < 2) continue;
       if (!best || covered > best.covered || (covered === best.covered && sentence.length > best.sentence.length)) {
         best = { sentence, source: passage.source || null, covered };
