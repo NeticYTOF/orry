@@ -1078,9 +1078,11 @@ async function lookupAnswer(
   // A hedged reply ("I couldn't confirm this part") is the same failure as no
   // reply: the model did not stand behind the answer the docs contain. Treat it
   // as a miss and prefer the passage's own sentence.
-  const hedged = Boolean(
-    result?.answer && /couldn'?t confirm|can'?t confirm this part|could not confirm|can'?t confirm that/i.test(result.answer),
-  );
+  if (result?.answer) {
+    const stripped = withoutHedge(result.answer);
+    if (stripped !== result.answer) result = { ...result, answer: stripped };
+  }
+  const hedged = Boolean(result?.answer && HEDGE_RE.test(result.answer));
   // An empty reply must not ship either: if the answer is missing or blank and this was
   // not a deliberate silence, the passage tier gets its chance.
   const emptyReply = !result || (!result.silent && !String(result.answer || "").trim());
@@ -1239,6 +1241,23 @@ function enumerationSentence(text: string) {
   }
   if (!best) return "";
   return best.length > 420 ? `${best.slice(0, 417).trimEnd()}...` : best;
+}
+
+// The model sometimes answers fully and then appends "I couldn't confirm the docs don't
+// spell out the full descriptions ... so I can't answer those parts." That hedge is noise
+// on top of a good answer, and it makes the whole reply read as a refusal. Drop the hedge
+// sentences, but never leave nothing behind.
+const HEDGE_RE = /couldn'?t confirm|can'?t confirm this part|could not confirm|can'?t confirm that|can'?t answer those parts/i;
+
+function withoutHedge(answer: string) {
+  const text = String(answer || "");
+  if (!HEDGE_RE.test(text)) return text;
+  const kept = text
+    .split(/(?<=[.!?])\s+/)
+    .filter((sentence) => !HEDGE_RE.test(sentence))
+    .join(" ")
+    .trim();
+  return kept.length >= 40 ? kept : text;
 }
 
 // A real enumeration: "The four tracks are Tools, Systems, Compute and Hardware". The
@@ -1448,9 +1467,11 @@ async function answerOrChat(
   // then refuses the fact ("I couldn't confirm this part"). That is a miss, not an
   // answer. When a retrieved passage's heading is about the question, answer with
   // the passage's own sentence instead, through the same grounding check.
-  const hedged = Boolean(
-    result?.answer && /couldn'?t confirm|can'?t confirm this part|could not confirm|can'?t confirm that/i.test(result.answer),
-  );
+  if (result?.answer) {
+    const stripped = withoutHedge(result.answer);
+    if (stripped !== result.answer) result = { ...result, answer: stripped };
+  }
+  const hedged = Boolean(result?.answer && HEDGE_RE.test(result.answer));
   // An empty reply must not ship either: if the answer is missing or blank and this was
   // not a deliberate silence, the passage tier gets its chance.
   const emptyReply = !result || (!result.silent && !String(result.answer || "").trim());
