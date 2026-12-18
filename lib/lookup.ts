@@ -1718,6 +1718,10 @@ async function answerOrChat(
     !contextPrompt &&
     !previousQuestion &&
     !result.citationEvidence &&
+    // A refusal is not an answer worth keeping: once cached it is served before the
+    // passage tier ever runs, so one bad retrieval makes the bot wrong for good.
+    !result.unclear &&
+    !HEDGE_RE.test(String(result.answer || "")) &&
     !(enumeratingQuestion(question) && !enumerationOnly);
   if (cacheable) cache.put(question, result, cacheScope(prog));
   return result;
