@@ -544,6 +544,18 @@ async function classify(options: ClassifyOptions) {
   if (!decision.engage && !decision.error && decision.intent === "addressed_smalltalk" && options.addressed && trouble) {
     return { engage: true, intent: "support_question", error: null, source: "trouble_statement" };
   }
+  // "can you send the ore to my paypal?" was labelled human_conversation and dropped. A
+  // question that names the program's own nouns is about the program, not chatter with it.
+  if (
+    !decision.engage &&
+    !decision.error &&
+    decision.intent === "human_conversation" &&
+    options.addressed &&
+    looksLikeQuestion(options.message) &&
+    topical()
+  ) {
+    return { engage: true, intent: "support_question", error: null, source: "program_question" };
+  }
   // A one or two word message that names the program ("ore", "tracks") is a topic, not
   // chatter. It gets an answer if the docs have one and an honest refusal if not.
   if (!decision.engage && decision.error && options.addressed && words.length <= 2 && topical()) {
