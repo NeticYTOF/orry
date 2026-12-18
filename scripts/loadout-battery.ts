@@ -18,6 +18,8 @@ type Case = {
   expect: "answer" | "silent";
   must?: RegExp;
   mustNot?: RegExp;
+  // Every one of these has to appear, for a question whose answer is a list.
+  names?: string[];
 };
 
 const CASES: Case[] = [
@@ -25,7 +27,13 @@ const CASES: Case[] = [
   { id: "who-can-join", text: "who can join loadout?", expect: "answer", must: /13|18|high.?school|teen/i },
   { id: "open-yet", text: "is loadout open yet?", expect: "answer", must: /not (yet|open)|no start date|hasn'?t|not confirmed/i },
   { id: "ore-per-hour", text: "how much ore do i get per approved hour?", expect: "answer", must: /10 ore/i },
-  { id: "four-tracks", text: "what are the four tracks?", expect: "answer", must: /tools/i, mustNot: /^$/ },
+  {
+    id: "four-tracks",
+    text: "what are the four tracks?",
+    expect: "answer",
+    names: ["tools", "systems", "compute", "hardware"],
+    must: /tracks?/i,
+  },
   { id: "level-20", text: "how many hours does level 20 take?", expect: "answer", must: /27[05]/ },
   { id: "toolbelt", text: "how does the toolbelt work?", expect: "answer", must: /50 ore|equip/i },
   { id: "rpi-price", text: "how much ore is the raspberry pi 5?", expect: "answer", must: /490/ },
@@ -109,9 +117,12 @@ async function main() {
     else {
       // A hedged reply ("I couldn't confirm this part") is a miss, not an answer.
       const hedged = /couldn'?t confirm|can'?t confirm this part|from the tunnels|could not confirm/i.test(answer);
+      const lower = answer.toLowerCase();
+      const missing = (c.names || []).filter((name) => !lower.includes(name.toLowerCase()));
       ok =
         answer.length > 0 &&
         !hedged &&
+        missing.length === 0 &&
         (!c.must || c.must.test(answer)) &&
         (!c.mustNot || !c.mustNot.test(answer));
     }
