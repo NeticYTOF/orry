@@ -327,9 +327,8 @@ function canonicalFaqQuestion(question: string, prog: ProgramLike | string | nul
     if (/\b(?:bolts?\s*(?:vs\.?|versus|and)|track\s*xp\s*(?:vs\.?|versus|and))\b/i.test(normalized)) {
       return "What currency do I earn?";
     }
-    if (/\bresearch\s+mode\b/i.test(normalized) && /\b(?:track|modifier|fifth)\b/i.test(normalized)) {
-      return "How many tracks are there?";
-    }
+    // "Is research mode a track?" is not "how many tracks are there?". The docs answer it
+    // directly ("Is Research Mode a fifth track? No."), so the question is left as asked.
     // "What are the four tracks?" asks for the names, not the count. Rewriting it to the
     // count question made the bot answer "there are four tracks" and never name one.
     if (/\bhow many\b|\bnumber of\b/i.test(normalized) && /\btracks?\b/i.test(normalized)) {
@@ -1276,7 +1275,8 @@ function enumeratedItems(text: string): string[] {
 }
 
 function enumeratingQuestion(question: string) {
-  return /\bwhat are\b|\bwhich are\b|\blist\b|\bname the\b/i.test(question);
+  // "how many tracks are there?" is answered by the same sentence that lists them.
+  return /\bwhat are\b|\bwhich are\b|\blist\b|\bname the\b|\bhow many\b/i.test(question);
 }
 
 // A confident reply that names none of the items the passage lists is a miss, the same
@@ -1349,7 +1349,7 @@ function missingTheFact(question: string, answer: string) {
   // "What's the ore to usd rate?" answered "The rate is fixed, so ten approved hours earn
   // 100 Ore" implies a conversion that does not exist. A money question needs the answer
   // to say what Ore is and is not.
-  if (/\b(?:usd|dollars?|money|cash|paypal|real currency|exchange rate)\b/i.test(question)) {
+  if (/\b(?:usd|dollars?|money|cash|paypal|paid|pay|real currency|exchange rate)\b/i.test(question)) {
     if (!/\b(?:not money|no cash value|cannot be (?:converted|exchanged|cashed)|can'?t be (?:converted|exchanged|cashed)|isn'?t money|no monetary|not redeemable|not (?:real )?currency)\b/i.test(said)) return true;
   }
   // The canonical question has its trailing "?" stripped before it gets here, so question
@@ -1699,7 +1699,7 @@ async function answerOrChat(
   // money question. If the answer still fails the same tests, say it cannot be confirmed
   // rather than shipping it.
   const wantsPointerHere = /\bwhere\b|\blink\b|\bdocs?\b|\bread about\b|\bpage\b/i.test(question);
-  const moneyQuestion = /\b(?:usd|dollars?|money|cash|paypal|real currency|exchange rate)\b/i.test(question);
+  const moneyQuestion = /\b(?:usd|dollars?|money|cash|paypal|paid|pay|real currency|exchange rate)\b/i.test(question);
   if (
     result?.answer &&
     (timeQuestionUnanswered(question, result.answer) ||

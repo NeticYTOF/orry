@@ -67,7 +67,9 @@ test("canonicalFaqQuestion cleans Orry addressing and routes common Loadout para
   const cases = [
     ["<@U0ORRY> What are the four Loadout tracks?", "What are the tracks?"],
     ["Orry, what is the difference between Bolts and Track XP?", "What currency do I earn?"],
-    ["Orry, is Research Mode a track or a modifier?", "How many tracks are there?"],
+    // Left as asked: the docs answer this one directly ("Is Research Mode a fifth track? No.")
+  // and rewriting it to the count question sent it to a weaker passage and a refusal.
+  ["Orry, is Research Mode a track or a modifier?", "is Research Mode a track or a modifier?"],
     ["Orry, which org leads this YSWS?", "Who is the org of this YSWS?"],
     [
       "Orry, who made Loadout, and who leads the organizing team?",
