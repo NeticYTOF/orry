@@ -1010,6 +1010,12 @@ function withoutBotName(text: string) {
 
 function retrievalQuery(question: string, contextPrompt = "", prog: ProgramLike | string | null = null) {
   let q = withoutBotName((question || "").trim());
+  // The docs answer a rejection in their own words ("if we return a submission for fixes,
+  // correct the unpaid work and resubmit it"), so a question about being rejected matches
+  // none of them. Add the words the answer is written in.
+  if (/\breject\w*|\bturned down\b|\bsent back\b|\bdidn'?t (?:pass|get accepted)\b|\bfailed review\b/i.test(q)) {
+    q = `${q} resubmit submission fixes changes review`;
+  }
   if (!contextPrompt || !contextPrompt.trim()) return q;
 
   const resolved = typeof prog === "string" ? (programs.get(prog) as ProgramLike) : prog;
