@@ -1187,7 +1187,7 @@ function bestSentenceFor(text: string, question: string) {
   const sentences = body
     .split(/(?<=[.!?])\s+/)
     .map((sentence) => sentence.trim())
-    .filter(Boolean);
+    .filter((sentence) => Boolean(sentence) && !NAV_JUNK_RE.test(sentence));
   if (!sentences.length) return "";
   const asked = new Set(questionTokens(question));
   // "Give credit where the work appears." overlaps the question and answers nothing. When
@@ -1218,7 +1218,7 @@ function enumerationRows(text: string) {
   return String(text || "")
     .split("\n")
     .map((line) => line.trim())
-    .filter((line) => line && !line.startsWith("#") && /[.!?]$/.test(line) && line.split(" ").length >= 4);
+    .filter((line) => line && !line.startsWith("#") && /[.!?]$/.test(line) && line.split(" ").length >= 4 && !NAV_JUNK_RE.test(line));
 }
 
 // The items of a list sentence ("The four tracks are Tools, Systems, Compute and
@@ -1265,7 +1265,7 @@ function enumerationSentence(text: string) {
   const sentences = body
     .split(/(?<=[.!?])\s+/)
     .map((sentence) => sentence.trim())
-    .filter((sentence) => sentence.length >= 30 && !/\?\s*$/.test(sentence));
+    .filter((sentence) => sentence.length >= 30 && !/\?\s*$/.test(sentence) && !NAV_JUNK_RE.test(sentence));
   let best = "";
   let bestCommas = 1;
   for (const sentence of sentences) {
