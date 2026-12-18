@@ -918,17 +918,6 @@ function memText(source: SourceRecord) {
   return text || null;
 }
 
-// Temporary diagnostic: a stable number for the corpus a program retrieves from.
-function corpusFingerprint(programId: string | null = null): string {
-  const sections = sourceSections(programId);
-  let chars = 0;
-  let hash = 0;
-  for (const [name, text] of sections) {
-    chars += text.length;
-    for (let i = 0; i < text.length; i += 97) hash = (hash * 31 + text.charCodeAt(i)) % 1000003;
-  }
-  return `${sections.length}:${chars}:${hash}`;
-}
 
 function sourceSections(programId: string | null = null): Section[] {
   const programVersion = typeof programs.version === "function" ? programs.version() : 0;
@@ -1305,7 +1294,6 @@ function startAutoRefresh(intervalMin: number) {
 }
 
 export = {
-  corpusFingerprint,
   loadSources,
   textFromJsonFaq,
   formatSlackDocText,

@@ -360,16 +360,7 @@ async function evidenceForQuestion(
       initial.context = initial.passages
         .map((passage: any) => `### ${passage.source} [${passage.id}]${passage.heading ? ` — ${passage.heading}` : ""}\n${passage.text}`)
         .join("\n\n");
-      log.info("answer", `docs_words_added=${extra.length} question="${question}"`);
     }
-  }
-  // Temporary: is the corpus itself moving between two identical asks? If this number is the
-  // same every run, the variance is downstream of retrieval and the search should go there.
-  try {
-    const fingerprint = knowledge.corpusFingerprint ? knowledge.corpusFingerprint(programId) : null;
-    log.info("answer", `corpus_fingerprint=${fingerprint} passages=${initial.passages.length} weak=${initial.weakMatch} question="${question}"`);
-  } catch (error) {
-    log.info("answer", `corpus_fingerprint_failed ${String(error).slice(0, 60)}`);
   }
   if (!semanticFallback || !initial.weakMatch) return initial;
 
@@ -1565,7 +1556,6 @@ function directPassageAnswer(question: string, passages: Array<{ source?: string
     const tokens = retrieve.tokenize(sentence.toLowerCase()) as string[];
     let score = tokens.filter((token: string) => asked.has(token)).length;
     if (!QUANTITY_QUESTION_RE.test(question) && /\d/.test(sentence)) score -= 1;
-    log.info("answer", `direct_candidate score=${score} heading=${JSON.stringify(String(passage.heading || "").slice(0, 40))} sentence=${JSON.stringify(sentence.slice(0, 90))}`);
     if (!best || score > best.score) best = { source: passage.source || null, answer: sentence, score };
   }
   if (best) return { source: best.source, answer: best.answer, direct: true };
@@ -1912,7 +1902,6 @@ async function answerOrChat(
         // threw, the error was swallowed, and the refusal shipped. Use this module's retrieval.
         const plain = await evidenceForQuestion(retrievalQuery(question), question, programId, prog, channel, false);
         const more = (plain && plain.passages) || [];
-        log.info("answer", `plain_retrieval passages=${more.length} question="${question}"`);
         // directPassageAnswer reads the top three passages, which is right for a first pass
         // and too narrow for a retry whose whole point is that the first pass missed.
         const wide = more.slice(0, 10);
