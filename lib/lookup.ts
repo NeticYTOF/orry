@@ -1979,10 +1979,7 @@ async function answerOrChat(
       isFurniture(result.answer) ||
       (moneyQuestion && missingTheFact(question, result.answer)))
   ) {
-    log.info(
-      "answer",
-      `answer still unusable after the passage tier question="${question}" answer="${String(result.answer || "").slice(0, 160)}" furniture=${isFurniture(result.answer)} pointer=${!wantsPointerHere && isBarePointer(result.answer)} time=${timeQuestionUnanswered(question, result.answer)} money=${moneyQuestion && missingTheFact(question, result.answer)}`,
-    );
+    log.info("answer", `answer still unusable after the passage tier question="${question}"`);
     result = { source: null, answer: "", unclear: true };
   }
   if (result?.unclear && !result.silent) result.suggestedSource = likelySource(passages, prog);
