@@ -1193,8 +1193,18 @@ function bestSentenceFor(text: string, question: string) {
   // "Give credit where the work appears." overlaps the question and answers nothing. When
   // the passage has a full sentence to offer, prefer one of those; short fragments are a
   // fallback, not a first choice.
-  const substantive = sentences.filter((sentence) => sentence.length >= 60);
-  const pool = substantive.length ? substantive : sentences;
+  // "Buy gear for your next build." is a tagline: it is short, has no number, and makes no
+  // claim about what you can do. A full sentence, a number, or a you-can/you-earn clause is
+  // what makes a candidate worth answering with. If none of the passage qualifies, the
+  // passage tier has nothing to say and says nothing.
+  const substantive = sentences.filter(
+    (sentence) =>
+      sentence.length >= 60 ||
+      /\d/.test(sentence) ||
+      /\b(?:you|your)\b[^.!?]{0,60}\b(?:can|could|earn|earns|earned|get|gets|need|needs|must|should|will|are|is)\b/i.test(sentence),
+  );
+  if (!substantive.length) return "";
+  const pool = substantive;
   const distinctive = distinctiveTokens(question);
   let best = "";
   let bestScore = -1;
