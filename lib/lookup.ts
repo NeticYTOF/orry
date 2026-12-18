@@ -342,7 +342,9 @@ async function evidenceForQuestion(
   // well the expansion never runs, so the answering passage was never retrieved and a model
   // hiccup turned into a refusal. Merge in the docs-words pass, deterministically.
   const docsWords = retrievalQuery(question, "", prog);
-  if (docsWords && docsWords !== query) {
+  // Compare against the plain question, not against the query: the caller already built that
+  // query with the same expansion, so comparing to it meant this pass never ran at all.
+  if (docsWords && docsWords !== question) {
     // A separate pass, not one longer query: getEvidenceContext searches each query on its
     // own and merges, so the docs' own words ("resubmit", "returned for fixes") can add the
     // answering passage without diluting the plain question's score.
