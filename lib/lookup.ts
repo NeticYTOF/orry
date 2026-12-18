@@ -1586,6 +1586,37 @@ function tokensOverlap(a: string, b: string) {
 // Second tier: the sentence across the top passages that covers the question best, with
 // a hard floor on coverage, and a number in the sentence when the question asks for a
 // quantity. Verbatim from the corpus, and it still goes through the grounding boundary.
+// Used only when a refusal would otherwise ship. bodyMatchAnswer needs half the question's
+// words in the sentence, and the sentence that answers "what happens if my project gets
+// rejected?" shares none of them ("if we return a submission for fixes..."). Score against
+// the query we searched with, which carries the docs' own words, and require a full sentence
+// with real overlap so an unrelated line from the right page cannot win.
+function bestRefusalSentence(question: string, passages: Array<{ source?: string; heading?: string | null; text?: string }>): AnswerResult | null {
+  const asked = new Set(retrieve.tokenize(retrievalQuery(question, "")));
+  if (!asked.size) return null;
+  let best: { sentence: string; source: string | null; covered: number } | null = null;
+  for (const passage of passages) {
+    const body = String(passage.text || "")
+      .split("\n")
+      .filter((line) => !line.trim().startsWith("#"))
+      .join(" ")
+      .trim();
+    for (const raw of body.split(/(?<=[.!?])\s+/)) {
+      const sentence = raw.trim();
+      if (sentence.split(/\s+/).length < 8 || !/[.!?]$/.test(sentence)) continue;
+      if (sentence.length > 400 || NAV_JUNK_RE.test(sentence) || isFurniture(sentence)) continue;
+      if (!isSubstantive(sentence) || /\?\s*$/.test(sentence)) continue;
+      const tokens = retrieve.tokenize(sentence.toLowerCase()) as string[];
+      const covered = [...asked].filter((word: string) => tokens.some((token: string) => tokensOverlap(token, word))).length;
+      if (covered < 2) continue;
+      if (!best || covered > best.covered || (covered === best.covered && sentence.length > best.sentence.length)) {
+        best = { sentence, source: passage.source || null, covered };
+      }
+    }
+  }
+  return best ? { source: best.source, answer: best.sentence, direct: true } : null;
+}
+
 function bodyMatchAnswer(question: string, passages: Array<{ source?: string; heading?: string | null; text?: string }>): AnswerResult | null {
   const asked = questionTokens(question);
   if (asked.length < 2) return null;
@@ -1861,7 +1892,7 @@ async function answerOrChat(
     // exactly what is missing ("no heading match"). A refusal is the moment to search the
     // passage bodies, which is where the resubmission sentence actually lives.
     if (!grounded && passages.length) {
-      const byBody = bodyMatchAnswer(question, passages);
+      const byBody = bestRefusalSentence(question, passages) || bodyMatchAnswer(question, passages);
       grounded = byBody ? applyGroundingBoundary(byBody, prog, question, corpus) : null;
       if (grounded) log.info("answer", `refusal_replaced_by_body_match question="${question}"`);
     }
