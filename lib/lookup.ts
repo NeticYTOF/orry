@@ -1087,8 +1087,13 @@ async function lookupAnswer(
   const enumerationMiss = Boolean(
     result?.answer && enumeratingQuestion(question) && missesEnumeration(result.answer, passages),
   );
+  // For "what are the four tracks?" the model adds nothing: the answer is a list that
+  // either is in the docs or is not. Asking the model first and then checking its reply
+  // left a hole, because a run whose retrieval missed the list cached a confident
+  // non-answer. So an enumeration goes straight to the passage tier.
+  const enumerationOnly = enumeratingQuestion(question) && Boolean(directPassageAnswer(question, passages));
   const why = hedged ? "a hedged reply" : enumerationMiss ? "a reply that names none of the items" : "no reply";
-  if ((emptyReply || hedged || enumerationMiss) && passages.length) {
+  if ((enumerationOnly || emptyReply || hedged || enumerationMiss) && passages.length) {
     const direct = directPassageAnswer(question, passages);
     if (direct) {
       const grounded = applyGroundingBoundary(direct, prog, question, corpus);
@@ -1399,8 +1404,13 @@ async function answerOrChat(
   const enumerationMiss = Boolean(
     result?.answer && enumeratingQuestion(question) && missesEnumeration(result.answer, passages),
   );
+  // For "what are the four tracks?" the model adds nothing: the answer is a list that
+  // either is in the docs or is not. Asking the model first and then checking its reply
+  // left a hole, because a run whose retrieval missed the list cached a confident
+  // non-answer. So an enumeration goes straight to the passage tier.
+  const enumerationOnly = enumeratingQuestion(question) && Boolean(directPassageAnswer(question, passages));
   const why = hedged ? "a hedged reply" : enumerationMiss ? "a reply that names none of the items" : "no reply";
-  if ((emptyReply || hedged || enumerationMiss) && passages.length) {
+  if ((enumerationOnly || emptyReply || hedged || enumerationMiss) && passages.length) {
     const direct = directPassageAnswer(question, passages);
     if (direct) {
       const grounded = applyGroundingBoundary(direct, prog, question, corpus);
@@ -1434,7 +1444,7 @@ async function answerOrChat(
     !contextPrompt &&
     !previousQuestion &&
     !result.citationEvidence &&
-    !(enumeratingQuestion(question) && missesEnumeration(String(result.answer || ""), passages));
+    !(enumeratingQuestion(question) && !enumerationOnly);
   if (cacheable) cache.put(question, result, cacheScope(prog));
   return result;
 }
