@@ -192,3 +192,10 @@ holds channel ids. `autosync` polls every 120s and fast-forwards merged PRs;
 it never pushes and refuses on clashing local edits. VPS deploy = clone +
 copy `config/programs.json` + provider `.env` values. Bot dies if this
 machine sleeps.
+
+## Where work happens (standing rule from Aarav, 2026-12-18)
+
+1. All editing, committing and pushing happens on his laptop.
+2. Deploy over ssh from his laptop to wherever orry runs.
+3. The sramc container hosts orry and only orry. No other project, no scratch service, no test harness that outlives its purpose.
+4. If the laptop is off and the loop has to keep moving, the container can hold the deployed app, but no new work happens there and nothing is left behind on it.
