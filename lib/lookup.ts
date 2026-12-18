@@ -1094,6 +1094,7 @@ async function lookupAnswer(
   const wantsPointer = /\bwhere\b|\blink\b|\bdocs?\b|\bread about\b|\bpage\b/i.test(question);
   const pointerOnly = Boolean(result?.answer && !wantsPointer && isBarePointer(result.answer));
   const factMiss = Boolean(result?.answer && missingTheFact(question, result.answer));
+  const timeMiss = Boolean(result?.answer && timeQuestionUnanswered(question, result.answer));
   // For "what are the four tracks?" the model adds nothing: the answer is a list that
   // either is in the docs or is not. Asking the model first and then checking its reply
   // left a hole, because a run whose retrieval missed the list cached a confident
@@ -1107,8 +1108,10 @@ async function lookupAnswer(
         ? "a reply that only pointed at a page"
         : factMiss
           ? "a reply without the fact that was asked for"
-          : "no reply";
-  if ((enumerationOnly || emptyReply || hedged || enumerationMiss || pointerOnly || factMiss) && passages.length) {
+          : timeMiss
+            ? "a reply that never said when"
+            : "no reply";
+  if ((enumerationOnly || emptyReply || hedged || enumerationMiss || pointerOnly || factMiss || timeMiss) && passages.length) {
     const direct = enumeratingQuestion(question)
       ? enumerationAnswer(question, passages)
       : directPassageAnswer(question, passages);
@@ -1175,6 +1178,17 @@ function isSubstantive(sentence: string) {
   return /\b(?:you|your)\b[^.!?]{0,60}\b(?:can|could|earn|earns|earned|get|gets|need|needs|must|should|will|are|is)\b/i.test(
     said,
   );
+}
+
+// "When is the next review?" answered with "Once it passes review, we'll award Ore..." is
+// true and does not answer the question. A time question needs a time in the answer.
+const TIME_QUESTION_RE = /\bwhen\b|\bhow long\b|\bwhat (?:date|time|day)\b|\bdeadline\b|\bhow soon\b/i;
+const TIME_ANSWER_RE =
+  /\b\d|\b(?:day|days|week|weeks|month|months|year|years|today|tomorrow|tonight|soon|later|after|before|within|deadline|date|tba|as soon as|not yet|no fixed|no set|isn'?t set|hasn'?t been set)\b/i;
+
+function timeQuestionUnanswered(question: string, answer: string) {
+  if (!TIME_QUESTION_RE.test(String(question || ""))) return false;
+  return !TIME_ANSWER_RE.test(String(answer || ""));
 }
 
 // The words that make a question specific: long enough not to match by accident.
@@ -1587,6 +1601,7 @@ async function answerOrChat(
   const wantsPointer = /\bwhere\b|\blink\b|\bdocs?\b|\bread about\b|\bpage\b/i.test(question);
   const pointerOnly = Boolean(result?.answer && !wantsPointer && isBarePointer(result.answer));
   const factMiss = Boolean(result?.answer && missingTheFact(question, result.answer));
+  const timeMiss = Boolean(result?.answer && timeQuestionUnanswered(question, result.answer));
   // For "what are the four tracks?" the model adds nothing: the answer is a list that
   // either is in the docs or is not. Asking the model first and then checking its reply
   // left a hole, because a run whose retrieval missed the list cached a confident
@@ -1600,8 +1615,10 @@ async function answerOrChat(
         ? "a reply that only pointed at a page"
         : factMiss
           ? "a reply without the fact that was asked for"
-          : "no reply";
-  if ((enumerationOnly || emptyReply || hedged || enumerationMiss || pointerOnly || factMiss) && passages.length) {
+          : timeMiss
+            ? "a reply that never said when"
+            : "no reply";
+  if ((enumerationOnly || emptyReply || hedged || enumerationMiss || pointerOnly || factMiss || timeMiss) && passages.length) {
     const direct = enumeratingQuestion(question)
       ? enumerationAnswer(question, passages)
       : directPassageAnswer(question, passages);
