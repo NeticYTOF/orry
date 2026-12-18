@@ -1294,6 +1294,18 @@ function wrongCorpus(source: string, question: string) {
   return !/\b(?:orry|you|your|yourself)\b/i.test(question);
 }
 
+// A sentence that only restates the question is not the answer to it. The docs carry the
+// heading inside the body text, so the question itself ("What if I get stuck?") can rank as
+// the best sentence, and a question-shaped line then fails the clarifying-question check and
+// turns a real answer into a refusal. An answer has to say something the question did not.
+function restatesQuestion(question: string, sentence: string) {
+  const asked = questionTokens(question);
+  const said = questionTokens(sentence);
+  if (!said.length) return true;
+  if (/\?\s*$/.test(sentence.trim())) return true;
+  return said.every((token: string) => asked.includes(token));
+}
+
 function bestSentenceFor(text: string, question: string) {
   const body = String(text || "")
     .split("\n")
@@ -1304,7 +1316,13 @@ function bestSentenceFor(text: string, question: string) {
   const sentences = body
     .split(/(?<=[.!?])\s+/)
     .map((sentence) => sentence.trim())
-    .filter((sentence) => Boolean(sentence) && !NAV_JUNK_RE.test(sentence) && !isFurniture(sentence));
+    .filter(
+      (sentence) =>
+        Boolean(sentence) &&
+        !NAV_JUNK_RE.test(sentence) &&
+        !isFurniture(sentence) &&
+        !restatesQuestion(question, sentence),
+    );
   if (!sentences.length) return "";
   const asked = new Set(questionTokens(question));
   // "Give credit where the work appears." overlaps the question and answers nothing. When
