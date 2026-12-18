@@ -1165,6 +1165,18 @@ function headingCoversQuestion(heading: string, question: string) {
   return hits / asked.length >= 0.75;
 }
 
+// A sentence worth answering with: a full one, or a short one that states a number or
+// something you can do. "Buy gear for your next build." is a tagline and answers nothing.
+function isSubstantive(sentence: string) {
+  const said = String(sentence || "").trim();
+  if (!said) return false;
+  if (said.length >= 60) return true;
+  if (/\d/.test(said)) return true;
+  return /\b(?:you|your)\b[^.!?]{0,60}\b(?:can|could|earn|earns|earned|get|gets|need|needs|must|should|will|are|is)\b/i.test(
+    said,
+  );
+}
+
 // The words that make a question specific: long enough not to match by accident.
 function distinctiveTokens(question: string) {
   return questionTokens(question).filter((token: string) => token.length >= 5);
@@ -1197,12 +1209,7 @@ function bestSentenceFor(text: string, question: string) {
   // claim about what you can do. A full sentence, a number, or a you-can/you-earn clause is
   // what makes a candidate worth answering with. If none of the passage qualifies, the
   // passage tier has nothing to say and says nothing.
-  const substantive = sentences.filter(
-    (sentence) =>
-      sentence.length >= 60 ||
-      /\d/.test(sentence) ||
-      /\b(?:you|your)\b[^.!?]{0,60}\b(?:can|could|earn|earns|earned|get|gets|need|needs|must|should|will|are|is)\b/i.test(sentence),
-  );
+  const substantive = sentences.filter(isSubstantive);
   if (!substantive.length) return "";
   const pool = substantive;
   const distinctive = distinctiveTokens(question);
@@ -1439,6 +1446,7 @@ function bodyMatchAnswer(question: string, passages: Array<{ source?: string; he
     for (const raw of body.split(/(?<=[.!?])\s+/)) {
       const sentence = raw.trim();
       if (sentence.length < 20 || sentence.length > 400) continue;
+      if (!isSubstantive(sentence)) continue;
       // A chunk on a Q/A page starts with the page's own question. That is not an
       // answer, and answering with it is worse than the hedge it replaced.
       if (/\?\s*$/.test(sentence) || /^Q:/.test(sentence)) continue;
