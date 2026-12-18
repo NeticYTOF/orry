@@ -276,6 +276,55 @@ function evidencePrompt(passages: Array<{ id: string; source: string; heading?: 
     .join("\n\n");
 }
 
+function normalizeForExpansion(question: string) {
+  return String(question || "")
+    .toLowerCase()
+    .replace(/<@[A-Z0-9]+(?:\|[^>]+)?>/gi, " ")
+    .replace(/[^a-z0-9 ]+/g, " ")
+    .replace(/\b(?:orry|please|hey|hi|hello|so|um|uh|like|just|actually|the|a|an)\b/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function editDistance(a: string, b: string) {
+  if (Math.abs(a.length - b.length) > 2) return 3;
+  const prev: number[] = new Array(b.length + 1).fill(0).map((_, i) => i);
+  for (let i = 1; i <= a.length; i += 1) {
+    let last = prev[0];
+    prev[0] = i;
+    for (let j = 1; j <= b.length; j += 1) {
+      const temp = prev[j];
+      prev[j] = Math.min(prev[j] + 1, prev[j - 1] + 1, last + (a[i - 1] === b[j - 1] ? 0 : 1));
+      last = temp;
+    }
+  }
+  return prev[b.length];
+}
+
+// One expansion per normalised question. A typo ("waht are the four traks") reuses the entry
+// written for the clean spelling, so the two do not drift apart.
+async function stableExpansions(question: string, prog: ProgramLike | string | null, channel: string | null) {
+  const key = normalizeForExpansion(question);
+  if (!key) return answer.expandSearchQueries(question, prog, channel);
+  try {
+    db.handle().exec("CREATE TABLE IF NOT EXISTS expansion_cache (norm_key TEXT PRIMARY KEY, queries TEXT NOT NULL, created_at INTEGER NOT NULL)");
+    const rows = db.handle().query("SELECT norm_key, queries FROM expansion_cache").all() as Array<{ norm_key: string; queries: string }>;
+    const exact = rows.find((row) => row.norm_key === key);
+    const near = exact || rows.find((row) => editDistance(row.norm_key, key) <= 2);
+    if (near) {
+      log.info("answer", `expansion_cache hit key="${near.norm_key}"`);
+      return JSON.parse(near.queries) as string[];
+    }
+    const fresh = await answer.expandSearchQueries(question, prog, channel);
+    db.handle().query("INSERT OR REPLACE INTO expansion_cache (norm_key, queries, created_at) VALUES (?, ?, ?)").run(key, JSON.stringify(fresh), Date.now());
+    log.info("answer", `expansion_cache write key="${key}"`);
+    return fresh;
+  } catch (error) {
+    log.info("answer", `expansion_cache failed ${String(error).slice(0, 80)}`);
+    return answer.expandSearchQueries(question, prog, channel);
+  }
+}
+
 async function evidenceForQuestion(
   query: string,
   question: string,
@@ -290,7 +339,10 @@ async function evidenceForQuestion(
   });
   if (!semanticFallback || !initial.weakMatch) return initial;
 
-  const queries = await answer.expandSearchQueries(question, prog, channel);
+  // A model-written expansion is not repeatable, so the same question retrieved a different
+  // passage set on every run and everything downstream inherited that. The expansion is now
+  // computed once per normalised question and reused, in its own table, with no expiry.
+  const queries = await stableExpansions(question, prog, channel);
   const plain = () => knowledge.getEvidenceContext(query, programId, { semanticFallback: true, matchQuestion: question });
   if (!queries.length) return plain();
   const expanded = knowledge.getEvidenceContext(query, programId, {
