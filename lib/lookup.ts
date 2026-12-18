@@ -1782,8 +1782,9 @@ async function answerOrChat(
       try {
         // lib/lookup.ts has no knowledge import: the first version of this called one and
         // threw, the error was swallowed, and the refusal shipped. Use this module's retrieval.
-        const plain = await evidenceForQuestion(question, question, programId, prog, channel, false);
+        const plain = await evidenceForQuestion(retrievalQuery(question), question, programId, prog, channel, false);
         const more = (plain && plain.passages) || [];
+        log.info("answer", `plain_retrieval passages=${more.length} question="${question}"`);
         const retry = more.length
           ? enumeratingQuestion(question)
             ? enumerationAnswer(question, more)
