@@ -42,6 +42,15 @@ function isIdentityQuestion(text: string) {
   return false;
 }
 
+// Words that carry no subject, so a heading cannot be said to name a question on them alone.
+const STOPWORDS = new Set(
+  ("a an the is are was were be been being do does did doing have has had having i me my we our you your u ur it its this that these those of in on at to for with about as by from what whats which who whom whose when where why how can could should would will shall may might must and or but if then than so not no yes just also btw hey hi hello ok okay please pls there here they them he she his her get got going go want wanna need know tell show give us").split(
+    " ",
+  ),
+);
+// The program's own name never distinguishes one of its questions from another.
+const PROGRAM_ALIASES = new Set(["loadout", "orry", "load", "out", "netic"]);
+
 // Imperative requests ("give me a recipe"). Counted as question-shaped, or the
 // recipe case that motivated the shape test has neither a question mark nor a
 // question word and stays silent.
@@ -611,8 +620,34 @@ async function classify(options: ClassifyOptions) {
           ? (options.program as { id?: string }).id || null
           : (options.program as string | null) || null;
       const probe = knowledge.getEvidenceContext(options.message, programId);
-      if (probe && probe.passages && probe.passages.length > 0 && !probe.weakMatch) {
-        return { engage: true, intent: "support_question", error: null, source: "retrieval_question" };
+      // The bar is the passage heading, not the retrieval score: a verbatim docs heading
+      // scores weakly against the question words left after the stopwords, and that weak
+      // score is what kept this case silent. So the heading has to name the question:
+      // every content word of the question appears in it. Banter names no heading, so the
+      // term list keeps its say on anything the docs do not answer.
+      const contentWords = (text: string) =>
+        [
+          ...new Set(
+            String(text || "")
+              .toLowerCase()
+              .replace(/https?:\/\/\S+/g, " ")
+              .replace(/<@[^>]+>/g, " ")
+              .replace(/[^a-z0-9\s']/g, " ")
+              .split(/\s+/)
+              .filter((word) => word.length > 1 && !STOPWORDS.has(word) && !PROGRAM_ALIASES.has(word)),
+          ),
+        ];
+      const asked = contentWords(options.message);
+      const headingNames = (heading: string) => {
+        const words = new Set(contentWords(heading));
+        return asked.length > 0 && asked.every((word) => words.has(word));
+      };
+      if (probe && probe.passages && probe.passages.length > 0) {
+        const named = probe.passages.some((passage: { heading?: string }) => headingNames(passage.heading || ""));
+        if (named) {
+          log.debug("engagement", "retrieval gate: a passage heading names the question");
+          return { engage: true, intent: "support_question", error: null, source: "retrieval_question" };
+        }
       }
     } catch (error: unknown) {
       log.debug("engagement", `retrieval gate failed: ${error instanceof Error ? error.message : String(error)}`);
