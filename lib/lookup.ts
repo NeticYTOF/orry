@@ -337,6 +337,23 @@ async function evidenceForQuestion(
     semanticFallback: false,
     matchQuestion: question,
   });
+  // The docs answer a rejection in their own words ("if we return a submission for fixes"),
+  // and those words are only added by retrievalQuery. When the plain question already matches
+  // well the expansion never runs, so the answering passage was never retrieved and a model
+  // hiccup turned into a refusal. Merge in the docs-words pass, deterministically.
+  const docsWords = retrievalQuery(question, "", prog);
+  if (docsWords && docsWords !== query) {
+    const merged = knowledge.getEvidenceContext(docsWords, programId, { semanticFallback: false, matchQuestion: question });
+    const seenIds = new Set(initial.passages.map((passage: any) => passage.id));
+    const extra = (merged.passages || []).filter((passage: any) => !seenIds.has(passage.id));
+    if (extra.length) {
+      initial.passages = [...initial.passages, ...extra];
+      initial.context = initial.passages
+        .map((passage: any) => `### ${passage.source} [${passage.id}]${passage.heading ? ` — ${passage.heading}` : ""}\n${passage.text}`)
+        .join("\n\n");
+      log.info("answer", `docs_words_added=${extra.length} question="${question}"`);
+    }
+  }
   // Temporary: is the corpus itself moving between two identical asks? If this number is the
   // same every run, the variance is downstream of retrieval and the search should go there.
   try {
