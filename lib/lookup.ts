@@ -2074,6 +2074,7 @@ function knownAnswer({ question, contextPrompt, mode, program: prog = null, skip
 
 export = {
   idOf,
+  bestSentenceFor,
   cacheHit,
   dateFallback,
   retrievalQuery,
