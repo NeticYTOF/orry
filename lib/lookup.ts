@@ -1206,7 +1206,7 @@ async function lookupAnswer(
       ? enumerationAnswer(question, passages)
       : directPassageAnswer(question, passages);
     if (direct) {
-      const grounded = applyGroundingBoundary(direct, prog, question, corpus);
+      const grounded = applyGroundingBoundary(withPassageCitations(direct, passages, prog), prog, question, corpus);
       if (grounded) {
         log.info("answer", `direct_passage_answer replaced ${why} source=${direct.source || "NONE"} question="${question}"`);
         result = grounded;
@@ -1216,7 +1216,7 @@ async function lookupAnswer(
     } else {
       const body = bodyMatchAnswer(question, passages);
       if (body) {
-        const grounded = applyGroundingBoundary(body, prog, question, corpus);
+        const grounded = applyGroundingBoundary(withPassageCitations(body, passages, prog), prog, question, corpus);
         if (grounded) {
           log.info("answer", `body_match replaced ${hedged ? "a hedged reply" : "no reply"} source=${body.source || "NONE"} question="${question}"`);
           result = grounded;
@@ -1527,6 +1527,28 @@ function enumerationAnswer(question: string, passages: Array<{ source?: string; 
   return { source: best.source, answer, direct: true };
 }
 
+// A sentence taken from a retrieved passage is grounded by that passage, but only if the
+// citation travels with it: without the citation the grounding check calls the sentence
+// unsupported and the refusal ships instead of the sentence the docs contain. That is how a
+// hedge kept winning on questions the docs answer in one line. Attach the evidence the
+// answer was drawn from, so the passage tier can answer on its own.
+function withPassageCitations<T extends AnswerResult | null>(
+  result: T,
+  passages: Array<{ id?: string; source?: string; heading?: string; text?: string; programId?: string | null }>,
+  prog: ProgramLike | string | null,
+): T {
+  if (!result) return result;
+  const evidence = (passages || [])
+    .filter((passage) => passage && passage.id && passage.source)
+    .map((passage) => ({ ...passage, programId: passage.programId || idOf(prog) }));
+  if (!evidence.length) return result;
+  return {
+    ...result,
+    passageCitations: evidence.map((passage) => passage.id),
+    citationEvidence: evidence,
+  } as T;
+}
+
 function directPassageAnswer(question: string, passages: Array<{ source?: string; heading?: string | null; text?: string }>): AnswerResult | null {
   const enumerating = enumeratingQuestion(question);
   // An enumeration is a list somewhere in the retrieved set, not necessarily in the top
@@ -1816,7 +1838,7 @@ async function answerOrChat(
       ? enumerationAnswer(question, passages)
       : directPassageAnswer(question, passages);
     if (direct) {
-      const grounded = applyGroundingBoundary(direct, prog, question, corpus);
+      const grounded = applyGroundingBoundary(withPassageCitations(direct, passages, prog), prog, question, corpus);
       if (grounded) {
         log.info("answer", `direct_passage_answer replaced ${why} source=${direct.source || "NONE"} question="${question}"`);
         result = grounded;
@@ -1826,7 +1848,7 @@ async function answerOrChat(
     } else {
       const body = bodyMatchAnswer(question, passages);
       if (body) {
-        const grounded = applyGroundingBoundary(body, prog, question, corpus);
+        const grounded = applyGroundingBoundary(withPassageCitations(body, passages, prog), prog, question, corpus);
         if (grounded) {
           log.info("answer", `body_match replaced ${hedged ? "a hedged reply" : "no reply"} source=${body.source || "NONE"} question="${question}"`);
           result = grounded;
