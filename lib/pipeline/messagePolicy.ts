@@ -30,6 +30,8 @@ interface PlanOptions {
 type MessageKind = "program" | "general";
 type FinalAction = "reply" | "reply_chat" | "uncertain" | "silence_ambient" | "silence";
 interface FinalActionOptions {
+  // Whether the message asks about the program at all: a refusal only makes sense if it does.
+  topical?: boolean;
   role: ChannelRole;
   settings?: EngagementSettings | null;
   addressed?: boolean;
@@ -128,6 +130,7 @@ function finalAction({
   unclear = false,
   noEscalate = false,
   requireGrounded = false,
+  topical = true,
 }: FinalActionOptions): FinalAction {
   if (grounded) return "reply";
   if (noEscalate && !addressed) return "silence";
@@ -140,7 +143,12 @@ function finalAction({
 
   const s = settings || {};
   if (talk) return "reply_chat";
-  if (addressed) return "uncertain";
+  // A refusal is an answer about the program: "I can't confirm that" only makes sense when
+  // the message was asking about the program in the first place. An addressed question that
+  // names nothing of the program's ("can you write me a python script?") got its retrieval
+  // attempt, retrieval came back empty, and then a refusal shipped on it - which is the
+  // offtopic rule failing about three runs in five. Silence is the right outcome there.
+  if (addressed) return topical ? "uncertain" : "silence";
   // A program question the corpus cannot answer, asked in a busy main channel
   // nobody addressed the bot in. It stays quiet and Orry adds no reaction; the
   // only choice the setting offers is that quiet, or the public "not confirmed

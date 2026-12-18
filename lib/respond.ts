@@ -1136,6 +1136,7 @@ async function respond({
     kind,
     grounded,
     hasAnswer: Boolean(result?.answer),
+    topical: engagement.looksTopical(question, prog, { role, error: null }),
     unclear: cannotTell,
     noEscalate: plan.noEscalate === true,
     requireGrounded: Boolean(requireGrounded),
