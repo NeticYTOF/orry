@@ -1688,10 +1688,19 @@ async function answerOrChat(
     result = { source: null, answer: "", unclear: true };
     log.info("answer", `empty_reply became uncertainty question="${question}"`);
   }
-  // A when-question that still has no time in it is not answered by repeating a sentence
-  // that mentions the word review. Say it cannot be confirmed instead.
-  if (result?.answer && timeQuestionUnanswered(question, result.answer)) {
-    log.info("answer", `time_question unanswered question="${question}"`);
+  // The passage tier can hand back something just as useless as what it replaced: a bare
+  // link for "what happens if my project gets rejected?", or the same rate sentence for a
+  // money question. If the answer still fails the same tests, say it cannot be confirmed
+  // rather than shipping it.
+  const wantsPointerHere = /\bwhere\b|\blink\b|\bdocs?\b|\bread about\b|\bpage\b/i.test(question);
+  const moneyQuestion = /\b(?:usd|dollars?|money|cash|paypal|real currency|exchange rate)\b/i.test(question);
+  if (
+    result?.answer &&
+    (timeQuestionUnanswered(question, result.answer) ||
+      (!wantsPointerHere && isBarePointer(result.answer)) ||
+      (moneyQuestion && missingTheFact(question, result.answer)))
+  ) {
+    log.info("answer", `answer still unusable after the passage tier question="${question}"`);
     result = { source: null, answer: "", unclear: true };
   }
   if (result?.unclear && !result.silent) result.suggestedSource = likelySource(passages, prog);
