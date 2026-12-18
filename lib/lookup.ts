@@ -1452,6 +1452,11 @@ function directPassageAnswer(question: string, passages: Array<{ source?: string
   // An enumeration is a list somewhere in the retrieved set, not necessarily in the top
   // three: the row that names the items can rank below prose that repeats the noun.
   const scope = enumerating ? passages : passages.slice(0, 3);
+  // The first passage whose heading fits is not the best one: "Ore to spend" and "Spend
+  // your Ore" both fit "what can i spend ore on?", and the first answers a different
+  // question. Score every candidate and take the best.
+  const asked = new Set(questionTokens(question));
+  let best: { source: string | null; answer: string; score: number } | null = null;
   for (const passage of scope) {
     if (wrongCorpus(passage.source || "", question)) continue;
     if (!headingCoversQuestion(passage.heading || "", question)) continue;
@@ -1468,8 +1473,12 @@ function directPassageAnswer(question: string, passages: Array<{ source?: string
     }
     const sentence = bestSentenceFor(passage.text || "", question);
     if (!sentence) continue;
-    return { source: passage.source || null, answer: sentence, direct: true };
+    const tokens = retrieve.tokenize(sentence.toLowerCase()) as string[];
+    let score = tokens.filter((token: string) => asked.has(token)).length;
+    if (!QUANTITY_QUESTION_RE.test(question) && /\d/.test(sentence)) score -= 1;
+    if (!best || score > best.score) best = { source: passage.source || null, answer: sentence, score };
   }
+  if (best) return { source: best.source, answer: best.answer, direct: true };
   return null;
 }
 
