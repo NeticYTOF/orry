@@ -343,7 +343,14 @@ async function evidenceForQuestion(
   // hiccup turned into a refusal. Merge in the docs-words pass, deterministically.
   const docsWords = retrievalQuery(question, "", prog);
   if (docsWords && docsWords !== query) {
-    const merged = knowledge.getEvidenceContext(docsWords, programId, { semanticFallback: false, matchQuestion: question });
+    // A separate pass, not one longer query: getEvidenceContext searches each query on its
+    // own and merges, so the docs' own words ("resubmit", "returned for fixes") can add the
+    // answering passage without diluting the plain question's score.
+    const merged = knowledge.getEvidenceContext(query, programId, {
+      semanticFallback: false,
+      additionalQueries: [docsWords],
+      matchQuestion: question,
+    });
     const seenIds = new Set(initial.passages.map((passage: any) => passage.id));
     const extra = (merged.passages || []).filter((passage: any) => !seenIds.has(passage.id));
     if (extra.length) {
