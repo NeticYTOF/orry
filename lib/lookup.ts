@@ -1325,7 +1325,10 @@ function bestSentenceFor(text: string, question: string) {
         Boolean(sentence) &&
         !NAV_JUNK_RE.test(sentence) &&
         !isFurniture(sentence) &&
-        !restatesQuestion(question, sentence),
+        !restatesQuestion(question, sentence) &&
+        // Symbol soup ("&&$%xi!!;& &xxi& &%%i") survived the furniture and navigation
+        // filters and was offered as an answer. A sentence has letters in it.
+        (sentence.match(/[a-z]/gi) || []).length / sentence.length >= 0.6,
     );
   if (!sentences.length) return "";
   const asked = new Set(questionTokens(question));
@@ -1353,8 +1356,18 @@ function bestSentenceFor(text: string, question: string) {
     // ("Approved hours times 10 Ore") is answering something else. On a tie, the sentence
     // without a number wins.
     const preferPlain = !QUANTITY_QUESTION_RE.test(question) && best !== "" && /\d/.test(best) && !/\d/.test(sentence);
-    if (score > bestScore || (score === bestScore && preferPlain)) {
-      bestScore = score;
+    // A yes/no question is answered by a sentence that answers it: "No, you spend Ore on gear
+    // and Track XP stays in the track you shipped in" beats a sentence that merely repeats the
+    // nouns of the question ("Research Mode explains how to submit an experiment"), and the old
+    // ranking could not tell them apart because both match the question's words.
+    const answersYesNo =
+      YES_NO_QUESTION_RE.test(question) &&
+      /^(?:yes|no|nope|never|not|it|it's|there|you|you'll|we|we've|they|this|that|loadout|the program)\b/i.test(
+        sentence,
+      );
+    const scored = score + (answersYesNo ? 2 : 0);
+    if (scored > bestScore || (scored === bestScore && preferPlain)) {
+      bestScore = scored;
       best = sentence;
     }
   }
