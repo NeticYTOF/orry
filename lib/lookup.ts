@@ -1426,8 +1426,16 @@ async function answerOrChat(
     }
   }
   if (result?.unclear && !result.silent) result.suggestedSource = likelySource(passages, prog);
-  if (result?.source && !contextPrompt && !previousQuestion && !result.citationEvidence)
-    cache.put(question, result, cacheScope(prog));
+  // Never cache an answer the guard above would have replaced. A cached miss is served
+  // from the top of answerOrChat on every later run, before the passage tier can look
+  // at it, so one bad model answer would otherwise be permanent.
+  const cacheable =
+    result?.source &&
+    !contextPrompt &&
+    !previousQuestion &&
+    !result.citationEvidence &&
+    !(enumeratingQuestion(question) && missesEnumeration(String(result.answer || ""), passages));
+  if (cacheable) cache.put(question, result, cacheScope(prog));
   return result;
 }
 
