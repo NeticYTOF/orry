@@ -1252,12 +1252,17 @@ function enumerationAnswer(question: string, passages: Array<{ source?: string; 
   let best: { text: string; source: string | null; score: number } | null = null;
   for (const passage of passages) {
     const rows = enumerationRows(passage.text || "");
-    const candidate = enumerationSentence(passage.text || "") || (rows.length >= 3 ? rows.join(" ") : "");
+    const listed = enumerationSentence(passage.text || "");
+    const candidate = listed || (rows.length >= 3 ? rows.join(" ") : "");
     if (!candidate) continue;
+    // It has to be a list, not a phrase that happens to repeat the noun: "one project,
+    // one track" covers half the question and names nothing.
+    const commas = (candidate.match(/,/g) || []).length;
+    if (listed && commas < 2) continue;
     const tokens = retrieve.tokenize(candidate.toLowerCase()) as string[];
     const covered = asked.filter((token: string) => tokens.some((t: string) => tokensOverlap(t, token))).length;
     const score = covered / asked.length;
-    if (score < 0.5) continue;
+    if (score < 0.66) continue;
     if (!best || score > best.score) best = { text: candidate, source: passage.source || null, score };
   }
   if (!best) return null;
