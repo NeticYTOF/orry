@@ -1017,6 +1017,10 @@ function retrievalQuery(question: string, contextPrompt = "", prog: ProgramLike 
   }
   // "How many tracks are there?" is answered by the sentence that lists them, and asking
   // for a count does not retrieve that sentence. Ask the way the docs list.
+  // The docs never say "spend ore on": they say what you can buy with it.
+  if (/\bspend\b[^?]{0,24}\bore\b|\bore\b[^?]{0,24}\bspend\b/i.test(q)) {
+    q = `${q} buy gear prizes shop`;
+  }
   const howMany = q.match(/\bhow many\s+([a-z][a-z ]{2,30}?)\s+(?:are|is)\s+(?:there|in)\b/i);
   if (howMany) q = `what are the ${howMany[1].trim()}`;
   if (!contextPrompt || !contextPrompt.trim()) return q;
