@@ -1660,10 +1660,17 @@ function bodyMatchAnswer(question: string, passages: Array<{ source?: string; he
       .split("\n")
       .filter((line) => !line.trim().startsWith("#"))
       .join(" ")
+      // A docs heading is followed by its own anchor URL, and that slug repeats the question
+      // word for word (".../faq#how-many-projects-can-i-ship"), so it scored as a perfect match
+      // and shipped as the answer. A URL is never an answer: strip links before the split.
+      .replace(/\((?:https?:\/\/)[^)]*\)/g, " ")
+      .replace(/https?:\/\/\S+/g, " ")
+      .replace(/\s+/g, " ")
       .trim();
     for (const raw of body.split(/(?<=[.!?])\s+/)) {
       const sentence = raw.trim();
       if (sentence.length < 20 || sentence.length > 400) continue;
+      if (!/[a-z]{3,}/i.test(sentence)) continue;
       if (!isSubstantive(sentence)) continue;
       // A chunk on a Q/A page starts with the page's own question. That is not an
       // answer, and answering with it is worse than the hedge it replaced.
