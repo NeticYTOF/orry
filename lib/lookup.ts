@@ -1241,6 +1241,27 @@ function enumerationSentence(text: string) {
   return best.length > 420 ? `${best.slice(0, 417).trimEnd()}...` : best;
 }
 
+// A real enumeration: "The four tracks are Tools, Systems, Compute and Hardware". The
+// items come after "are" or a colon, there are at least three of them, and each is a
+// short noun phrase. That rules out a sentence that merely repeats the noun with a
+// couple of commas in it, which is what kept being returned as the answer.
+function listedItems(text: string) {
+  const sentences = String(text || "")
+    .split(/(?<=[.!?])\s+/)
+    .map((sentence) => sentence.trim());
+  for (const sentence of sentences) {
+    const cut = Math.max(sentence.lastIndexOf(" are "), sentence.lastIndexOf(": "));
+    if (cut === -1) continue;
+    const tail = sentence.slice(cut + 4).replace(/\([^)]*\)/g, " ");
+    const parts = tail
+      .split(/,\s*|\s+and\s+/i)
+      .map((part) => part.replace(/[^A-Za-z0-9 -]/g, " ").trim())
+      .filter(Boolean);
+    if (parts.length >= 3 && parts.every((part) => part.split(/\s+/).length <= 4)) return { sentence, items: parts };
+  }
+  return null;
+}
+
 // An enumeration ("what are the four tracks?") is answered by a list, and the list is
 // not always under a heading that names it: the sentence "The four tracks are Tools,
 // Systems, Compute and Hardware" sits under "Who it's for" on the docs page. So scan
@@ -1252,13 +1273,9 @@ function enumerationAnswer(question: string, passages: Array<{ source?: string; 
   let best: { text: string; source: string | null; score: number } | null = null;
   for (const passage of passages) {
     const rows = enumerationRows(passage.text || "");
-    const listed = enumerationSentence(passage.text || "");
-    const candidate = listed || (rows.length >= 3 ? rows.join(" ") : "");
+    const listed = listedItems(passage.text || "");
+    const candidate = listed ? listed.sentence : rows.length >= 3 ? rows.join(" ") : "";
     if (!candidate) continue;
-    // It has to be a list, not a phrase that happens to repeat the noun: "one project,
-    // one track" covers half the question and names nothing.
-    const commas = (candidate.match(/,/g) || []).length;
-    if (listed && commas < 2) continue;
     const tokens = retrieve.tokenize(candidate.toLowerCase()) as string[];
     const covered = asked.filter((token: string) => tokens.some((t: string) => tokensOverlap(t, token))).length;
     const score = covered / asked.length;
