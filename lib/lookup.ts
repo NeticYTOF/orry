@@ -1785,10 +1785,13 @@ async function answerOrChat(
         const plain = await evidenceForQuestion(retrievalQuery(question), question, programId, prog, channel, false);
         const more = (plain && plain.passages) || [];
         log.info("answer", `plain_retrieval passages=${more.length} question="${question}"`);
-        const retry = more.length
+        // directPassageAnswer reads the top three passages, which is right for a first pass
+        // and too narrow for a retry whose whole point is that the first pass missed.
+        const wide = more.slice(0, 10);
+        const retry = wide.length
           ? enumeratingQuestion(question)
-            ? enumerationAnswer(question, more)
-            : directPassageAnswer(question, more)
+            ? enumerationAnswer(question, wide)
+            : directPassageAnswer(question, wide)
           : null;
         const groundedRetry = retry ? applyGroundingBoundary(retry, prog, question, corpus) : null;
         if (groundedRetry) {
