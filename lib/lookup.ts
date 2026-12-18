@@ -1464,6 +1464,22 @@ async function answerOrChat(
     ? retrievalQuery(question, `User: ${previousQuestion}`, prog)
     : retrievalQuery(question, contextPrompt, prog);
   const { passages } = await evidenceForQuestion(query, question, programId, prog, channel, answerMode !== "general");
+  // A list question needs the passage that lists, and it does not always rank: the
+  // sentence "The four tracks are Tools, Systems, Compute and Hardware" sits under a
+  // heading about something else, so a run whose retrieval missed it hedged instead.
+  // Ask again with the bare nouns and keep both sets.
+  if (enumeratingQuestion(question) && !enumerationAnswer(question, passages)) {
+    const nouns = questionTokens(question).join(" ");
+    if (nouns) {
+      try {
+        const more = knowledge.getEvidenceContext(nouns, programId, { semanticFallback: true, matchQuestion: question });
+        const extra = (more && more.passages) || [];
+        if (extra.length) passages.push(...extra);
+      } catch {
+        log.debug("answer", "enumeration second retrieval failed");
+      }
+    }
+  }
   const corpus = evidencePrompt(passages);
   let result = exactFaqAnswer(question, passages);
   if (!result) result = exactDocLinkAnswer(question, passages, prog);
