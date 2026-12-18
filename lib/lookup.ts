@@ -1754,6 +1754,23 @@ async function answerOrChat(
     }
   }
 
+  // If a passage answers the question, a refusal must never ship. The model hedges on
+  // "what happens if my project gets rejected?" and the refusal was going out while the
+  // docs answer it in the passage we already had. A refusal is only honest when nothing
+  // above the answer threshold exists, so the fallback is the passage sentence itself.
+  const looksRefusal = (text: string) =>
+    /can'?t confirm|couldn'?t confirm|could not confirm|not in the docs|closest loaded doc|still underground|don'?t have (?:that|the|any)|no information/i.test(
+      text || "",
+    );
+  if ((!result || result.unclear || looksRefusal(String(result.answer || ""))) && passages.length) {
+    const fallback = enumeratingQuestion(question) ? enumerationAnswer(question, passages) : directPassageAnswer(question, passages);
+    const grounded = fallback ? applyGroundingBoundary(fallback, prog, question, corpus) : null;
+    if (grounded) {
+      log.info("answer", `refusal_replaced_by_passage source=${grounded.source || "NONE"} question="${question}"`);
+      result = grounded;
+    }
+  }
+
   const wantsPointerHere = /\bwhere\b|\blink\b|\bdocs?\b|\bread about\b|\bpage\b/i.test(question);
   const moneyQuestion = /\b(?:usd|dollars?|money|cash|paypal|paid|pay|real currency|exchange rate)\b/i.test(question);
   if (
