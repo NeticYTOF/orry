@@ -158,6 +158,11 @@ const TOPIC_TERMS = [
   "review",
   "researcher",
   "research mode",
+  "toolbelt",
+  "journal",
+  "lapse",
+  "digital loadout",
+  "physical loadout",
   "custom order",
   "quality",
   "ai cap",
@@ -505,6 +510,21 @@ async function classify(options: ClassifyOptions) {
     .filter(Boolean);
   if (!decision.engage && !decision.error && words.length <= 6 && looksLikeQuestion(options.message) && topical()) {
     return { engage: true, intent: "support_question", error: null, source: "fragment_rescue" };
+  }
+  // "how does the toolbelt work?" is a question about the program, but the classifier
+  // labelled it addressed_smalltalk and it was dropped here, so the answer path never ran
+  // and the message got no reply at all. A question that names something the program owns
+  // is not smalltalk. An OFF_TOPIC verdict is still respected, and so is a question that
+  // names nothing of the program's.
+  if (
+    !decision.engage &&
+    !decision.error &&
+    decision.intent === "addressed_smalltalk" &&
+    options.addressed &&
+    looksLikeQuestion(options.message) &&
+    topical()
+  ) {
+    return { engage: true, intent: "support_question", error: null, source: "addressed_question" };
   }
   if (
     !decision.engage &&
