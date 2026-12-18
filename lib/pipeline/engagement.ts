@@ -597,6 +597,27 @@ async function classify(options: ClassifyOptions) {
   ) {
     return { engage: true, intent: "addressed_general_request", error: null, source: "shape" };
   }
+  // A verbatim docs heading ("What should I send?", "Where do things stand right now?") is a
+  // question the docs answer in a line, and it names none of the program's nouns, so the term
+  // list called it chatter and retrieval never ran. Decide silence after retrieval, not before
+  // it: a strong passage for this question makes it this program's question. It sits last, so
+  // every specific rule above keeps its say, and a strong passage is the bar, so banter stays
+  // silent.
+  if (!decision.engage && options.addressed && looksLikeQuestion(options.message)) {
+    try {
+      const knowledge = require("../knowledge");
+      const programId =
+        options.program && typeof options.program === "object"
+          ? (options.program as { id?: string }).id || null
+          : (options.program as string | null) || null;
+      const probe = knowledge.getEvidenceContext(options.message, programId);
+      if (probe && probe.passages && probe.passages.length > 0 && !probe.weakMatch) {
+        return { engage: true, intent: "support_question", error: null, source: "retrieval_question" };
+      }
+    } catch (error: unknown) {
+      log.debug("engagement", `retrieval gate failed: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
   return decision;
 }
 
