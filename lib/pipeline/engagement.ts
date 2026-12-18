@@ -129,6 +129,16 @@ const CONTRACTED_QUESTIONS: Record<string, string> = {
   whichs: "which",
 };
 
+// A question that names the assistant is a question about the assistant, not about the
+// program: "is nectic broken?" was answered with a docs sentence about commits, because the
+// word "broken" made it a trouble statement and the program's docs answered something else
+// entirely. The docs cannot describe the bot, so this stays out of the program's mouth.
+const BOT_NAMES = ["orry", "nectic", "rivet", "instinct"];
+function namesTheBot(text: string) {
+  const t = String(text || "").toLowerCase();
+  return BOT_NAMES.some((name) => new RegExp("\\b" + name + "\\b").test(t));
+}
+
 function looksLikeQuestion(text: string) {
   const t = String(text || "")
     .replace(/^<@[^>]+>\s*/, "")
@@ -511,6 +521,11 @@ async function classify(options: ClassifyOptions) {
   // alone and answered "what are the tracks in horizon" from Loadout's docs.
   if (namesOtherProgram(options.message, options.program)) {
     return { engage: false, intent: "other_program", error: null, source: "program_scope" };
+  }
+  // The bot's own name is not a program question. An identity question ("who are you") is
+  // answered further down; anything else about the bot is not in the docs and stays quiet.
+  if (namesTheBot(options.message) && !isIdentityQuestion(options.message)) {
+    return { engage: false, intent: "about_the_bot", error: null, source: "bot_scope" };
   }
   const decision = await classifyWithModels(options);
   const topical = () => looksTopical(options.message, options.program, { role: options.role, error: decision.error });
