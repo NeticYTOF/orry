@@ -1830,7 +1830,15 @@ async function answerOrChat(
         ? enumerationAnswer(question, passages)
         : directPassageAnswer(question, passages)
       : null;
-    const grounded = fallback ? applyGroundingBoundary(fallback, prog, question, corpus) : null;
+    let grounded = fallback ? applyGroundingBoundary(fallback, prog, question, corpus) : null;
+    // The heading tier needs a heading that covers the question, and on a refusal that is
+    // exactly what is missing ("no heading match"). A refusal is the moment to search the
+    // passage bodies, which is where the resubmission sentence actually lives.
+    if (!grounded && passages.length) {
+      const byBody = bodyMatchAnswer(question, passages);
+      grounded = byBody ? applyGroundingBoundary(byBody, prog, question, corpus) : null;
+      if (grounded) log.info("answer", `refusal_replaced_by_body_match question="${question}"`);
+    }
     if (grounded) {
       log.info("answer", `refusal_replaced_by_passage source=${grounded.source || "NONE"} question="${question}"`);
       result = grounded;
