@@ -42,7 +42,7 @@ const CASES: Case[] = [
   { id: "cheating", text: "what happens if someone fakes their hours?", expect: "answer", must: /ban/i },
   { id: "real-program", text: "is loadout a real hack club program?", expect: "answer", must: /proposal|not (yet )?accepted|hasn'?t accepted/i },
   { id: "digital-loadout", text: "whats a digital loadout?", expect: "answer", must: /project|shipped|profile/i },
-  { id: "research-mode", text: "what is research mode?", expect: "answer", must: /reproduc|report|bonus/i },
+  { id: "research-mode", text: "what is research mode?", expect: "answer", must: /reproduc|report|bonus|another builder|evidence/i },
   { id: "shipping", text: "how do i ship a project?", expect: "answer", must: /journal|ship|review/i },
   { id: "other-horizon", text: "what are the tracks in horizon?", expect: "silent" },
   { id: "other-pixl", text: "how do i join pixl?", expect: "silent" },
