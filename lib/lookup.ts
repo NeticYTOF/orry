@@ -1476,6 +1476,7 @@ function directPassageAnswer(question: string, passages: Array<{ source?: string
     const tokens = retrieve.tokenize(sentence.toLowerCase()) as string[];
     let score = tokens.filter((token: string) => asked.has(token)).length;
     if (!QUANTITY_QUESTION_RE.test(question) && /\d/.test(sentence)) score -= 1;
+    log.info("answer", `direct_candidate score=${score} heading=${JSON.stringify(String(passage.heading || "").slice(0, 40))} sentence=${JSON.stringify(sentence.slice(0, 90))}`);
     if (!best || score > best.score) best = { source: passage.source || null, answer: sentence, score };
   }
   if (best) return { source: best.source, answer: best.answer, direct: true };
