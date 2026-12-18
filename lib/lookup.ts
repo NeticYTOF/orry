@@ -1091,10 +1091,12 @@ async function lookupAnswer(
   // either is in the docs or is not. Asking the model first and then checking its reply
   // left a hole, because a run whose retrieval missed the list cached a confident
   // non-answer. So an enumeration goes straight to the passage tier.
-  const enumerationOnly = enumeratingQuestion(question) && Boolean(directPassageAnswer(question, passages));
+  const enumerationOnly = enumeratingQuestion(question) && Boolean(enumerationAnswer(question, passages));
   const why = hedged ? "a hedged reply" : enumerationMiss ? "a reply that names none of the items" : "no reply";
   if ((enumerationOnly || emptyReply || hedged || enumerationMiss) && passages.length) {
-    const direct = directPassageAnswer(question, passages);
+    const direct = enumeratingQuestion(question)
+      ? enumerationAnswer(question, passages)
+      : directPassageAnswer(question, passages);
     if (direct) {
       const grounded = applyGroundingBoundary(direct, prog, question, corpus);
       if (grounded) {
@@ -1237,6 +1239,30 @@ function enumerationSentence(text: string) {
   }
   if (!best) return "";
   return best.length > 420 ? `${best.slice(0, 417).trimEnd()}...` : best;
+}
+
+// An enumeration ("what are the four tracks?") is answered by a list, and the list is
+// not always under a heading that names it: the sentence "The four tracks are Tools,
+// Systems, Compute and Hardware" sits under "Who it's for" on the docs page. So scan
+// every retrieved passage for a list that covers the question, and never fall back to a
+// single sentence, which is how "a project has exactly one track" got returned.
+function enumerationAnswer(question: string, passages: Array<{ source?: string; text?: string }>): AnswerResult | null {
+  const asked = questionTokens(question);
+  if (!asked.length) return null;
+  let best: { text: string; source: string | null; score: number } | null = null;
+  for (const passage of passages) {
+    const rows = enumerationRows(passage.text || "");
+    const candidate = enumerationSentence(passage.text || "") || (rows.length >= 3 ? rows.join(" ") : "");
+    if (!candidate) continue;
+    const tokens = retrieve.tokenize(candidate.toLowerCase()) as string[];
+    const covered = asked.filter((token: string) => tokens.some((t: string) => tokensOverlap(t, token))).length;
+    const score = covered / asked.length;
+    if (score < 0.5) continue;
+    if (!best || score > best.score) best = { text: candidate, source: passage.source || null, score };
+  }
+  if (!best) return null;
+  const answer = best.text.length > 420 ? `${best.text.slice(0, 417).trimEnd()}...` : best.text;
+  return { source: best.source, answer, direct: true };
 }
 
 function directPassageAnswer(question: string, passages: Array<{ source?: string; heading?: string | null; text?: string }>): AnswerResult | null {
@@ -1413,10 +1439,12 @@ async function answerOrChat(
   // either is in the docs or is not. Asking the model first and then checking its reply
   // left a hole, because a run whose retrieval missed the list cached a confident
   // non-answer. So an enumeration goes straight to the passage tier.
-  const enumerationOnly = enumeratingQuestion(question) && Boolean(directPassageAnswer(question, passages));
+  const enumerationOnly = enumeratingQuestion(question) && Boolean(enumerationAnswer(question, passages));
   const why = hedged ? "a hedged reply" : enumerationMiss ? "a reply that names none of the items" : "no reply";
   if ((enumerationOnly || emptyReply || hedged || enumerationMiss) && passages.length) {
-    const direct = directPassageAnswer(question, passages);
+    const direct = enumeratingQuestion(question)
+      ? enumerationAnswer(question, passages)
+      : directPassageAnswer(question, passages);
     if (direct) {
       const grounded = applyGroundingBoundary(direct, prog, question, corpus);
       if (grounded) {
