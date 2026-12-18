@@ -162,6 +162,10 @@ const TOPIC_TERMS = [
   "journal",
   "lapse",
   "digital loadout",
+  "paid",
+  "pay",
+  "money",
+  "cash",
   "physical loadout",
   "custom order",
   "quality",
@@ -516,15 +520,34 @@ async function classify(options: ClassifyOptions) {
   // and the message got no reply at all. A question that names something the program owns
   // is not smalltalk. An OFF_TOPIC verdict is still respected, and so is a question that
   // names nothing of the program's.
+  // A statement of trouble is not smalltalk either: "my project got rejected" and "my
+  // hours were denied" are the messages a worried person sends, and they are not
+  // questions, so the question-shaped rescue above never fired for them.
+  const trouble =
+    /\b(?:reject\w*|denied|declined|failed|cheated|banned|lost|missing|wrong|broke|broken|stuck|late)\b/i.test(
+      options.message,
+    );
   if (
     !decision.engage &&
     !decision.error &&
     decision.intent === "addressed_smalltalk" &&
     options.addressed &&
-    looksLikeQuestion(options.message) &&
+    (looksLikeQuestion(options.message) || trouble) &&
     topical()
   ) {
     return { engage: true, intent: "support_question", error: null, source: "addressed_question" };
+  }
+  // A one or two word message that names the program ("ore", "tracks") is a topic, not
+  // chatter. It gets an answer if the docs have one and an honest refusal if not.
+  if (
+    !decision.engage &&
+    !decision.error &&
+    decision.intent === "addressed_smalltalk" &&
+    options.addressed &&
+    words.length <= 2 &&
+    topical()
+  ) {
+    return { engage: true, intent: "support_question", error: null, source: "topic_fragment" };
   }
   if (
     !decision.engage &&
