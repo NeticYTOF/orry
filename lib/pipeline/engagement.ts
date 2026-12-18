@@ -247,6 +247,8 @@ function looksTopical(text: string, program: unknown, context: TopicalContext = 
   if (!t) return false;
   if (namesOtherProgram(t, program)) return false;
   if (TOPIC_RE.test(t)) return true;
+  // "is it out yet" is about the program's launch, and names nothing else.
+  if (/\b(?:out yet|is (?:it|this|loadout) out|launch(?:es|ing|ed)?|start date|open yet)\b/i.test(t)) return true;
   const own = program as { id?: string; name?: string } | null;
   for (const label of [own?.id, own?.name]) {
     const name = String(label || "")
@@ -532,13 +534,21 @@ async function classify(options: ClassifyOptions) {
     !decision.error &&
     decision.intent === "addressed_smalltalk" &&
     options.addressed &&
-    (looksLikeQuestion(options.message) || trouble) &&
+    looksLikeQuestion(options.message) &&
     topical()
   ) {
     return { engage: true, intent: "support_question", error: null, source: "addressed_question" };
   }
+  // "i think i cheated by accident" is not smalltalk and it does not need to name a term:
+  // a statement about the program's own process is about the program.
+  if (!decision.engage && !decision.error && decision.intent === "addressed_smalltalk" && options.addressed && trouble) {
+    return { engage: true, intent: "support_question", error: null, source: "trouble_statement" };
+  }
   // A one or two word message that names the program ("ore", "tracks") is a topic, not
   // chatter. It gets an answer if the docs have one and an honest refusal if not.
+  if (!decision.engage && decision.error && options.addressed && words.length <= 2 && topical()) {
+    return { engage: true, intent: "support_question", error: null, source: "topic_fragment" };
+  }
   if (
     !decision.engage &&
     !decision.error &&
