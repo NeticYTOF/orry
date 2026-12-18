@@ -312,7 +312,24 @@ function shouldFlushBeforeMerge(buffer: string, paragraph: string) {
 }
 
 function chunkSections(sections: Section[]) {
-  return sections.flatMap(([name, text]) => chunkSection(name, text));
+  // The same page is loaded by more than one source, so identical text was indexed twice and
+  // half the retrieved slots for those questions were the same words twice over. One entry
+  // per distinct text; the first source keeps the citation.
+  const seen = new Set<string>();
+  const chunks: Chunk[] = [];
+  for (const [name, text] of sections) {
+    for (const chunk of chunkSection(name, text)) {
+      const key = String(chunk.text || "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .toLowerCase();
+      if (!key) continue;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      chunks.push(chunk);
+    }
+  }
+  return chunks;
 }
 
 function buildIndex(chunks: Chunk[]): SearchIndex {
