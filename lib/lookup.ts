@@ -1165,6 +1165,19 @@ function headingCoversQuestion(heading: string, question: string) {
   return hits / asked.length >= 0.75;
 }
 
+// The words that make a question specific: long enough not to match by accident.
+function distinctiveTokens(question: string) {
+  return questionTokens(question).filter((token: string) => token.length >= 5);
+}
+
+// The assistant's own FAQ is the wrong source for a question about the program. It is
+// what a cold start answered from when the program corpus was not loaded yet, and the
+// reply was "/ Why are you greedy?" to "how much ore do i get per approved hour?".
+function wrongCorpus(source: string, question: string) {
+  if (!/about orry/i.test(String(source || ""))) return false;
+  return !/\b(?:orry|you|your|yourself)\b/i.test(question);
+}
+
 function bestSentenceFor(text: string, question: string) {
   const body = String(text || "")
     .split("\n")
@@ -1182,10 +1195,15 @@ function bestSentenceFor(text: string, question: string) {
   // fallback, not a first choice.
   const substantive = sentences.filter((sentence) => sentence.length >= 60);
   const pool = substantive.length ? substantive : sentences;
-  let best = pool[0];
+  const distinctive = distinctiveTokens(question);
+  let best = "";
   let bestScore = -1;
   for (const sentence of pool) {
-    const score = retrieve.tokenize(sentence.toLowerCase()).filter((token: string) => asked.has(token)).length;
+    const tokens = retrieve.tokenize(sentence.toLowerCase()) as string[];
+    const score = tokens.filter((token: string) => asked.has(token)).length;
+    // At least one specific word has to be there, or "ore" alone is enough to match
+    // "Why are you greedy?".
+    if (distinctive.length && !tokens.some((token: string) => distinctive.some((word) => tokensOverlap(token, word)))) continue;
     if (score > bestScore) {
       bestScore = score;
       best = sentence;
@@ -1341,6 +1359,7 @@ function enumerationAnswer(question: string, passages: Array<{ source?: string; 
   if (!asked.length) return null;
   let best: { text: string; source: string | null; score: number } | null = null;
   for (const passage of passages) {
+    if (wrongCorpus(passage.source || "", question)) continue;
     const rows = enumerationRows(passage.text || "");
     const listed = listedItems(passage.text || "");
     const candidate = listed ? listed.sentence : rows.length >= 3 ? rows.join(" ") : "";
@@ -1362,6 +1381,7 @@ function directPassageAnswer(question: string, passages: Array<{ source?: string
   // three: the row that names the items can rank below prose that repeats the noun.
   const scope = enumerating ? passages : passages.slice(0, 3);
   for (const passage of scope) {
+    if (wrongCorpus(passage.source || "", question)) continue;
     if (!headingCoversQuestion(passage.heading || "", question)) continue;
     if (enumerating) {
       const rows = enumerationRows(passage.text || "");
