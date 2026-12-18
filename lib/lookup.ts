@@ -337,6 +337,14 @@ async function evidenceForQuestion(
     semanticFallback: false,
     matchQuestion: question,
   });
+  // Temporary: is the corpus itself moving between two identical asks? If this number is the
+  // same every run, the variance is downstream of retrieval and the search should go there.
+  try {
+    const fingerprint = knowledge.corpusFingerprint ? knowledge.corpusFingerprint(programId) : null;
+    log.info("answer", `corpus_fingerprint=${fingerprint} passages=${initial.passages.length} weak=${initial.weakMatch} question="${question}"`);
+  } catch (error) {
+    log.info("answer", `corpus_fingerprint_failed ${String(error).slice(0, 60)}`);
+  }
   if (!semanticFallback || !initial.weakMatch) return initial;
 
   // A model-written expansion is not repeatable, so the same question retrieved a different
