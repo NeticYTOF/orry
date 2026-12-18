@@ -1435,6 +1435,9 @@ function enumerationAnswer(question: string, passages: Array<{ source?: string; 
     const listed = listedItems(passage.text || "");
     const candidate = listed ? listed.sentence : rows.length >= 3 ? rows.join(" ") : "";
     if (!candidate) continue;
+    // "Who it's for (https://loadout.dino.icu/docs)" is page navigation, and it was served as
+    // the answer to "how many tracks are there?" because it looked like a list of items.
+    if (/https?:\/\//.test(candidate)) continue;
     const tokens = retrieve.tokenize(candidate.toLowerCase()) as string[];
     const covered = asked.filter((token: string) => tokens.some((t: string) => tokensOverlap(t, token))).length;
     const score = covered / asked.length;

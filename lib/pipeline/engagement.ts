@@ -110,6 +110,16 @@ const QUESTION_WORDS = new Set([
 // A message is question-shaped when it ends in a question mark or opens with a
 // question word. Deliberately dumb and local: it exists so that spotting a
 // question never depends on a classifier being up.
+const CONTRACTED_QUESTIONS: Record<string, string> = {
+  whats: "what",
+  whos: "who",
+  wheres: "where",
+  whens: "when",
+  hows: "how",
+  whys: "why",
+  whichs: "which",
+};
+
 function looksLikeQuestion(text: string) {
   const t = String(text || "")
     .replace(/^<@[^>]+>\s*/, "")
@@ -117,7 +127,13 @@ function looksLikeQuestion(text: string) {
     .toLowerCase();
   if (!t) return false;
   if (t.endsWith("?")) return true;
-  const words = t.split(/\s+/).map((word: string) => word.replace(/[^a-z]/g, ""));
+  const words = t
+    .split(/\s+/)
+    .map((word: string) => word.replace(/[^a-z]/g, ""))
+    // "whats the toolbelt" is a question even with no apostrophe and no question mark, and
+    // treating it as chatter is what made the same message answer or go silent depending on
+    // how the classifier happened to label it.
+    .map((word: string) => (CONTRACTED_QUESTIONS[word] ? CONTRACTED_QUESTIONS[word] : word));
   let i = 0;
   while (i < words.length - 1 && LEAD_IN_WORDS.has(words[i])) i += 1;
   return QUESTION_WORDS.has(words[i]);
