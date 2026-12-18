@@ -1130,6 +1130,12 @@ async function respond({
     !cannotTell &&
     !isClarifyingQuestion(result.answer) &&
     (isDeterministicAnswer(result) || isGroundedAnswer(result, prog));
+  if (!grounded) {
+    log.info(
+      "grounding",
+      `grounded=false cannotTell=${cannotTell} clarifying=${isClarifyingQuestion(result.answer)} deterministic=${isDeterministicAnswer(result)} source=${result?.source || "NONE"} answer="${String(result?.answer || "").slice(0, 120)}"`,
+    );
+  }
   if (grounded && requireGrounded) result.answer = stripChannelMentions(result.answer);
   trace.set({
     retrievalHit: Boolean(result?.source && result.source.trim().toUpperCase() !== "NONE"),
