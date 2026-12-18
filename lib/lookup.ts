@@ -1093,6 +1093,7 @@ async function lookupAnswer(
   // about X?"). It is a dodge when the question asked for a fact.
   const wantsPointer = /\bwhere\b|\blink\b|\bdocs?\b|\bread about\b|\bpage\b/i.test(question);
   const pointerOnly = Boolean(result?.answer && !wantsPointer && isBarePointer(result.answer));
+  const factMiss = Boolean(result?.answer && missingTheFact(question, result.answer));
   // For "what are the four tracks?" the model adds nothing: the answer is a list that
   // either is in the docs or is not. Asking the model first and then checking its reply
   // left a hole, because a run whose retrieval missed the list cached a confident
@@ -1104,8 +1105,10 @@ async function lookupAnswer(
       ? "a reply that names none of the items"
       : pointerOnly
         ? "a reply that only pointed at a page"
-        : "no reply";
-  if ((enumerationOnly || emptyReply || hedged || enumerationMiss || pointerOnly) && passages.length) {
+        : factMiss
+          ? "a reply without the fact that was asked for"
+          : "no reply";
+  if ((enumerationOnly || emptyReply || hedged || enumerationMiss || pointerOnly || factMiss) && passages.length) {
     const direct = enumeratingQuestion(question)
       ? enumerationAnswer(question, passages)
       : directPassageAnswer(question, passages);
@@ -1265,6 +1268,20 @@ function isBarePointer(answer: string) {
   if (!text || text.length > 200) return false;
   if (!/(?:https?:\/\/|\/docs\/|status page|check the|see the|read the)/i.test(text)) return false;
   return text.split(/(?<=[.!?])\s+/).filter(Boolean).length <= 2;
+}
+
+// Two more ways a reply can look like an answer and not be one:
+// - a question that asks for a number, answered without a number
+//   ("The rate doesn't depend on how the team judges the ship" for "how much ore per hour");
+// - a one-clause fragment ("Give credit where the work appears.") that never answers.
+const QUANTITY_QUESTION_RE = /\bhow (?:much|many|long)\b|\bprice\b|\bcost\b/i;
+
+function missingTheFact(question: string, answer: string) {
+  const said = String(answer || "").trim();
+  if (!said) return false;
+  if (QUANTITY_QUESTION_RE.test(question) && !/\d/.test(said)) return true;
+  if (said.length < 60 && /\?$/.test(String(question || "").trim())) return true;
+  return false;
 }
 
 const HEDGE_RE = /couldn'?t confirm|can'?t confirm this part|could not confirm|can'?t confirm that|can'?t answer those parts/i;
@@ -1502,6 +1519,7 @@ async function answerOrChat(
   // about X?"). It is a dodge when the question asked for a fact.
   const wantsPointer = /\bwhere\b|\blink\b|\bdocs?\b|\bread about\b|\bpage\b/i.test(question);
   const pointerOnly = Boolean(result?.answer && !wantsPointer && isBarePointer(result.answer));
+  const factMiss = Boolean(result?.answer && missingTheFact(question, result.answer));
   // For "what are the four tracks?" the model adds nothing: the answer is a list that
   // either is in the docs or is not. Asking the model first and then checking its reply
   // left a hole, because a run whose retrieval missed the list cached a confident
@@ -1513,8 +1531,10 @@ async function answerOrChat(
       ? "a reply that names none of the items"
       : pointerOnly
         ? "a reply that only pointed at a page"
-        : "no reply";
-  if ((enumerationOnly || emptyReply || hedged || enumerationMiss || pointerOnly) && passages.length) {
+        : factMiss
+          ? "a reply without the fact that was asked for"
+          : "no reply";
+  if ((enumerationOnly || emptyReply || hedged || enumerationMiss || pointerOnly || factMiss) && passages.length) {
     const direct = enumeratingQuestion(question)
       ? enumerationAnswer(question, passages)
       : directPassageAnswer(question, passages);
