@@ -1326,8 +1326,14 @@ function enumerationSentence(text: string) {
 function isBarePointer(answer: string) {
   const text = String(answer || "").trim();
   if (!text || text.length > 200) return false;
-  if (!/(?:https?:\/\/|\/docs\/|status page|check the|see the|read the)/i.test(text)) return false;
-  return text.split(/(?<=[.!?])\s+/).filter(Boolean).length <= 2;
+  // A pointer is a link with a handful of words around it. Anything with a sentence of
+  // content is an answer, even if it also names a page.
+  if (!/(?:https?:\/\/|\/docs\/)/i.test(text)) return false;
+  const words = text
+    .replace(/https?:\/\/\S+/g, " ")
+    .split(/\s+/)
+    .filter(Boolean);
+  return words.length <= 8;
 }
 
 // Two more ways a reply can look like an answer and not be one:
