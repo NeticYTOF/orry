@@ -1687,7 +1687,9 @@ function bodyMatchAnswer(question: string, passages: Array<{ source?: string; he
     // Nothing covers the question lexically. If the top passage opens with its own
     // question and answers it on the next line, that answer is the page's answer to
     // this question: retrieval already decided the passage is about it.
-    const top = String(passages[0]?.text || "");
+    const top = String(passages[0]?.text || "")
+      .replace(/\((?:https?:\/\/)[^)]*\)/g, " ")
+      .replace(/https?:\/\/\S+/g, " ");
     const sentences = top
       .split(/(?<=[.!?])\s+/)
       .map((s: string) => s.trim())
