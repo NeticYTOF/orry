@@ -1337,7 +1337,12 @@ async function answerOrChat(
 ) {
   question = canonicalFaqQuestion(question, prog);
   const programId = idOf(prog);
-  const hit = previousQuestion ? null : cacheHit(question, contextPrompt, cacheScope(prog), skipCache);
+  // An enumeration is answered from the passage tier every time, so it is never served
+  // from the cache: a stale row written before that path existed would shadow it.
+  const hit =
+    previousQuestion || enumeratingQuestion(question)
+      ? null
+      : cacheHit(question, contextPrompt, cacheScope(prog), skipCache);
   if (hit) return hit;
 
   const staged = await runCodeStages(question);
