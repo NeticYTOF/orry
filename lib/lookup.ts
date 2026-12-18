@@ -1653,6 +1653,12 @@ async function answerOrChat(
     result = { source: null, answer: "", unclear: true };
     log.info("answer", `empty_reply became uncertainty question="${question}"`);
   }
+  // A when-question that still has no time in it is not answered by repeating a sentence
+  // that mentions the word review. Say it cannot be confirmed instead.
+  if (result?.answer && timeQuestionUnanswered(question, result.answer)) {
+    log.info("answer", `time_question unanswered question="${question}"`);
+    result = { source: null, answer: "", unclear: true };
+  }
   if (result?.unclear && !result.silent) result.suggestedSource = likelySource(passages, prog);
   // Never cache an answer the guard above would have replaced. A cached miss is served
   // from the top of answerOrChat on every later run, before the passage tier can look
