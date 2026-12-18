@@ -938,6 +938,26 @@ async function onMessage({ event, client, body }: HandlerArgs): Promise<void> {
   const named = mentionsOrryByName(question);
   const pinged = mentionsOrryDirectly(question);
 
+  // Addressed-only channels: answer a mention, or a reply in a thread the bot is already
+  // in, and nothing else. Configured per program as addressedOnlyChannels so it can be
+  // turned off with a config edit, not a code change.
+  if (!isDm && !named && !pinged) {
+    let addressedOnly: string[] = [];
+    try {
+      const prog = programs.forChannel(event.channel, workspace.workspaceOf(event, body));
+      addressedOnly = (prog && (prog as { addressedOnlyChannels?: string[] }).addressedOnlyChannels) || [];
+    } catch {
+      addressedOnly = [];
+    }
+    if (addressedOnly.includes(event.channel) && !context.hasSpokenInThread(threadTs)) {
+      log.info(
+        "pipeline",
+        `[pipeline] channel_role=main addressed=false final_action=silence reason=addressed_only_channel channel=${event.channel}`,
+      );
+      return;
+    }
+  }
+
   const workspaceId = workspace.workspaceOf(event, body);
   if (await handleMacroTrigger({ event, client, workspaceId })) return;
   let productionProgramMatch = null;

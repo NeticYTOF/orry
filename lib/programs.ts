@@ -158,6 +158,9 @@ function normalizeProgram(p: RawProgramConfig): ProgramRecord {
     sources: Array.isArray(p.sources) ? p.sources : [],
     sharedSources: p.sharedSources === true,
     requireGroundedAnswer: p.requireGroundedAnswer === true,
+    // Channels where the bot answers only when addressed. A first-hours guard in a live
+    // channel: quiet on unaddressed messages until someone turns it off in config.
+    addressedOnlyChannels: Array.isArray(p.addressedOnlyChannels) ? (p.addressedOnlyChannels as string[]) : [],
     evidenceBudget: Number(p.evidenceBudget) > 0 ? Math.floor(Number(p.evidenceBudget)) : null,
     milestones: Array.isArray(p.milestones) ? p.milestones : [],
     pinnedRules: Array.isArray(p.pinnedRules)
