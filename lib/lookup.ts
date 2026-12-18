@@ -1177,9 +1177,14 @@ function bestSentenceFor(text: string, question: string) {
     .filter(Boolean);
   if (!sentences.length) return "";
   const asked = new Set(questionTokens(question));
-  let best = sentences[0];
+  // "Give credit where the work appears." overlaps the question and answers nothing. When
+  // the passage has a full sentence to offer, prefer one of those; short fragments are a
+  // fallback, not a first choice.
+  const substantive = sentences.filter((sentence) => sentence.length >= 60);
+  const pool = substantive.length ? substantive : sentences;
+  let best = pool[0];
   let bestScore = -1;
-  for (const sentence of sentences) {
+  for (const sentence of pool) {
     const score = retrieve.tokenize(sentence.toLowerCase()).filter((token: string) => asked.has(token)).length;
     if (score > bestScore) {
       bestScore = score;
