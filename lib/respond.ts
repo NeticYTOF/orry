@@ -1136,7 +1136,13 @@ async function respond({
     kind,
     grounded,
     hasAnswer: Boolean(result?.answer),
-    topical: engagement.looksTopical(question, prog, { role, error: null }),
+    // Silence is for a message that names nothing of the program AND that retrieval found
+    // nothing for. "how can I win" names no program noun but the corpus has passages for it,
+    // and a refusal there is a real answer; "can you write me a python script?" has no
+    // passages at all, and a refusal on it was the offtopic rule failing.
+    topical:
+      engagement.looksTopical(question, prog, { role, error: null }) ||
+      Boolean(result?.source && String(result.source).trim().toUpperCase() !== "NONE"),
     unclear: cannotTell,
     noEscalate: plan.noEscalate === true,
     requireGrounded: Boolean(requireGrounded),
