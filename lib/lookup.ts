@@ -1780,7 +1780,9 @@ async function answerOrChat(
       // is not in it at all. Ask again with the plain question, which is deterministic,
       // before letting a refusal ship.
       try {
-        const plain = knowledge.getEvidenceContext(question, programId, { semanticFallback: true, matchQuestion: question });
+        // lib/lookup.ts has no knowledge import: the first version of this called one and
+        // threw, the error was swallowed, and the refusal shipped. Use this module's retrieval.
+        const plain = await evidenceForQuestion(question, question, programId, prog, channel, false);
         const more = (plain && plain.passages) || [];
         const retry = more.length
           ? enumeratingQuestion(question)
