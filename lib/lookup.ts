@@ -1234,8 +1234,9 @@ function bestSentenceFor(text: string, question: string) {
   // what makes a candidate worth answering with. If none of the passage qualifies, the
   // passage tier has nothing to say and says nothing.
   const substantive = sentences.filter(isSubstantive);
-  if (!substantive.length) return "";
-  const pool = substantive;
+  // A passage whose only sentence is short ("Buy gear for your next build.") still answers
+  // "what can i spend ore on?". Short sentences are a fallback, not a first choice.
+  const pool = substantive.length ? substantive : sentences;
   const distinctive = distinctiveTokens(question);
   let best = "";
   let bestScore = -1;
@@ -1725,8 +1726,15 @@ async function answerOrChat(
   // A reply that was nothing but reasoning strips down to nothing. Treat that as an
   // unclear answer, so the honest line is posted instead of a bare placeholder.
   if (result?.answer && !String(result.answer).replace(/<think[\s\S]*?<\/think>/gi, "").replace(/<\/?think>/gi, "").trim()) {
-    log.info("answer", `empty after stripping reasoning question="${question}"`);
-    result = { source: null, answer: "", unclear: true };
+    const fallback = bodyMatchAnswer(question, passages);
+    const grounded = fallback ? applyGroundingBoundary(fallback, prog, question, corpus) : null;
+    if (grounded) {
+      log.info("answer", `reasoning_only_reply replaced by the passage answer source=${grounded.source || "NONE"} question="${question}"`);
+      result = grounded;
+    } else {
+      log.info("answer", `empty after stripping reasoning question="${question}"`);
+      result = { source: null, answer: "", unclear: true };
+    }
   }
 
   const wantsPointerHere = /\bwhere\b|\blink\b|\bdocs?\b|\bread about\b|\bpage\b/i.test(question);
