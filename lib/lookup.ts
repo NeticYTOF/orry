@@ -1768,6 +1768,27 @@ async function answerOrChat(
     if (grounded) {
       log.info("answer", `refusal_replaced_by_passage source=${grounded.source || "NONE"} question="${question}"`);
       result = grounded;
+    } else {
+      // The search queries are written by a model, so the same question can retrieve a
+      // different set of passages on different runs, and on some runs the answering passage
+      // is not in it at all. Ask again with the plain question, which is deterministic,
+      // before letting a refusal ship.
+      try {
+        const plain = knowledge.getEvidenceContext(question, programId, { semanticFallback: true, matchQuestion: question });
+        const more = (plain && plain.passages) || [];
+        const retry = more.length
+          ? enumeratingQuestion(question)
+            ? enumerationAnswer(question, more)
+            : directPassageAnswer(question, more)
+          : null;
+        const groundedRetry = retry ? applyGroundingBoundary(retry, prog, question, corpus) : null;
+        if (groundedRetry) {
+          log.info("answer", `refusal_replaced_by_plain_retrieval source=${groundedRetry.source || "NONE"} question="${question}"`);
+          result = groundedRetry;
+        }
+      } catch {
+        log.debug("answer", "plain retrieval retry failed");
+      }
     }
   }
 
