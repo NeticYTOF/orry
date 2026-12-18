@@ -1610,6 +1610,14 @@ async function answerOrChat(
       }
     }
   }
+  // An empty reply is not an answer either. If everything above came up with nothing and
+  // this was not a deliberate silence, hand back uncertainty so the caller can say so
+  // instead of posting nothing: a list question whose list was not retrieved shipped
+  // silence, which reads as the bot ignoring the question.
+  if (!result || (!result.silent && !String(result.answer || "").trim())) {
+    result = { source: null, answer: "", unclear: true };
+    log.info("answer", `empty_reply became uncertainty question="${question}"`);
+  }
   if (result?.unclear && !result.silent) result.suggestedSource = likelySource(passages, prog);
   // Never cache an answer the guard above would have replaced. A cached miss is served
   // from the top of answerOrChat on every later run, before the passage tier can look
