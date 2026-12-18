@@ -1015,6 +1015,10 @@ function retrievalQuery(question: string, contextPrompt = "", prog: ProgramLike 
   if (/\breject\w*|\bturned down\b|\bsent back\b|\bdidn'?t (?:pass|get accepted)\b|\bfailed review\b/i.test(q)) {
     q = `${q} resubmit submission fixes changes review`;
   }
+  // "How many tracks are there?" is answered by the sentence that lists them, and asking
+  // for a count does not retrieve that sentence. Ask the way the docs list.
+  const howMany = q.match(/\bhow many\s+([a-z][a-z ]{2,30}?)\s+(?:are|is)\s+(?:there|in)\b/i);
+  if (howMany) q = `what are the ${howMany[1].trim()}`;
   if (!contextPrompt || !contextPrompt.trim()) return q;
 
   const resolved = typeof prog === "string" ? (programs.get(prog) as ProgramLike) : prog;
@@ -1218,7 +1222,7 @@ function bestSentenceFor(text: string, question: string) {
   const sentences = body
     .split(/(?<=[.!?])\s+/)
     .map((sentence) => sentence.trim())
-    .filter((sentence) => Boolean(sentence) && !NAV_JUNK_RE.test(sentence));
+    .filter((sentence) => Boolean(sentence) && !NAV_JUNK_RE.test(sentence) && !isFurniture(sentence));
   if (!sentences.length) return "";
   const asked = new Set(questionTokens(question));
   // "Give credit where the work appears." overlaps the question and answers nothing. When
