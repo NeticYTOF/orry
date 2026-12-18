@@ -1340,6 +1340,12 @@ function missingTheFact(question: string, answer: string) {
   if (!said) return false;
   if (NAV_JUNK_RE.test(said)) return true;
   if (QUANTITY_QUESTION_RE.test(question) && !/\d/.test(said)) return true;
+  // "What's the ore to usd rate?" answered "The rate is fixed, so ten approved hours earn
+  // 100 Ore" implies a conversion that does not exist. A money question needs the answer
+  // to say what Ore is and is not.
+  if (/\b(?:usd|dollars?|money|cash|paypal|real currency|exchange rate)\b/i.test(question)) {
+    if (!/\b(?:not money|no cash value|cannot be (?:converted|exchanged|cashed)|can'?t be (?:converted|exchanged|cashed)|isn'?t money|no monetary|not redeemable|not (?:real )?currency)\b/i.test(said)) return true;
+  }
   // The canonical question has its trailing "?" stripped before it gets here, so question
   // shape has to come from the opening word, not the punctuation.
   if (said.length < 60 && QUESTION_SHAPE_RE.test(String(question || "").trim())) return true;
@@ -1520,7 +1526,36 @@ async function answerOrChat(
   const query = previousQuestion
     ? retrievalQuery(question, `User: ${previousQuestion}`, prog)
     : retrievalQuery(question, contextPrompt, prog);
-  const { passages } = await evidenceForQuestion(query, question, programId, prog, channel, answerMode !== "general");
+  let { passages } = await evidenceForQuestion(query, question, programId, prog, channel, answerMode !== "general");
+  // "What happens if my project gets rejected?" retrieved the "What happens to someone who
+  // cheats?" passage, because "what happens" matched its heading, and the bot answered a
+  // worried person with "fraud means a permanent ban". A fraud passage is only an answer to
+  // a question about fraud, and the question's own noun has to appear in what we retrieved.
+  const asksAboutFraud = /\b(?:fraud|cheat\w*|fak(?:e|ed|ing)\w*|banned?|ban)\b/i.test(question);
+  let droppedFraud = false;
+  if (!asksAboutFraud) {
+    const kept = passages.filter((passage) => !/fraud means|permanent ban from this event/i.test(String(passage.text || "")));
+    if (kept.length !== passages.length) {
+      passages = kept;
+      droppedFraud = true;
+    }
+  }
+  // Only when a fraud passage had to go: ask again with the question's own noun, so the
+  // answer comes from the passage that is actually about it.
+  if (droppedFraud) {
+    const GENERIC_QUESTION_WORDS = new Set(["happens", "project", "about", "thing", "things", "stuff", "please", "works", "doing", "going", "there", "which"]);
+    const specific = questionTokens(question).filter((token: string) => token.length >= 5 && !GENERIC_QUESTION_WORDS.has(token));
+    if (specific.length) {
+      try {
+        const extra = knowledge.getEvidenceContext(specific.join(" "), programId, { semanticFallback: true, matchQuestion: question });
+        const more = (extra && extra.passages) || [];
+        if (more.length) passages.push(...more);
+      } catch {
+        log.debug("answer", "specific-noun retrieval failed");
+      }
+    }
+  }
+
   // A list question needs the passage that lists, and it does not always rank: the
   // sentence "The four tracks are Tools, Systems, Compute and Hardware" sits under a
   // heading about something else, so a run whose retrieval missed it hedged instead.
