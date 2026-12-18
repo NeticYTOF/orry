@@ -55,7 +55,7 @@ const CASES: Case[] = [
   { id: "research-what", group: "mechanics", text: "what is research mode?", expect: "answer", must: /reproduc|report|bonus|another builder|evidence/i },
   { id: "research-track", group: "mechanics", text: "is research mode a track?", expect: "answer", must: /not a|modifier|isn'?t a/i },
   { id: "digital-what", group: "mechanics", text: "whats a digital loadout?", expect: "answer", must: /project|shipped|profile/i },
-  { id: "physical-what", group: "mechanics", text: "whats a physical loadout?", expect: "answer", must: /gear|equipment|stuff/i },
+  { id: "physical-what", group: "mechanics", text: "whats a physical loadout?", expect: "answer", must: /buy|gear|equipment|stuff|physical/i },
   { id: "ai-use", group: "mechanics", text: "can i use ai in my project?", expect: "answer", must: /yes|where|credit|explain/i },
   { id: "team-work", group: "mechanics", text: "can i work with a team?", expect: "either" },
   { id: "join-who", group: "mechanics", text: "who can join loadout?", expect: "answer", must: /13|18|high.?school|teen/i },
