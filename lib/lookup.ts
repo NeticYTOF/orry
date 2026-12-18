@@ -1245,7 +1245,11 @@ function bestSentenceFor(text: string, question: string) {
     // At least one specific word has to be there, or "ore" alone is enough to match
     // "Why are you greedy?".
     if (distinctive.length && !tokens.some((token: string) => distinctive.some((word) => tokensOverlap(token, word)))) continue;
-    if (score > bestScore) {
+    // "What can i spend ore on?" is not a quantity question, so a sentence carrying a number
+    // ("Approved hours times 10 Ore") is answering something else. On a tie, the sentence
+    // without a number wins.
+    const preferPlain = !QUANTITY_QUESTION_RE.test(question) && best !== "" && /\d/.test(best) && !/\d/.test(sentence);
+    if (score > bestScore || (score === bestScore && preferPlain)) {
       bestScore = score;
       best = sentence;
     }
@@ -1718,6 +1722,13 @@ async function answerOrChat(
   // link for "what happens if my project gets rejected?", or the same rate sentence for a
   // money question. If the answer still fails the same tests, say it cannot be confirmed
   // rather than shipping it.
+  // A reply that was nothing but reasoning strips down to nothing. Treat that as an
+  // unclear answer, so the honest line is posted instead of a bare placeholder.
+  if (result?.answer && !String(result.answer).replace(/<think[\s\S]*?<\/think>/gi, "").replace(/<\/?think>/gi, "").trim()) {
+    log.info("answer", `empty after stripping reasoning question="${question}"`);
+    result = { source: null, answer: "", unclear: true };
+  }
+
   const wantsPointerHere = /\bwhere\b|\blink\b|\bdocs?\b|\bread about\b|\bpage\b/i.test(question);
   const moneyQuestion = /\b(?:usd|dollars?|money|cash|paypal|paid|pay|real currency|exchange rate)\b/i.test(question);
   if (
