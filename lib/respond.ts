@@ -243,16 +243,23 @@ function hasDisallowedChannelMention(text: string, program: ProgramLike | null) 
 // Wording is never a reason to reject a cited answer: only the marker replies, a missing or
 // unverifiable citation, and channel mentions are checked here.
 function isGroundedAnswer(result: AnswerResult | null, program: ProgramLike | null = null) {
-  if (!result || !result.source || !result.answer) return false;
-  const programId = program?.id || "";
-  if (
-    !grounding.validatePassageCitations({
-      citations: result.passageCitations,
-      evidence: result.citationEvidence,
-      programId,
-    }).supported
-  )
+  if (!result || !result.source || !result.answer) {
+    log.info("grounding", `isGroundedAnswer false: missing ${!result ? "result" : !result.source ? "source" : "answer"}`);
     return false;
+  }
+  const programId = program?.id || "";
+  const citationCheck = grounding.validatePassageCitations({
+    citations: result.passageCitations,
+    evidence: result.citationEvidence,
+    programId,
+  });
+  if (!citationCheck.supported) {
+    log.info(
+      "grounding",
+      `isGroundedAnswer false: citations programId=${programId || "none"} citations=${JSON.stringify(result.passageCitations || null)} evidence=${(result.citationEvidence || []).length} errors=${(citationCheck.errors || []).join("|")}`,
+    );
+    return false;
+  }
   const source = result.source.trim().toUpperCase();
   if (!source || source === "NONE") return false;
   // Meta documents describing the bot's own rules are never a source of a user-facing answer.
