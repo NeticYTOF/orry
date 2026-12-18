@@ -645,7 +645,7 @@ async function classify(options: ClassifyOptions) {
       if (probe && probe.passages && probe.passages.length > 0) {
         const named = probe.passages.some((passage: { heading?: string }) => headingNames(passage.heading || ""));
         if (named) {
-          log.debug("engagement", "retrieval gate: a passage heading names the question");
+          log.info("engagement", "retrieval gate: a passage heading names the question");
           return { engage: true, intent: "support_question", error: null, source: "retrieval_question" };
         }
       }
