@@ -1089,13 +1089,23 @@ async function lookupAnswer(
   const enumerationMiss = Boolean(
     result?.answer && enumeratingQuestion(question) && missesEnumeration(result.answer, passages),
   );
+  // A pointer is the right answer when the question asked for one ("where do I read
+  // about X?"). It is a dodge when the question asked for a fact.
+  const wantsPointer = /\bwhere\b|\blink\b|\bdocs?\b|\bread about\b|\bpage\b/i.test(question);
+  const pointerOnly = Boolean(result?.answer && !wantsPointer && isBarePointer(result.answer));
   // For "what are the four tracks?" the model adds nothing: the answer is a list that
   // either is in the docs or is not. Asking the model first and then checking its reply
   // left a hole, because a run whose retrieval missed the list cached a confident
   // non-answer. So an enumeration goes straight to the passage tier.
   const enumerationOnly = enumeratingQuestion(question) && Boolean(enumerationAnswer(question, passages));
-  const why = hedged ? "a hedged reply" : enumerationMiss ? "a reply that names none of the items" : "no reply";
-  if ((enumerationOnly || emptyReply || hedged || enumerationMiss) && passages.length) {
+  const why = hedged
+    ? "a hedged reply"
+    : enumerationMiss
+      ? "a reply that names none of the items"
+      : pointerOnly
+        ? "a reply that only pointed at a page"
+        : "no reply";
+  if ((enumerationOnly || emptyReply || hedged || enumerationMiss || pointerOnly) && passages.length) {
     const direct = enumeratingQuestion(question)
       ? enumerationAnswer(question, passages)
       : directPassageAnswer(question, passages);
@@ -1247,6 +1257,16 @@ function enumerationSentence(text: string) {
 // spell out the full descriptions ... so I can't answer those parts." That hedge is noise
 // on top of a good answer, and it makes the whole reply read as a refusal. Drop the hedge
 // sentences, but never leave nothing behind.
+// "The current status page (/docs/eligibility) explains where things stand." is not an
+// answer: it names a page and asserts nothing. Short, one or two sentences, and nothing
+// but a pointer.
+function isBarePointer(answer: string) {
+  const text = String(answer || "").trim();
+  if (!text || text.length > 200) return false;
+  if (!/(?:https?:\/\/|\/docs\/|status page|check the|see the|read the)/i.test(text)) return false;
+  return text.split(/(?<=[.!?])\s+/).filter(Boolean).length <= 2;
+}
+
 const HEDGE_RE = /couldn'?t confirm|can'?t confirm this part|could not confirm|can'?t confirm that|can'?t answer those parts/i;
 
 function withoutHedge(answer: string) {
@@ -1478,13 +1498,23 @@ async function answerOrChat(
   const enumerationMiss = Boolean(
     result?.answer && enumeratingQuestion(question) && missesEnumeration(result.answer, passages),
   );
+  // A pointer is the right answer when the question asked for one ("where do I read
+  // about X?"). It is a dodge when the question asked for a fact.
+  const wantsPointer = /\bwhere\b|\blink\b|\bdocs?\b|\bread about\b|\bpage\b/i.test(question);
+  const pointerOnly = Boolean(result?.answer && !wantsPointer && isBarePointer(result.answer));
   // For "what are the four tracks?" the model adds nothing: the answer is a list that
   // either is in the docs or is not. Asking the model first and then checking its reply
   // left a hole, because a run whose retrieval missed the list cached a confident
   // non-answer. So an enumeration goes straight to the passage tier.
   const enumerationOnly = enumeratingQuestion(question) && Boolean(enumerationAnswer(question, passages));
-  const why = hedged ? "a hedged reply" : enumerationMiss ? "a reply that names none of the items" : "no reply";
-  if ((enumerationOnly || emptyReply || hedged || enumerationMiss) && passages.length) {
+  const why = hedged
+    ? "a hedged reply"
+    : enumerationMiss
+      ? "a reply that names none of the items"
+      : pointerOnly
+        ? "a reply that only pointed at a page"
+        : "no reply";
+  if ((enumerationOnly || emptyReply || hedged || enumerationMiss || pointerOnly) && passages.length) {
     const direct = enumeratingQuestion(question)
       ? enumerationAnswer(question, passages)
       : directPassageAnswer(question, passages);
