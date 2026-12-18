@@ -1598,7 +1598,10 @@ function directPassageAnswer(question: string, passages: Array<{ source?: string
   const enumerating = enumeratingQuestion(question);
   // An enumeration is a list somewhere in the retrieved set, not necessarily in the top
   // three: the row that names the items can rank below prose that repeats the noun.
-  const scope = enumerating ? passages : passages.slice(0, 3);
+  // A yes/no question needs the whole retrieved set, not the top three: the page that answers
+  // it often ranks below prose that merely repeats its nouns ("is research mode a track?" -
+  // the FAQ entry is a separate chunk from the research page), and the answer was unreachable.
+  const scope = enumerating || yesNoQuestion(question) ? passages : passages.slice(0, 3);
   // The first passage whose heading fits is not the best one: "Ore to spend" and "Spend
   // your Ore" both fit "what can i spend ore on?", and the first answers a different
   // question. Score every candidate and take the best.
