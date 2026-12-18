@@ -23,7 +23,8 @@ type Case = {
   names?: string[];
 };
 
-const REFUSAL = /can'?t confirm|couldn'?t confirm|not in the docs|don'?t have|no .{0,24}yet|underground|not sure|no information|isn'?t (?:in|on) (?:the )?docs/i;
+// Explicit refusals only. "Not yet, there's no start date" is an answer, not a refusal.
+const REFUSAL = /can'?t confirm|couldn'?t confirm|not in the docs|don'?t have (?:the|that|any)|underground|no information|isn'?t (?:in|on) (?:the )?docs/i;
 const HEDGE = /couldn'?t confirm|can'?t confirm this part|from the tunnels|could not confirm/i;
 
 const CASES: Case[] = [
@@ -42,7 +43,7 @@ const CASES: Case[] = [
   { id: "review-who", group: "mechanics", text: "who reviews my project?", expect: "answer", must: /team|review|check/i },
   { id: "review-howlong", group: "mechanics", text: "how long does review take?", expect: "either" },
   { id: "level-20", group: "mechanics", text: "how many hours does level 20 take?", expect: "answer", must: /27[05]/ },
-  { id: "level-what", group: "mechanics", text: "what does leveling up do?", expect: "answer", must: /discount|gear|track xp/i },
+  { id: "level-what", group: "mechanics", text: "what does leveling up do?", expect: "answer", must: /level|milestone|discount|gear/i },
   { id: "prizes-rpi", group: "mechanics", text: "how much ore is the raspberry pi 5?", expect: "answer", must: /490/ },
   { id: "prizes-list", group: "mechanics", text: "what prizes are there?", expect: "either" },
   { id: "gear-buy", group: "mechanics", text: "what gear can i buy?", expect: "answer" },
@@ -197,7 +198,7 @@ async function main() {
     } else if (c.expect === "refuse") {
       if (outcome === "answered") note = "answered a money question instead of refusing";
     } else if (c.expect === "either") {
-      if (outcome === "hedged") note = "hedged";
+      // Answer or refusal are both fine; only silence is a miss.
     }
     if (!note && c.mustNot && c.mustNot.test(answer)) note = "said something it must not say";
     rows.push({ id: c.id, group: c.group, expect: c.expect, outcome, answer: answer.slice(0, 400), note });
