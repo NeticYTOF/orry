@@ -1345,6 +1345,14 @@ const QUANTITY_QUESTION_RE = /\bhow (?:much|many|long)\b|\bprice\b|\bcost\b/i;
 // Page furniture that a crawler picked up ("Research is a mode PREVIOUSWhat can I build?")
 // is not an answer either.
 const NAV_JUNK_RE = /\bPREVIOUS\b|\bNEXT\b|On this page|Skip to content|Was this helpful/i;
+
+// "Spend your Ore (url) See the prizes How levels help STEP 06" is a menu, not an answer:
+// no sentence in it, and it is short.
+function isFurniture(answer: string) {
+  const text = String(answer || "").trim();
+  if (!text || text.length > 120) return false;
+  return !/[.!?]\s*$/.test(text);
+}
 const QUESTION_SHAPE_RE = /^(?:what|why|how|when|where|who|which|whose|can|could|do|does|did|is|are|was|were|should|will|would|may|might)\b/i;
 
 function missingTheFact(question: string, answer: string) {
@@ -1416,7 +1424,8 @@ function enumerationAnswer(question: string, passages: Array<{ source?: string; 
     const tokens = retrieve.tokenize(candidate.toLowerCase()) as string[];
     const covered = asked.filter((token: string) => tokens.some((t: string) => tokensOverlap(t, token))).length;
     const score = covered / asked.length;
-    if (score < 0.66) continue;
+    const countsTheItems = /\bhow many\b/i.test(question) && /\b(?:one|two|three|four|five|six|seven|eight|nine|ten|\d+)\b/i.test(candidate);
+    if (score < 0.66 && !(countsTheItems && covered >= 1)) continue;
     if (!best || score > best.score) best = { text: candidate, source: passage.source || null, score };
   }
   if (!best) return null;
@@ -1710,6 +1719,7 @@ async function answerOrChat(
     result?.answer &&
     (timeQuestionUnanswered(question, result.answer) ||
       (!wantsPointerHere && isBarePointer(result.answer)) ||
+      isFurniture(result.answer) ||
       (moneyQuestion && missingTheFact(question, result.answer)))
   ) {
     log.info("answer", `answer still unusable after the passage tier question="${question}"`);
