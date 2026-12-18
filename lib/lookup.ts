@@ -1702,6 +1702,28 @@ function bodyMatchAnswer(question: string, passages: Array<{ source?: string; he
   return { source: best.source, answer: best.sentence, direct: true };
 }
 
+// A fluent reply that never uses the passage's own claim is not an answer from the docs:
+// "there is no second chance, my whiskers twitch" answered "what happens if someone fakes
+// their hours?" while the docs say fraud means a permanent ban and everything taken back.
+// The fact check only knows numbers and times, so this compares words instead. Narrow on
+// purpose: the top passage heading has to name the question, and the reply has to share
+// almost none of the answering sentence's distinctive words, before the sentence wins.
+function claimlessAnswer(question: string, passages: Array<{ source?: string; heading?: string | null; text?: string }>, answer: string) {
+  const top = passages[0];
+  if (!top || !headingCoversQuestion(top.heading || "", question)) return null;
+  const sentence = bestSentenceFor(top.text || "", question);
+  if (!sentence || !isSubstantive(sentence)) return null;
+  const claim = retrieve
+    .tokenize(sentence.toLowerCase())
+    .filter((token: string) => token.length > 3 && !QUESTION_STOPWORDS.has(token)) as string[];
+  if (claim.length < 2) return null;
+  const said = [...new Set(retrieve.tokenize(String(answer || "").toLowerCase()) as string[])];
+  const shared = claim.filter((token: string) => said.some((word) => tokensOverlap(word, token))).length;
+  if (shared > 1) return null;
+  return sentence;
+}
+
+
 async function answerOrChat(
   question: string,
   contextPrompt = "",
@@ -1966,6 +1988,23 @@ async function answerOrChat(
         }
       } catch {
         log.debug("answer", "plain retrieval retry failed");
+      }
+    }
+  }
+
+  // A reply that uses none of the passage's claim is replaced by the claim itself.
+  if (result?.answer && !result.unclear && !result.direct && result.source && passages.length) {
+    const claim = claimlessAnswer(question, passages, result.answer);
+    if (claim) {
+      const groundedClaim = applyGroundingBoundary(
+        withPassageCitations({ source: passages[0].source || result.source, answer: claim, direct: true }, passages, prog),
+        prog,
+        question,
+        corpus,
+      );
+      if (groundedClaim) {
+        log.info("answer", `claimless_reply_replaced source=${groundedClaim.source || "NONE"} question="${question}"`);
+        result = groundedClaim;
       }
     }
   }
