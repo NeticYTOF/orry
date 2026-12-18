@@ -1762,8 +1762,14 @@ async function answerOrChat(
     /can'?t confirm|couldn'?t confirm|could not confirm|not in the docs|closest loaded doc|still underground|don'?t have (?:that|the|any)|no information/i.test(
       text || "",
     );
-  if ((!result || result.unclear || looksRefusal(String(result.answer || ""))) && passages.length) {
-    const fallback = enumeratingQuestion(question) ? enumerationAnswer(question, passages) : directPassageAnswer(question, passages);
+  // This runs even when nothing was retrieved: on the runs that refused, retrieval came back
+  // empty, so guarding the retry on passages.length is what let the refusal ship anyway.
+  if (!result || result.unclear || looksRefusal(String(result.answer || ""))) {
+    const fallback = passages.length
+      ? enumeratingQuestion(question)
+        ? enumerationAnswer(question, passages)
+        : directPassageAnswer(question, passages)
+      : null;
     const grounded = fallback ? applyGroundingBoundary(fallback, prog, question, corpus) : null;
     if (grounded) {
       log.info("answer", `refusal_replaced_by_passage source=${grounded.source || "NONE"} question="${question}"`);
