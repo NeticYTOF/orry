@@ -1190,6 +1190,7 @@ async function lookupAnswer(
   // left a hole, because a run whose retrieval missed the list cached a confident
   // non-answer. So an enumeration goes straight to the passage tier.
   const enumerationOnly = enumeratingQuestion(question) && Boolean(enumerationAnswer(question, passages));
+  const yesNoOnly = yesNoQuestion(question) && Boolean(directPassageAnswer(question, passages));
   const why = hedged
     ? "a hedged reply"
     : enumerationMiss
@@ -1201,7 +1202,10 @@ async function lookupAnswer(
           : timeMiss
             ? "a reply that never said when"
             : "no reply";
-  if ((enumerationOnly || emptyReply || hedged || enumerationMiss || pointerOnly || factMiss || timeMiss) && passages.length) {
+  if (
+    (enumerationOnly || yesNoOnly || emptyReply || hedged || enumerationMiss || pointerOnly || factMiss || timeMiss) &&
+    passages.length
+  ) {
     const direct = enumeratingQuestion(question)
       ? enumerationAnswer(question, passages)
       : directPassageAnswer(question, passages);
@@ -1567,6 +1571,16 @@ function withPassageCitations<T extends AnswerResult | null>(
   } as T;
 }
 
+// A yes/no question is answered by the docs' own sentence, not by a paraphrase of it: "is
+// loadout a real hack club program?" got "Hack Club is a nonprofit community of teenagers",
+// which is true and never answers the question, while the docs say "LOADOUT is a proposal for
+// a Hack Club program. Acceptance hasn't been confirmed." When the heading names the question
+// the sentence is the answer, the same way an enumeration is.
+const YES_NO_QUESTION_RE = /^\s*(?:is|are|was|were|does|do|did|can|could|will|would|should|has|have|had|am)\b/i;
+function yesNoQuestion(question: string) {
+  return YES_NO_QUESTION_RE.test(String(question || ""));
+}
+
 function directPassageAnswer(question: string, passages: Array<{ source?: string; heading?: string | null; text?: string }>): AnswerResult | null {
   const enumerating = enumeratingQuestion(question);
   // An enumeration is a list somewhere in the retrieved set, not necessarily in the top
@@ -1849,6 +1863,7 @@ async function answerOrChat(
   // left a hole, because a run whose retrieval missed the list cached a confident
   // non-answer. So an enumeration goes straight to the passage tier.
   const enumerationOnly = enumeratingQuestion(question) && Boolean(enumerationAnswer(question, passages));
+  const yesNoOnly = yesNoQuestion(question) && Boolean(directPassageAnswer(question, passages));
   const why = hedged
     ? "a hedged reply"
     : enumerationMiss
@@ -1860,7 +1875,10 @@ async function answerOrChat(
           : timeMiss
             ? "a reply that never said when"
             : "no reply";
-  if ((enumerationOnly || emptyReply || hedged || enumerationMiss || pointerOnly || factMiss || timeMiss) && passages.length) {
+  if (
+    (enumerationOnly || yesNoOnly || emptyReply || hedged || enumerationMiss || pointerOnly || factMiss || timeMiss) &&
+    passages.length
+  ) {
     const direct = enumeratingQuestion(question)
       ? enumerationAnswer(question, passages)
       : directPassageAnswer(question, passages);
