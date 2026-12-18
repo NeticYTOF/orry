@@ -318,6 +318,14 @@ async function finalize(
   };
   const placeholderTs = await placeholder;
 
+  // A model reply that was nothing but reasoning strips down to nothing, and the placeholder
+  // then stays in the channel as a bare "_thinking..._". Take it back out instead.
+  if (!cleanText.trim() && !cleanBlocks) {
+    await discardPlaceholder(client, channel, placeholderTs);
+    log.debug("respond", "answer was empty after stripping reasoning; placeholder removed");
+    return null;
+  }
+
   const suppressed = decidePostSuppression({ program, threadTs, placeholderTs, silencedBefore });
   if (suppressed) {
     await discardPlaceholder(client, channel, placeholderTs);
