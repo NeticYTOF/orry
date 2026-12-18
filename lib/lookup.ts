@@ -1216,7 +1216,8 @@ function wrongCorpus(source: string, question: string) {
 function bestSentenceFor(text: string, question: string) {
   const body = String(text || "")
     .split("\n")
-    .filter((line) => !line.trim().startsWith("#"))
+    .map((line) => line.replace(/^#{1,6}\s*/, "").replace(/\((?:https?:\/\/)[^)]*\)/g, " ").trim())
+    .filter(Boolean)
     .join(" ")
     .trim();
   const sentences = body
