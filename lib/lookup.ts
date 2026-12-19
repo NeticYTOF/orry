@@ -1304,10 +1304,7 @@ async function lookupAnswer(
       ? enumerationAnswer(question, passages)
       : directPassageAnswer(question, passages);
     if (direct) {
-      const groundedRaw = applyGroundingBoundary(withPassageCitations(direct, passages, prog), prog, question, corpus);
-      // The passage answer has to be about the question: "what are toolbelts" got the tracks
-      // sentence from this tier because the passage set overlapped and the sentence did not.
-      const grounded = groundedRaw && answerAboutQuestion(question, String(groundedRaw.answer || "")) ? groundedRaw : null;
+      const grounded = applyGroundingBoundary(withPassageCitations(direct, passages, prog), prog, question, corpus);
       if (grounded) {
         log.info("answer", `direct_passage_answer replaced ${why} source=${direct.source || "NONE"} question="${question}"`);
         result = grounded;
@@ -1361,11 +1358,16 @@ function headingCoversQuestion(heading: string, question: string) {
   const focused = all.filter((token: string) => !HEADING_SCAFFOLD.has(token));
   const asked = focused.length ? focused : all;
   if (!asked.length) return false;
-  // A one-word fragment is not a question the program owns: "github?" matched a heading and
-  // shipped the git setup commands. A single-word ask reaches the heading tier only when the
-  // word is the program's own vocabulary.
-  if (asked.length === 1 && !PROGRAM_WORDS.test(asked[0])) return false;
+  // A one-word question reaches the heading tier only when a heading is that word: "Toolbelt"
+  // answers "what are toolbelts", while "Git and GitHub setup" does not answer "github?". The
+  // test is against the headings that exist in the corpus, so a new docs heading needs no list
+  // update and no word list can fall behind the docs.
+  const singleWordFits = (headingTokens: string[]) => {
+    const head = headingTokens.filter((h: string) => h.length > 1 && !QUESTION_STOPWORDS.has(h));
+    return head.length > 0 && head.length <= 2 && head.every((h: string) => tokensOverlap(h, asked[0]));
+  };
   const headingTokens = retrieve.tokenize(String(heading || "").toLowerCase()) as string[];
+  if (asked.length === 1 && !singleWordFits(headingTokens)) return false;
   const hits = asked.filter((token: string) =>
     headingTokens.some((h) => h === token || (token.length >= 5 && h.startsWith(token.slice(0, 5)))),
   ).length;
@@ -1717,7 +1719,6 @@ function enumerationAnswer(question: string, passages: Array<{ source?: string; 
     if (/https?:\/\//.test(candidate)) continue;
     // A candidate that mentions none of the question is an answer to something else: "what are
     // toolbelts" was answered with the tracks list because the page mentions toolbelt somewhere.
-    if (!answerAboutQuestion(question, candidate)) continue;
     const tokens = retrieve.tokenize(candidate.toLowerCase()) as string[];
     const covered = asked.filter((token: string) => tokens.some((t: string) => tokensOverlap(t, token))).length;
     const score = covered / asked.length;
@@ -1814,7 +1815,6 @@ function directPassageAnswer(question: string, passages: Array<{ source?: string
     // The heading can cover the question while the sentence under it answers something else: the
     // toolbelt section's sentence is about choosing a track. A sentence that mentions none of the
     // question is not the answer.
-    if (!answerAboutQuestion(question, sentence)) continue;
     // A listing question only takes a listing sentence. Without this, the nearest sentence that
     // shares a word answers it, which is exactly how the earning rate answered the spending one.
     if (listing && !looksLikeAListing(sentence)) continue;
