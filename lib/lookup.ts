@@ -2267,11 +2267,12 @@ async function answerOrChat(
   // anyway. If none of the question's own words appear in the evidence it was drawn from, the
   // answer is not about the question and does not ship.
   if (result?.answer && !result.silent && passages.length && !looksRefusal(String(result.answer))) {
+    // The answer itself has to mention something the question asked about. Checking the passages
+    // was not enough: the tracks page mentions toolbelt somewhere, so the passage set overlapped
+    // while the sentence that shipped was about tracks.
     const askedTokens = questionTokens(question);
-    const evidenceTokens = new Set(
-      retrieve.tokenize(passages.map((p: any) => `${p.heading || ""} ${p.text || ""}`).join(" ").toLowerCase()) as string[],
-    );
-    const about = askedTokens.some((token: string) => [...evidenceTokens].some((word) => tokensOverlap(word, token)));
+    const answerTokens = new Set(retrieve.tokenize(String(result.answer || "").toLowerCase()) as string[]);
+    const about = askedTokens.some((token: string) => [...answerTokens].some((word) => tokensOverlap(word, token)));
     if (askedTokens.length && !about) {
       log.info("answer", `answer_not_about_the_question became uncertainty question="${question}"`);
       result = { source: null, answer: "", unclear: true };
