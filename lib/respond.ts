@@ -1136,13 +1136,14 @@ async function respond({
     kind,
     grounded,
     hasAnswer: Boolean(result?.answer),
-    // Silence is for a message that names nothing of the program AND that retrieval found
-    // nothing for. "how can I win" names no program noun but the corpus has passages for it,
-    // and a refusal there is a real answer; "can you write me a python script?" has no
-    // passages at all, and a refusal on it was the offtopic rule failing.
-    topical:
-      engagement.looksTopical(question, prog, { role, error: null }) ||
-      Boolean(result?.source && String(result.source).trim().toUpperCase() !== "NONE"),
+    // An addressed question gets an answer, a refusal, or nothing - and silence is the worst of
+    // the three when someone asked the bot something: it reads as broken, while "I can't
+    // confirm that" reads as honest. The vocabulary test that used to decide this is what kept
+    // "what do i do" and "can i share a promotion here" from ever being answered, and the two
+    // are indistinguishable from banter by any signal this layer has. The cost is accepted:
+    // an off-topic question addressed to the bot may now get a cannot-confirm instead of
+    // nothing.
+    topical: true,
     unclear: cannotTell,
     noEscalate: plan.noEscalate === true,
     requireGrounded: Boolean(requireGrounded),
