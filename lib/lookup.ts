@@ -1903,6 +1903,60 @@ function tokensOverlap(a: string, b: string) {
 // rejected?" shares none of them ("if we return a submission for fixes..."). Score against
 // the query we searched with, which carries the docs' own words, and require a full sentence
 // with real overlap so an unrelated line from the right page cannot win.
+// The sentence that answers the question, taken verbatim from a passage and presented as an
+// answer. Used when the model's own sentence fails the passage tier: a refusal is honest but a
+// fragment is not, so the sentence has to carry the answer's predicate, not just its subject.
+// "are the levels permanent?" must find "Your levels never reset", not the heading "Your field
+// levels" nor the sentence about the permanent discount.
+const ANSWER_POLARITY_RE =
+  /\b(?:yes|no|never|always|not|n't|stay|stays|remain|remains|permanent|permanently|reset|resets|carry over|carries over|continue|continues|forever|keeps?|lasts?)\b/i;
+
+function answerSentenceFor(
+  question: string,
+  passages: Array<{ source?: string; heading?: string | null; text?: string }>,
+): AnswerResult | null {
+  const subject = subjectOf(question);
+  const yesNo = yesNoQuestion(question);
+  let best: { source: string | null; answer: string; score: number } | null = null;
+  for (const passage of passages) {
+    if (wrongCorpus(passage.source || "", question)) continue;
+    const body = String(passage.text || "")
+      .split("\n")
+      .map((line) =>
+        line
+          .replace(/^#{1,6}\s*/, "")
+          .replace(/\((?:https?:\/\/)[^)]*\)/g, " ")
+          .replace(/<https?:\/\/[^>]*>/g, " ")
+          .replace(/https?:\/\/\S+/g, " ")
+          .trim(),
+      )
+      .filter(Boolean)
+      .join(" ")
+      .trim();
+    for (const raw of body.split(/(?<=[.!?])\s+/)) {
+      const sentence = raw.replace(/\s+/g, " ").trim();
+      if (sentence.split(/\s+/).length < 6) continue;
+      if (sentence.length > 320) continue;
+      if (/https?:|\|/.test(sentence)) continue;
+      if (NAV_JUNK_RE.test(sentence) || isFurniture(sentence) || restatesQuestion(question, sentence)) continue;
+      if (/\?$/.test(sentence)) continue;
+      if (subject && !new RegExp(`\\b${escapeRegExp(subject)}`, "i").test(sentence)) continue;
+      // A yes/no question is only answered by a sentence that carries the verdict. Without this
+      // the passage's nearest sentence answers a different question about the same subject.
+      if (yesNo && !ANSWER_POLARITY_RE.test(sentence)) continue;
+      const asked = new Set(questionTokens(question));
+      const tokens = retrieve.tokenize(sentence.toLowerCase()) as string[];
+      const score = tokens.filter((token: string) => asked.has(token)).length;
+      if (!best || score > best.score || (score === best.score && sentence.length < best.answer.length)) {
+        best = { source: passage.source || null, answer: sentence, score };
+      }
+    }
+  }
+  if (!best) return null;
+  const answer = /^[a-z]/.test(best.answer) ? best.answer.charAt(0).toUpperCase() + best.answer.slice(1) : best.answer;
+  return { source: best.source, answer, direct: true };
+}
+
 function bestRefusalSentence(question: string, passages: Array<{ source?: string; heading?: string | null; text?: string }>): AnswerResult | null {
   const asked = new Set(retrieve.tokenize(retrievalQuery(question, "")));
   if (!asked.size) return null;
@@ -2366,15 +2420,27 @@ async function answerOrChat(
 
   const wantsPointerHere = /\bwhere\b|\blink\b|\bdocs?\b|\bread about\b|\bpage\b/i.test(question);
   const moneyQuestion = /\b(?:usd|dollars?|money|cash|paypal|paid|pay|real currency|exchange rate)\b/i.test(question);
-  if (
-    result?.answer &&
-    (timeQuestionUnanswered(question, result.answer) ||
-      (!wantsPointerHere && isBarePointer(result.answer)) ||
-      isFurniture(result.answer) ||
-      (moneyQuestion && missingTheFact(question, result.answer)))
-  ) {
-    log.info("answer", `answer still unusable after the passage tier question="${question}"`);
-    result = { source: null, answer: "", unclear: true };
+  const badAnswer = (text: string) =>
+    timeQuestionUnanswered(question, text) ||
+    (!wantsPointerHere && isBarePointer(text)) ||
+    isFurniture(text) ||
+    (moneyQuestion && missingTheFact(question, text));
+  if (result?.answer && badAnswer(String(result.answer))) {
+    // The model wrote something the tier will not ship, and that used to end in the canned
+    // refusal even though the answering passage had already been retrieved. Answer with the
+    // passage's own sentence instead, but only when that sentence carries the answer's predicate
+    // and survives the same test the written answer just failed; otherwise decline.
+    const rescued = passages.length ? answerSentenceFor(question, passages) : null;
+    if (rescued && !badAnswer(String(rescued.answer || ""))) {
+      log.info(
+        "answer",
+        `unusable_answer_replaced_by_passage source=${rescued.source || "NONE"} question="${question}"`,
+      );
+      result = rescued;
+    } else {
+      log.info("answer", `answer still unusable after the passage tier question="${question}"`);
+      result = { source: null, answer: "", unclear: true };
+    }
   }
   if (result?.unclear && !result.silent) result.suggestedSource = likelySource(passages, prog);
   // Never cache an answer the guard above would have replaced. A cached miss is served
