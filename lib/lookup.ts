@@ -1733,7 +1733,6 @@ function listedItems(text: string) {
 function enumerationAnswer(question: string, passages: Array<{ source?: string; text?: string }>): AnswerResult | null {
   const asked = questionTokens(question);
   if (!asked.length) return null;
-  if (String(question).toLowerCase().includes("toolbelt")) { log.info("answer", "TRACE_ENUM asked=" + JSON.stringify(asked) + " passages=" + passages.length + " cands=" + JSON.stringify(passages.map((p: any) => { const rows = enumerationRows(p.text || ""); const listed = listedItems(p.text || ""); const c = listed ? listed.sentence : rows.length >= 3 ? rows.join(" ") : ""; return String(p.heading || "").slice(0, 30) + "::" + c.slice(0, 60); }))); }
   let best: { text: string; source: string | null; score: number } | null = null;
   for (const passage of passages) {
     if (wrongCorpus(passage.source || "", question)) continue;
