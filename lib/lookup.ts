@@ -1317,7 +1317,7 @@ function restatesQuestion(question: string, sentence: string) {
 function withoutHeading(text: string, heading: string | null | undefined) {
   const head = String(heading || "").trim();
   if (!head) return String(text || "");
-  const escaped = head.replace(/[.*+?^$\(\)|\[\]\\]/g, "\\function bestSentenceFor(text: string, question: string) {");
+  const escaped = head.replace(/[.*+?^$\(\)|\[\]\\]/g, "\\$&");
   return String(text || "").replace(new RegExp(escaped, "gi"), " ");
 }
 
