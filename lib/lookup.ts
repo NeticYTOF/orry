@@ -1595,7 +1595,11 @@ function enumeratedItems(text: string): string[] {
 
 function enumeratingQuestion(question: string) {
   // "how many tracks are there?" is answered by the same sentence that lists them.
-  return /\bwhat are\b|\bwhich are\b|\blist\b|\bname the\b|\bhow many\b/i.test(question);
+  // "what are toolbelts" is a definition question, not a list request: treating every "what are"
+  // as an enumeration sent it to the list tier, which could not read a sentence out of the Toolbelt
+  // chunk and scored a different page instead. A list question says so: how many, list, name the,
+  // which are, or what are the four/three/...
+  return /\bwhich are\b|\blist\b|\bname the\b|\bhow many\b|\bwhat are (?:the )?(?:four|three|five|two|six|all|different)\b/i.test(question);
 }
 
 // A confident reply that names none of the items the passage lists is a miss, the same
@@ -1739,7 +1743,26 @@ function enumerationAnswer(question: string, passages: Array<{ source?: string; 
     const rows = enumerationRows(passage.text || "");
     const listed = listedItems(passage.text || "");
     const candidate = listed ? listed.sentence : rows.length >= 3 ? rows.join(" ") : "";
-    if (!candidate) continue;
+    if (!candidate) {
+      // A chunk whose heading is the question's subject but whose list extraction is empty:
+      // answer with the heading's own body sentence rather than letting another chunk score.
+      // The Toolbelt heading is exactly this case - it has a body sentence and no list.
+      const subject = subjectOf(question);
+      const headingText = String(passage.heading || "");
+      if (subject && new RegExp(`\\b${escapeRegExp(subject.replace(/s$/, ""))}`, "i").test(headingText)) {
+        const body = String(passage.text || "")
+          .split("\n")
+          .filter((line) => !line.trim().startsWith("#"))
+          .join(" ")
+          .replace(/\((?:https?:\/\/)[^)]*\)/g, " ")
+          .replace(/https?:\/\/\S+/g, " ")
+          .replace(/\s+/g, " ")
+          .trim();
+        const sentence = body.split(/(?<=[.!?])\s+/).map((s: string) => s.trim()).find((s: string) => s.length >= 20 && s.length <= 400 && !/\?\s*$/.test(s));
+        if (sentence) return { source: passage.source || null, answer: sentence, direct: true };
+      }
+      continue;
+    }
     // "Who it's for (https://loadout.dino.icu/docs)" is page navigation, and it was served as
     // the answer to "how many tracks are there?" because it looked like a list of items.
     if (/https?:\/\//.test(candidate)) continue;
