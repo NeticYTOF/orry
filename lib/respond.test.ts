@@ -3067,3 +3067,12 @@ test("clarity: a sentence carrying a speaker label is dropped", () => {
   assert.equal(out.text, "");
   assert.equal(out.dropped.length, 1);
 });
+
+// A greeting is not a program question. "helo?" was answered with a program refusal.
+test("greetings are recognised and are not program questions", () => {
+  assert.equal(respond.isGreetingOnly("helo?"), true);
+  assert.equal(respond.isGreetingOnly("you good?"), true);
+  assert.equal(respond.isGreetingOnly("hey"), true);
+  assert.equal(respond.isGreetingOnly("hey can i use ai in my project?"), false);
+  assert.equal(respond.isGreetingOnly("what gets me ore?"), false);
+});

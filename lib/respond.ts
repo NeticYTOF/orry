@@ -615,6 +615,20 @@ function fallbackOpener(question: string) {
   return FALLBACK_NO_TOPIC[pickVariant(question, FALLBACK_NO_TOPIC.length)];
 }
 
+// A greeting with nothing else in it. Matched whole, so "hey can i use ai in my project?" is a
+// program question and "helo?" is not.
+const GREETING_ONLY =
+  /^(?:hi|hey|hello|helo|hallo|yo|sup|hiya|heya|moin|gm|gn|good (?:morning|afternoon|evening)|thanks|thank you|ty|cheers|you good|u good|how are you|how's it going|whats up|what's up|wassup|ok|okay|cool|nice|lol|lmao|haha)[\s!.?,]*$/i;
+const GREETING_LINES = [
+  () => "Moin. I'm around if you need something about the program.",
+  () => "Hey. Ask me anything about the program and I'll dig.",
+  () => "Hallo. I'm here if you need something.",
+];
+
+function isGreetingOnly(question: string): boolean {
+  return GREETING_ONLY.test(String(question || "").trim());
+}
+
 function uncertaintyText(
   _prog: ProgramLike | null,
   {
@@ -642,8 +656,12 @@ function uncertaintyText(
   // One refusal path, three shapes, chosen here and nowhere else: the model's own line when it
   // gave one, a plain line for a program question, a shorter human line for anything that is not
   // a program question. The asker's wording is never interpolated back into the sentence.
+  // A greeting, a thanks or a "you good?" is not a program question and never gets a program
+  // refusal: "helo?" was answered "I don't know that one well enough to give you a solid answer."
   const opener = modelLine
     ? modelLine
+    : isGreetingOnly(question)
+      ? pickVariant(question, GREETING_LINES)
     : personalLore
       ? "I don't know that part of my story, and I won't invent it."
       : general
@@ -1443,4 +1461,5 @@ export = {
   isGroundedAnswer,
   stripChannelMentions,
   clarifyAnswer,
+  isGreetingOnly,
 };
