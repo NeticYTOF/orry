@@ -805,8 +805,13 @@ function clarifyAnswer(answer: string, question: string): { text: string; droppe
     // approved hour adds 1 ore"), so overlap counts, not just containment.
     const alreadySaid = [...words].filter((word) => seen.has(word)).length;
     const addsNothing = words.size > 0 && alreadySaid / words.size >= 0.6;
+    // Only a sentence that is itself the ask is a restatement. An answer that says the fact in the
+    // question's own words ("you get 1 ore per approved hour") is the answer, not an echo.
     const restatesQuestion =
-      words.size > 0 && sentences.length > 1 && [...words].every((word) => questionWords.has(word));
+      sentences.length > 1 &&
+      /\?\s*$/.test(sentence) &&
+      words.size > 0 &&
+      [...words].every((word) => questionWords.has(word));
     // The first sentence is always kept: "Yes." and "That's right." carry no content words but
     // they are the answer, and dropping them is how a reply strips to nothing.
     // A sentence that carries a link or a mention is never dropped: the link is the evidence and
