@@ -1304,7 +1304,10 @@ async function lookupAnswer(
       ? enumerationAnswer(question, passages)
       : directPassageAnswer(question, passages);
     if (direct) {
-      const grounded = applyGroundingBoundary(withPassageCitations(direct, passages, prog), prog, question, corpus);
+      const groundedRaw = applyGroundingBoundary(withPassageCitations(direct, passages, prog), prog, question, corpus);
+      // The passage answer has to be about the question: "what are toolbelts" got the tracks
+      // sentence from this tier because the passage set overlapped and the sentence did not.
+      const grounded = groundedRaw && answerAboutQuestion(question, String(groundedRaw.answer || "")) ? groundedRaw : null;
       if (grounded) {
         log.info("answer", `direct_passage_answer replaced ${why} source=${direct.source || "NONE"} question="${question}"`);
         result = grounded;
@@ -1939,6 +1942,14 @@ function bodyMatchAnswer(question: string, passages: Array<{ source?: string; he
 // Does the message name anything the program owns? Used where a silent outcome is on the
 // table: a message naming nothing of the program is not a program question, so a refusal on it
 // is the bot answering a question nobody asked.
+// Does the answer mention anything the question asked about? Used at the call site so every
+// answer path is covered, including the ones that do not run through this module's tail.
+function answerAboutQuestion(question: string, answer: string): boolean {
+  const asked = questionTokens(question);
+  if (!asked.length) return true;
+  const said = new Set(retrieve.tokenize(String(answer || "").toLowerCase()) as string[]);
+  return asked.some((token: string) => [...said].some((word) => tokensOverlap(word, token)));
+}
 function namesProgram(text: string) {
   return PROGRAM_WORDS.test(String(text || ""));
 }
@@ -2131,7 +2142,10 @@ async function answerOrChat(
       ? enumerationAnswer(question, passages)
       : directPassageAnswer(question, passages);
     if (direct) {
-      const grounded = applyGroundingBoundary(withPassageCitations(direct, passages, prog), prog, question, corpus);
+      const groundedRaw = applyGroundingBoundary(withPassageCitations(direct, passages, prog), prog, question, corpus);
+      // The passage answer has to be about the question: "what are toolbelts" got the tracks
+      // sentence from this tier because the passage set overlapped and the sentence did not.
+      const grounded = groundedRaw && answerAboutQuestion(question, String(groundedRaw.answer || "")) ? groundedRaw : null;
       if (grounded) {
         log.info("answer", `direct_passage_answer replaced ${why} source=${direct.source || "NONE"} question="${question}"`);
         result = grounded;
@@ -2373,6 +2387,7 @@ export = {
   lookupAnswer,
   answerOrChat,
   namesProgram,
+  answerAboutQuestion,
   knownAnswer,
   exactClaimAllowed,
   applyGroundingBoundary,
