@@ -793,7 +793,14 @@ function clarifyAnswer(answer: string, question: string): { text: string; droppe
     .split(/(?<=[.!?])\s+/)
     .map((sentence) => sentence.trim())
     .filter(Boolean);
-  if (sentences.length < 2) return { text: String(answer).trim(), dropped: [] };
+  // A single sentence still goes through the label check: the "A: He's popular" leak was one
+  // sentence, and returning early here is what let it through.
+  const labelled = (sentence: string) => /^(?:A|Q|Orry|User|Assistant|Bot|Me|Them)\s*:\s*/i.test(sentence);
+  const unlabelled = sentences.filter((sentence) => !labelled(sentence));
+  const labelDropped = sentences.filter((sentence) => labelled(sentence));
+  if (unlabelled.length < 2) return { text: unlabelled.join(" "), dropped: labelDropped };
+  sentences.length = 0;
+  sentences.push(...unlabelled);
   const questionWords = clarityWords(question);
   const seen = new Set<string>();
   const kept: string[] = [];

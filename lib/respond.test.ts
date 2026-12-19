@@ -3059,3 +3059,11 @@ test("clarity: a bare affirmation survives as the answer", () => {
   const out = respond.clarifyAnswer("Yes. You keep the XP for the whole program.", "do i keep xp?");
   assert.match(out.text, /^Yes\./);
 });
+
+// A passage line pulled out with its speaker label ("A: ...") is a parse artefact. It shipped once
+// as the answer to a lore question and read as a transcript fragment, not as Orry.
+test("clarity: a sentence carrying a speaker label is dropped", () => {
+  const out = respond.clarifyAnswer("A: He's popular, good-looking, and got good grades.", "what do people say about goose lee?");
+  assert.equal(out.text, "");
+  assert.equal(out.dropped.length, 1);
+});
