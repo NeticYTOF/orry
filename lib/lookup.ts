@@ -1264,8 +1264,15 @@ function questionTokens(text: string) {
     .filter((token: string) => token.length > 2 && !QUESTION_STOPWORDS.has(token));
 }
 
+// Words that appear in almost every question and in many headings ("my project", "what should i
+// build"). They add noise to heading coverage rather than signal: "can i use ai in my project?"
+// failed to match the "Can I use AI?" heading because that heading does not say "project", and
+// the passage about team authorship won instead.
+const HEADING_SCAFFOLD = new Set(["project", "projects", "thing", "things", "stuff", "work", "working", "build", "building"]);
 function headingCoversQuestion(heading: string, question: string) {
-  const asked = questionTokens(question);
+  const all = questionTokens(question);
+  const focused = all.filter((token: string) => !HEADING_SCAFFOLD.has(token));
+  const asked = focused.length ? focused : all;
   if (!asked.length) return false;
   const headingTokens = retrieve.tokenize(String(heading || "").toLowerCase()) as string[];
   const hits = asked.filter((token: string) =>
