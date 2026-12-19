@@ -450,6 +450,64 @@ function isFaqAlias(question: string, prog: ProgramLike | string | null) {
   return canonicalFaqQuestion(question, prog).toLowerCase() !== cleaned;
 }
 
+// The docs FAQ is a list of questions with one-line answers under them. A question that matches a
+// FAQ heading is answered from that heading's body verbatim: no model, no sentence chooser, no
+// hedge check. That is the only way a one-line docs answer can come back identical every time, and
+// it is the path that should have fired for "is research mode a track?" and never did.
+function faqHeadingAnswer(
+  question: string,
+  passages: Array<{ source?: string; heading?: string | null; text?: string }>,
+) {
+  const normalize = (text: string) =>
+    (retrieve.tokenize(String(text || "").toLowerCase()) as string[]).filter(
+      (token: string) => token.length > 1 && !QUESTION_STOPWORDS.has(token),
+    );
+  const asked = normalize(question);
+  if (asked.length < 2) return null;
+  // A money question never takes this path: the docs answer those by not answering them.
+  if (/\b(?:usd|dollars?|money|cash|paypal|paid|pay|currency|exchange rate)\b/i.test(question)) return null;
+  let best: { answer: string; source: string | null; score: number } | null = null;
+  for (const passage of passages) {
+    const heading = String(passage.heading || "")
+      .replace(/\((?:https?:\/\/)[^)]*\)/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (!heading) continue;
+    const headingTokens = normalize(heading);
+    if (headingTokens.length < 2) continue;
+    const hits = asked.filter((token: string) =>
+      headingTokens.some((h: string) => h === token || tokensOverlap(h, token)),
+    ).length;
+    const coverage = hits / asked.length;
+    if (coverage < 0.8) continue;
+    const body = String(passage.text || "")
+      .split("\n")
+      .map((line) =>
+        line
+          .replace(/^#{1,6}\s*/, "")
+          .replace(/\((?:https?:\/\/)[^)]*\)/g, " ")
+          .trim(),
+      )
+      .filter(Boolean)
+      .filter((line) => !/^(?:previous|next|start here|on this page)\b/i.test(line))
+      .join(" ")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (!body) continue;
+    const bodyText = body.toLowerCase().startsWith(heading.toLowerCase())
+      ? body.slice(heading.length).trim()
+      : body;
+    if (bodyText.length < 8) continue;
+    if (!best || coverage > best.score) {
+      best = {
+        answer: bodyText.length > 400 ? `${bodyText.slice(0, 397).trimEnd()}...` : bodyText,
+        source: passage.source || null,
+        score: coverage,
+      };
+    }
+  }
+  return best;
+}
 function exactFaqAnswer(
   question: string,
   passages: Array<{ source: string; heading?: string; text: string }>,
@@ -1145,6 +1203,17 @@ async function lookupAnswer(
   const { passages } = await evidenceForQuestion(query, question, programId, prog, channel);
 
   const corpus = evidencePrompt(passages);
+  // A FAQ heading that matches the question answers it verbatim, before the model or the sentence
+  // chooser run at all: a one-line docs answer has to come back the same every time.
+  const faqDirect = faqHeadingAnswer(question, passages);
+  if (faqDirect) {
+    const grounded = applyGroundingBoundary(withPassageCitations(faqDirect, passages, prog), prog, question, corpus);
+    if (grounded) {
+      log.info("answer", `faq_heading_answer source=${grounded.source || "NONE"} question="${question}"`);
+      if (!contextPrompt) cache.put(question, grounded, cacheScope(prog));
+      return grounded;
+    }
+  }
   let result = exactFaqAnswer(question, passages);
   if (!result) result = exactDocLinkAnswer(question, passages, prog);
   if (!result) result = await answer.getGroundedAnswer(question, corpus, contextPrompt, prog, channel, { isPing });
@@ -1896,6 +1965,17 @@ async function answerOrChat(
     }
   }
   const corpus = evidencePrompt(passages);
+  // A FAQ heading that matches the question answers it verbatim, before the model or the sentence
+  // chooser run at all: a one-line docs answer has to come back the same every time.
+  const faqDirect = faqHeadingAnswer(question, passages);
+  if (faqDirect) {
+    const grounded = applyGroundingBoundary(withPassageCitations(faqDirect, passages, prog), prog, question, corpus);
+    if (grounded) {
+      log.info("answer", `faq_heading_answer source=${grounded.source || "NONE"} question="${question}"`);
+      if (!contextPrompt) cache.put(question, grounded, cacheScope(prog));
+      return grounded;
+    }
+  }
   let result = exactFaqAnswer(question, passages);
   if (!result) result = exactDocLinkAnswer(question, passages, prog);
   if (!result) {
