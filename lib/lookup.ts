@@ -1233,7 +1233,11 @@ async function lookupAnswer(
   {
     const subject = subjectOf(question);
     if (subject) {
-      const pattern = new RegExp(`\\b${escapeRegExp(subject.replace(/s$/, ""))}`, "i");
+      // A prefix match, not the exact word: the tokenizer turns "orgs" into "org" and the docs say
+      // "organizers", and "toolbelts" has to reach a heading that says "Toolbelt". An exact word
+      // test misses both, which is why the co-orgs question retrieves nothing.
+      const stem = escapeRegExp(subject.replace(/s$/, ""));
+      const pattern = new RegExp(`\\b${stem}\\w*`, "i");
       const have = passages.some((p: any) => pattern.test(`${p.heading || ""} ${p.text || ""}`));
       if (!have) {
         try {
