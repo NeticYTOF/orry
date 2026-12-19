@@ -1065,6 +1065,24 @@ async function applyPassageCitations(
     )
     .replace(/\n{3,}/g, "\n\n")
     .trim();
+  if (String(result && result.answer || "").includes("Choose the track it fits")) {
+    log.info("answer", "TRACE_TOOLBELT " + new Error().stack);
+  }
+  if (String(result && result.answer || "").includes("Choose the track it fits")) {
+    log.info("answer", "TRACE_TOOLBELT " + new Error().stack);
+  }
+  if (String(result && result.answer || "").includes("Choose the track it fits")) {
+    log.info("answer", "TRACE_TOOLBELT " + new Error().stack);
+  }
+  if (String(result && result.answer || "").includes("Choose the track it fits")) {
+    log.info("answer", "TRACE_TOOLBELT " + new Error().stack);
+  }
+  if (String(result && result.answer || "").includes("Choose the track it fits")) {
+    log.info("answer", "TRACE_TOOLBELT " + new Error().stack);
+  }
+  if (String(result && result.answer || "").includes("Choose the track it fits")) {
+    log.info("answer", "TRACE_TOOLBELT " + new Error().stack);
+  }
   return result;
 }
 
