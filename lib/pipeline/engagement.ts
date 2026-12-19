@@ -579,11 +579,7 @@ async function classify(options: ClassifyOptions) {
     !decision.error &&
     decision.intent === "addressed_smalltalk" &&
     options.addressed &&
-    looksLikeQuestion(options.message) &&
-    // The verdict said smalltalk, so only a message that names something the program owns is
-    // rescued into a program question. Rescuing every addressed question made the classifier
-    // verdict decorative: "why do we sleep?" was answered as if it were about LOADOUT.
-    topical()
+    looksLikeQuestion(options.message)
   ) {
     return { engage: true, intent: "support_question", error: null, source: "addressed_question" };
   }
@@ -599,10 +595,7 @@ async function classify(options: ClassifyOptions) {
     !decision.error &&
     decision.intent === "human_conversation" &&
     options.addressed &&
-    looksLikeQuestion(options.message) &&
-    // Same rule for a verdict of human_conversation: a program-owning noun is the only
-    // reason to override what the classifier said.
-    topical()
+    looksLikeQuestion(options.message)
   ) {
     return { engage: true, intent: "support_question", error: null, source: "program_question" };
   }
