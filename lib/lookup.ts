@@ -1811,6 +1811,10 @@ function directPassageAnswer(question: string, passages: Array<{ source?: string
     }
     const sentence = bestSentenceFor(withoutHeading(passage.text, passage.heading), question, passage.heading);
     if (!sentence) continue;
+    // The heading can cover the question while the sentence under it answers something else: the
+    // toolbelt section's sentence is about choosing a track. A sentence that mentions none of the
+    // question is not the answer.
+    if (!answerAboutQuestion(question, sentence)) continue;
     // A listing question only takes a listing sentence. Without this, the nearest sentence that
     // shares a word answers it, which is exactly how the earning rate answered the spending one.
     if (listing && !looksLikeAListing(sentence)) continue;
