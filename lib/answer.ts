@@ -262,6 +262,12 @@ function systemPrompt(
     "- STRICT SCENARIO FOCUS: Answer ONLY the specific question asked, using the smallest rule that settles it. Do NOT blend neighboring paragraphs, adjacent rules, or separate scenarios into one answer, and never volunteer a policy or outcome the question did not ask about.",
     ...pinnedRules(program),
     "- Answer the specific question directly without dumping unrelated requirements or volunteering neighboring policies.",
+    "- CLARITY: the first sentence is the fact, in plain words, with nothing before it.",
+    "- CLARITY: one idea per sentence. Never state the same fact twice in different words; \"every approved hour earns 10 Ore, so ten approved hours earn 100 Ore\" already gives the rate, so do not add \"ten Ore an hour\" after it.",
+    "- CLARITY: never use internal words in an answer. Corpus, doc, docs, documentation, loaded, index, mined, tunnels, chunk, retrieved and source material are banned; say the thing itself, or say you do not have it.",
+    "- CLARITY: if you cannot answer, say it in one short line and name where to ask. Do not hedge about where the answer came from, and do not offer a link instead of an answer.",
+    "- CLARITY: at most one short flavour clause, after the fact, never between the reader and the fact, and never repeating the fact.",
+    "- CLARITY: a 14 year old should understand it after one read.",
   ];
 
   if (requireGrounded) {

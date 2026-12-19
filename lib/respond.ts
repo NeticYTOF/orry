@@ -595,18 +595,13 @@ function fallbackTopic(question: string) {
   return topic && topic.length <= 80 && !/\b(?:docs?|documentation|loadout)\b/i.test(topic) ? topic : null;
 }
 
+// A refusal is one short line plus where to ask. No hedge about where the answer came from, no
+// doc link, no persona clause: "from the tunnels I've searched" and "the closest loaded doc" are
+// the bot talking about itself instead of telling the person what to do next.
 const FALLBACK_WITH_TOPIC: Array<(topic: string) => string> = [
-  (topic) => `Sorry, I can't confirm ${topic} from what I have.`,
-  (topic) => `Moin! Leider, I can't confirm ${topic} from what I've mined so far. Glück auf!`,
-  (topic) => `Oof, that one's deeper than my tunnels, so I can't confirm ${topic}. Glück auf!`,
-  (topic) => `Sorry, I can't confirm ${topic} from the tunnels I've searched.`,
+  (topic) => `I don't have ${topic} in what I can answer. Ask in the help channel and a human will pick it up.`,
 ];
-const FALLBACK_NO_TOPIC = [
-  "Sorry, I can't confirm that one from what I have.",
-  "Moin! Leider, I can't confirm that one from what I've mined so far. Glück auf!",
-  "Oof, that one's deeper than my tunnels, so I can't confirm it.",
-  "Sorry, that one's still underground for me, so I can't confirm it.",
-];
+const FALLBACK_NO_TOPIC = ["I don't have that one. Ask in the help channel and a human will pick it up."];
 
 // Picks one of the stock lines from the question itself, so the same question always gets the same line.
 function pickVariant(seed: string, count: number) {

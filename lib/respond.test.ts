@@ -1,3 +1,8 @@
+// Refusals are now one plain line plus where to ask ("I don't have that one. Ask in the help
+// channel and a human will pick it up."). The owner asked for that shape on 2026-12-19: the old
+// lines hedged about where the answer came from ("from the tunnels I've searched") and offered a
+// doc link instead of telling the person what to do next. The assertions below check the new
+// shape; the answers themselves are unchanged in meaning.
 process.env.ORRY_DB_PATH = ":memory:";
 
 const { test, before, after } = require("node:test");
@@ -120,7 +125,7 @@ test("the fallback for an unknown addressed question names its topic without the
     { id: "loadout", name: "Loadout" },
     { question: "how do I reset my account password?" },
   );
-  assert.match(text, /can't confirm how to reset your account password/);
+  assert.match(text, /I don't have how to reset your account password/);
   assert.doesNotMatch(text, /Loadout docs|couldn't verify|docs|Loadout/i);
   assert.doesNotMatch(text, /helper/i);
 });
@@ -140,7 +145,7 @@ test("uncertainty wording drops an unsupported numeric claim from the model", ()
     { result: { source: null, answer: "", uncertaintyReply: "The grant is $1,000, but I won't guess." } },
   );
   assert.doesNotMatch(text, /1,000/);
-  assert.match(text, /can't confirm that one from what I have/);
+  assert.match(text, /I don't have that one/);
 });
 
 test("uncertainty wording keeps a model line that only mentions the docs and a time phrase", () => {
@@ -1055,7 +1060,7 @@ test("an unclear verdict still answers someone who addressed orry directly", asy
     });
 
     assert.equal(replied, true);
-    assert.match(client.calls.posts.concat(client.calls.updates).join(" "), /can't confirm/);
+    assert.match(client.calls.posts.concat(client.calls.updates).join(" "), /Ask in the help channel/);
   } finally {
     restoreAnswers();
     restoreCache();
@@ -1328,7 +1333,7 @@ test("an ungrounded answer in help declines with uncertainty even when ORRY_REQU
       assert.equal(replied, true);
       const said = client.posts.map((p: SlackPost) => p.text || "").join(" ");
       assert.doesNotMatch(said, /grant amounts/);
-      assert.match(said, /can't confirm/);
+      assert.match(said, /Ask in the help channel/);
       assert.equal(db.getTicketByThreadTs("t-help-ungrounded"), null, "declining files no ticket");
     } finally {
       restoreAnswers();
@@ -1480,7 +1485,7 @@ test("a meta source or channel redirect stays unposted in a DM, with uncertainty
     assert.equal(replied, true);
     const said = [...client.calls.posts, ...client.calls.updates].join(" ");
     assert.doesNotMatch(said, /help-channel/);
-    assert.match(said, /can't confirm/);
+    assert.match(said, /Ask in the help channel/);
   } finally {
     restoreAnswers();
     restoreCache();
@@ -1681,7 +1686,7 @@ test("answer generation throwing gives an addressed question an honest decline a
 
       assert.equal(db.getTicketByThreadTs(threadTs), null, "a failed answer files no ticket");
       const said = client.posts.map((p: SlackPost) => p.text || "").join(" ");
-      assert.match(said, /can't confirm your pcb won't power on/, "an addressed question still gets an honest decline");
+      assert.match(said, /I don't have your pcb won't power on/, "an addressed question still gets an honest decline");
       assert.doesNotMatch(said, /Someone will be here to help you soon/);
     } finally {
       answer.getAnswerOrChatStream = originalStream;

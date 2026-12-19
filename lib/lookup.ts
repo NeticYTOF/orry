@@ -2030,9 +2030,18 @@ const DEBRIS_ANSWER_RE = /\bPREVIOUS\b[\s\S]*\bNEXT\b|^\s*(?:PREVIOUS|NEXT)\b|\b
 const ANSWER_VERB_RE =
   /\b(?:is|are|was|were|be|can|could|will|would|does|do|did|has|have|had|get|gets|got|take|takes|give|gives|earn|earns|mean|means|count|counts|need|needs|must|should|keep|keeps|stay|stays|reset|resets|use|uses|build|builds|ship|ships|submit|submits|join|joins|start|starts|open|opens|work|works|require|requires|cover|covers|include|includes|allow|allows|award|awards|track|tracks)\b/i;
 
-function debrisAnswer(text: string) {
+function debrisAnswer(text: string, question = "") {
   const body = String(text || "").replace(/\s+/g, " ").trim();
   if (!body) return true;
+  // "what do you think about goose" was answered with "From your first build session.": a real
+  // sentence shape, no verb, and nothing in common with the question. A short answer sharing no
+  // content word with the question is a fragment of a page, not an answer to it.
+  if (question) {
+    const asked = questionTokens(question).filter((t: string) => !SUBJECT_FILLER.has(t));
+    const bodyTokens = retrieve.tokenize(body.toLowerCase()) as string[];
+    const shared = asked.some((token: string) => bodyTokens.some((t: string) => tokensOverlap(t, token)));
+    if (asked.length && !shared && body.split(" ").length < 14) return true;
+  }
   if (DEBRIS_ANSWER_RE.test(body)) return true;
   if (/\((?:https?:\/\/|\/)[^)]*\)/.test(body)) return true;
   const words = body.split(" ").filter(Boolean);
@@ -2560,7 +2569,7 @@ async function answerOrChat(
   }
 
   // A heading, a breadcrumb or a link list is not an answer, however confident it looks.
-  if (result?.answer && debrisAnswer(String(result.answer))) {
+  if (result?.answer && debrisAnswer(String(result.answer), question)) {
     const entry = faqHeadingAnswer(question, programId);
     if (entry && !debrisAnswer(String(entry.answer))) {
       log.info("answer", `debris_answer_replaced_by_faq_entry question="${question}"`);
