@@ -918,7 +918,50 @@ async function handleMacroTrigger({
 }
 
 // channel ownership
-async function onMessage({ event, client, body }: HandlerArgs): Promise<void> {
+async function onMessage(args: HandlerArgs): Promise<void> {
+  const { event, client } = args;
+  const inflight = require("./inflight");
+  const ts = event && event.ts;
+  const prior = ts ? db.claimState(ts) : { claimed: false, completed: false, ageMs: 0 };
+  if (prior.claimed) {
+    if (prior.completed) return;
+    if (prior.ageMs < db.CLAIM_STALE_MS) return;
+    if (await botAlreadyRepliedInThread(args)) {
+      db.markCompleted(ts);
+      log.info("handlers", `stale claim ts=${ts} already answered in thread; marked complete`);
+      return;
+    }
+    db.releaseClaim(ts);
+    log.info("handlers", `retaking uncompleted claim ts=${ts} age=${Math.round(prior.ageMs / 1000)}s`);
+  }
+  inflight.begin(ts);
+  try {
+    await onMessageCore(args);
+    if (ts) db.markCompleted(ts);
+  } catch (error: unknown) {
+    if (ts) db.releaseClaim(ts);
+    log.error("handlers", `message ts=${ts} failed: ${messageIfAny(error)}`);
+  } finally {
+    inflight.end(ts);
+  }
+}
+
+async function botAlreadyRepliedInThread({ event, client }: HandlerArgs): Promise<boolean> {
+  try {
+    const threadTs = event.thread_ts || event.ts;
+    const res = await client.conversations.replies({ channel: event.channel, ts: threadTs, limit: 50 });
+    const botId = config.slack.botUserId;
+    return (res.messages || []).some((m: any) => {
+      const fromBot = m.user === botId || Boolean(m.bot_id);
+      return fromBot && Number(m.ts) > Number(event.ts);
+    });
+  } catch (error: unknown) {
+    log.debug("handlers", `thread reply check failed: ${messageIfAny(error)}`);
+    return false;
+  }
+}
+
+async function onMessageCore({ event, client, body }: HandlerArgs): Promise<void> {
   if (event.bot_id || event.subtype === "bot_message" || event.user === config.slack.botUserId) return;
   if (stagingBlocked(event.channel)) return;
 

@@ -185,6 +185,31 @@ async function startBot() {
 
   await joinPublicChannels(app.client);
   startSideWatchers(app.client);
+  registerShutdown(app);
+}
+
+// A deploy stops the bot with SIGTERM. Stop taking new events, let answers already
+// running finish, then exit. Bounded, so a stuck answer cannot hold a deploy forever;
+// whatever is still in flight is logged by ts so it can be checked by hand.
+function registerShutdown(app: any) {
+  const inflight = require("./lib/inflight");
+  let draining = false;
+  const shutdown = async (signal: string) => {
+    if (draining) return;
+    draining = true;
+    log.info("process", `draining on ${signal}: ${inflight.activeIds().length} message(s) in flight`);
+    try {
+      await app.stop();
+    } catch (e: unknown) {
+      log.warn("process", `app.stop during drain failed: ${errorText(e)}`);
+    }
+    const left = await inflight.drain(20000);
+    if (left.length) log.warn("process", `drain timed out with ${left.length} message(s) in flight: ${left.join(",")}`);
+    log.info("process", "drained; exiting");
+    process.exit(0);
+  };
+  process.on("SIGTERM", () => void shutdown("SIGTERM"));
+  process.on("SIGINT", () => void shutdown("SIGINT"));
 }
 
 async function runAskCli(question: string, programId: string | null): Promise<void> {

@@ -8,6 +8,11 @@ CREATE TABLE IF NOT EXISTS answered_messages (
   answered_at INTEGER NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS message_completions (
+  ts           TEXT PRIMARY KEY,
+  completed_at INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS thread_messages (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
   thread_ts  TEXT NOT NULL,

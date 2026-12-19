@@ -340,6 +340,30 @@ function claimMessage(ts: DbValue, channel = null) {
   return changes.changes > 0;
 }
 
+// A claim taken but never completed is the shape of a lost message: the answer was
+// being written when the process died, and every redelivery is refused by the claim.
+// completed_at separates "handled" from "started", so a stale claim can be retaken
+// instead of swallowing the message forever.
+const CLAIM_STALE_MS = 120000;
+
+function claimState(ts: DbValue) {
+  const row = query("SELECT answered_at FROM answered_messages WHERE ts = ?").get(ts) as { answered_at: number } | null;
+  if (!row) return { claimed: false, completed: false, ageMs: 0 };
+  const done = query("SELECT 1 AS done FROM message_completions WHERE ts = ?").get(ts);
+  return { claimed: true, completed: Boolean(done), ageMs: now() - row.answered_at };
+}
+
+function markCompleted(ts: DbValue) {
+  query("INSERT OR REPLACE INTO message_completions (ts, completed_at) VALUES (?, ?)").run(ts, now());
+}
+
+function releaseClaim(ts: DbValue) {
+  query("DELETE FROM answered_messages WHERE ts = ? AND NOT EXISTS (SELECT 1 FROM message_completions WHERE ts = ?)").run(
+    ts,
+    ts,
+  );
+}
+
 function wasAnswered(ts: DbValue) {
   return !!query("SELECT 1 FROM answered_messages WHERE ts = ?").get(ts);
 }
@@ -1954,6 +1978,10 @@ export = {
   getLearnedFactsWithThreads,
   startSweeper,
   claimMessage,
+  claimState,
+  markCompleted,
+  releaseClaim,
+  CLAIM_STALE_MS,
   wasAnswered,
   touchThread,
   getThread,
