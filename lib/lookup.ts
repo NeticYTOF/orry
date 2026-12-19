@@ -1203,16 +1203,8 @@ async function lookupAnswer(
           : timeMiss
             ? "a reply that never said when"
             : "no reply";
-  // A passage that can answer the question runs the passage tier whether or not the model
-  // hedged: the hedge test is a phrase list, and every phrasing it misses turns a passage answer
-  // into a refusal. What decides is whether a passage qualifies, not how the reply was worded.
-  const passageQualifies = passages.some(
-    (passage: { heading?: string | null; text?: string }) =>
-      headingCoversQuestion(passage.heading || "", question) ||
-      (QUANTITY_QUESTION_RE.test(question) && bodyCarriesItem(passage.text || "", question)),
-  );
   if (
-    (passageQualifies || enumerationOnly || yesNoOnly || emptyReply || hedged || enumerationMiss || pointerOnly || factMiss || timeMiss) &&
+    (enumerationOnly || yesNoOnly || emptyReply || hedged || enumerationMiss || pointerOnly || factMiss || timeMiss) &&
     passages.length
   ) {
     const direct = enumeratingQuestion(question)
@@ -2003,16 +1995,8 @@ async function answerOrChat(
           : timeMiss
             ? "a reply that never said when"
             : "no reply";
-  // A passage that can answer the question runs the passage tier whether or not the model
-  // hedged: the hedge test is a phrase list, and every phrasing it misses turns a passage answer
-  // into a refusal. What decides is whether a passage qualifies, not how the reply was worded.
-  const passageQualifies = passages.some(
-    (passage: { heading?: string | null; text?: string }) =>
-      headingCoversQuestion(passage.heading || "", question) ||
-      (QUANTITY_QUESTION_RE.test(question) && bodyCarriesItem(passage.text || "", question)),
-  );
   if (
-    (passageQualifies || enumerationOnly || yesNoOnly || emptyReply || hedged || enumerationMiss || pointerOnly || factMiss || timeMiss) &&
+    (enumerationOnly || yesNoOnly || emptyReply || hedged || enumerationMiss || pointerOnly || factMiss || timeMiss) &&
     passages.length
   ) {
     const direct = enumeratingQuestion(question)
