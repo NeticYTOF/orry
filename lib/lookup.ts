@@ -1321,7 +1321,7 @@ function withoutHeading(text: string, heading: string | null | undefined) {
   return String(text || "").replace(new RegExp(escaped, "gi"), " ");
 }
 
-function bestSentenceFor(text: string, question: string) {
+function bestSentenceFor(text: string, question: string, heading = "") {
   const body = String(text || "")
     .split("\n")
     .map((line) => line.replace(/^#{1,6}\s*/, "").replace(/\((?:https?:\/\/)[^)]*\)/g, " ").trim())
@@ -1355,6 +1355,11 @@ function bestSentenceFor(text: string, question: string) {
   // "what can i spend ore on?". Short sentences are a fallback, not a first choice.
   const pool = substantive.length ? substantive : sentences;
   const distinctive = distinctiveTokens(question);
+  // A heading that names the question ("Spend your Ore" for "what can i spend ore on?") makes
+  // the sentences under it relevant even when they share none of the question words: the
+  // answering line there is a tagline ("Buy gear for your next build."). Without this the
+  // distinctive-word guard dropped it and the earning sentence answered a spending question.
+  const headingAnswers = headingCoversQuestion(heading, question);
   let best = "";
   let bestScore = -1;
   for (const sentence of pool) {
@@ -1362,7 +1367,8 @@ function bestSentenceFor(text: string, question: string) {
     const score = tokens.filter((token: string) => asked.has(token)).length;
     // At least one specific word has to be there, or "ore" alone is enough to match
     // "Why are you greedy?".
-    if (distinctive.length && !tokens.some((token: string) => distinctive.some((word) => tokensOverlap(token, word)))) continue;
+    if (!headingAnswers && distinctive.length && !tokens.some((token: string) => distinctive.some((word) => tokensOverlap(token, word))))
+      continue;
     // "What can i spend ore on?" is not a quantity question, so a sentence carrying a number
     // ("Approved hours times 10 Ore") is answering something else. On a tie, the sentence
     // without a number wins.
@@ -1652,7 +1658,7 @@ function directPassageAnswer(question: string, passages: Array<{ source?: string
       const listed = enumerationSentence(passage.text || "");
       if (listed) return { source: passage.source || null, answer: listed, direct: true };
     }
-    const sentence = bestSentenceFor(withoutHeading(passage.text, passage.heading), question);
+    const sentence = bestSentenceFor(withoutHeading(passage.text, passage.heading), question, passage.heading);
     if (!sentence) continue;
     // A listing question only takes a listing sentence. Without this, the nearest sentence that
     // shares a word answers it, which is exactly how the earning rate answered the spending one.
