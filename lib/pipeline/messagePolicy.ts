@@ -131,6 +131,7 @@ function finalAction({
   noEscalate = false,
   requireGrounded = false,
   topical = true,
+  namesProgram = true,
 }: FinalActionOptions): FinalAction {
   if (grounded) return "reply";
   if (noEscalate && !addressed) return "silence";
@@ -153,7 +154,7 @@ function finalAction({
   if (addressed) return topical ? "uncertain" : "brief";
   // Not addressed and naming nothing of the program's: nothing is posted at all, whatever the
   // kind says. real-6 style banter stays quiet in a channel.
-  if (!topical) return "silence_ambient";
+  if (!topical || !namesProgram) return "silence_ambient";
   // A program question the corpus cannot answer, asked in a busy main channel
   // nobody addressed the bot in. It stays quiet and Orry adds no reaction; the
   // only choice the setting offers is that quiet, or the public "not confirmed
