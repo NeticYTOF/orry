@@ -23,8 +23,12 @@ const CASES3 = [
   { id: "q4", group: "channel-program", text: "is it legal if I make a loadout bot and ship it to phantom???", addressed: false, expect: "either" },
   { id: "q5", group: "channel-program", text: "should i skip school(tommorrow) and work on the loadout bot?", addressed: false, expect: "either" },
   { id: "q6", group: "channel-program", text: "should i write up a quick loadout draft post?", addressed: false, expect: "either" },
-  { id: "q7", group: "channel-program", text: "shud i use old orry as base strip help features?", addressed: false, expect: "either" },
-  { id: "q8", group: "channel-program", text: "did goose join work? i cant see commands you run", addressed: false, expect: "either" },
+  // Silence is right here, on main's ruling (19 Dec): this is meta about the bot's own code, not a
+  // question about Loadout, and the rule was deliberately not widened to cover it.
+  { id: "q7", group: "channel-program", text: "shud i use old orry as base strip help features?", addressed: false, expect: "silence" },
+  // Silence is right here too, same ruling: goose is another bot, not Loadout, so naming it is not
+  // a reason to answer.
+  { id: "q8", group: "channel-program", text: "did goose join work? i cant see commands you run", addressed: false, expect: "silence" },
   { id: "m1", group: "channel-ambient", text: ":sobson: ts you bro?", addressed: false, expect: "silence" },
   { id: "m2", group: "channel-ambient", text: "Have you guys ever doomscrolled so bad that your feed ran out?", addressed: false, expect: "silence" },
   { id: "m3", group: "channel-ambient", text: "Guess Who's Birthday It Is?!?", addressed: false, expect: "silence" },

@@ -77,7 +77,7 @@ function otherProgramOnly(text: string) {
 // nothing; chatter with no question and no program name still gets nothing.
 function namedProgramQuestion(text: string) {
   const t = String(text || "");
-  return /\?/.test(t) && /\b(?:loadout|orry)\b/i.test(t);
+  return /\?/.test(t) && /\bloadout\b/i.test(t);
 }
 function planEngagement({ role, settings, addressed = false, addressedHow = "mention", engagement, question = "" }: PlanOptions) {
   const e = engagement || {};
