@@ -1751,7 +1751,11 @@ function enumerationAnswer(question: string, passages: Array<{ source?: string; 
       // A chunk whose heading is the question's subject but whose list extraction is empty:
       // answer with the heading's own body sentence rather than letting another chunk score.
       // The Toolbelt heading is exactly this case - it has a body sentence and no list.
-      const subject = subjectOf(question);
+      // Only a definition question takes this path. A count question ("how many hours does level 20
+      // take?") is answered by the list, not by whatever sentence sits under a matching heading:
+      // "As many as you like" is a real docs sentence and a wrong answer to it.
+      const definition = /^\s*(?:what(?:'s| is| are)|who(?:'s| is| are)|define|explain)\b/i.test(question) && !/\bhow (?:many|much|long|soon)\b/i.test(question);
+      const subject = definition ? subjectOf(question) : null;
       const headingText = String(passage.heading || "");
       if (subject && new RegExp(`\\b${escapeRegExp(subject.replace(/s$/, ""))}`, "i").test(headingText)) {
         const body = String(passage.text || "")
