@@ -1226,7 +1226,17 @@ async function lookupAnswer(
   const query = retrievalQuery(question, contextPrompt, prog);
   const { passages } = await evidenceForQuestion(query, question, programId, prog, channel);
 
-  const corpus = evidencePrompt(passages);
+  // The model composes only from passages that are about the question's subject. The passages
+  // themselves stay intact, because the pointer and the helper reply still need them; it is the
+  // evidence handed to the model that is narrowed. "what are toolbelts" was answered from the
+  // tracks page because that page mentions toolbelt somewhere and nothing else did.
+  const subject = subjectOf(question);
+  let evidencePassages = passages;
+  if (subject && passages.length) {
+    const pattern = new RegExp(`\\b${escapeRegExp(subject)}`, "i");
+    evidencePassages = passages.filter((p: any) => pattern.test(`${p.heading || ""} ${p.text || ""}`));
+  }
+  const corpus = evidencePrompt(evidencePassages);
   // A FAQ heading that matches the question answers it verbatim, before the model or the sentence
   // chooser run at all: a one-line docs answer has to come back the same every time.
   const faqDirect = faqHeadingAnswer(question, passages, programId);
@@ -2048,7 +2058,17 @@ async function answerOrChat(
       }
     }
   }
-  const corpus = evidencePrompt(passages);
+  // The model composes only from passages that are about the question's subject. The passages
+  // themselves stay intact, because the pointer and the helper reply still need them; it is the
+  // evidence handed to the model that is narrowed. "what are toolbelts" was answered from the
+  // tracks page because that page mentions toolbelt somewhere and nothing else did.
+  const subject = subjectOf(question);
+  let evidencePassages = passages;
+  if (subject && passages.length) {
+    const pattern = new RegExp(`\\b${escapeRegExp(subject)}`, "i");
+    evidencePassages = passages.filter((p: any) => pattern.test(`${p.heading || ""} ${p.text || ""}`));
+  }
+  const corpus = evidencePrompt(evidencePassages);
   // A FAQ heading that matches the question answers it verbatim, before the model or the sentence
   // chooser run at all: a one-line docs answer has to come back the same every time.
   const faqDirect = faqHeadingAnswer(question, passages, programId);
