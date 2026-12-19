@@ -1910,7 +1910,7 @@ function tokensOverlap(a: string, b: string) {
 // levels" nor the sentence about the permanent discount.
 
 const ANSWER_POLARITY_RE =
-  /\b(?:yes|no|never|always|not|n't|stay|stays|remain|remains|permanent|permanently|reset|resets|carry over|carries over|continue|continues|forever|keeps?|lasts?)\b/i;
+  /\b(?:yes|no|never|always|not|n't|stay|stays|remain|remains|reset|resets|carry over|carries over|continue|continues|forever|keeps?|lasts?)\b/i;
 
 function answerSentenceFor(
   question: string,
