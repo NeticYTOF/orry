@@ -242,6 +242,24 @@ function hasDisallowedChannelMention(text: string, program: ProgramLike | null) 
 
 // Wording is never a reason to reject a cited answer: only the marker replies, a missing or
 // unverifiable citation, and channel mentions are checked here.
+// #loadout is mostly banter, and a bot that answers a joke with "I can't confirm that" is the
+// thing everyone mutes. A deny-list, not an allow-list: these patterns only ever silence, so a
+// miss costs a refusal on banter rather than silence on a real question - the failure mode the
+// allow-list had, where a docs heading that named no program noun went unanswered.
+const CLEARLY_NOT_PROGRAM: RegExp[] = [
+  /\b(?:weather|forecast|temperature|raining)\b/i,
+  /\b(?:joke|meme|funny|roast)\b/i,
+  /\b(?:president|prime minister|capital of|population of|who won|election)\b/i,
+  /\b(?:write|code|debug|fix|build)\b[^?.!]{0,40}\b(?:python|javascript|typescript|java|c\+\+|rust|script|program|homework)\b/i,
+  /\b(?:homework|essay|translate|poem|song lyrics|recipe)\b/i,
+  /\b(?:stock price|bitcoin|crypto|score|match last night)\b/i,
+  /^\s*(?:lol|lmao|gm|gn|thanks|ty|hi|hello|hey)\b[\s!.?]*$/i,
+];
+function clearlyNotProgram(text: string) {
+  const t = String(text || "");
+  return CLEARLY_NOT_PROGRAM.some((pattern) => pattern.test(t));
+}
+
 function isGroundedAnswer(result: AnswerResult | null, program: ProgramLike | null = null) {
   if (!result || !result.source || !result.answer) return false;
   const programId = program?.id || "";
@@ -1143,7 +1161,7 @@ async function respond({
     // are indistinguishable from banter by any signal this layer has. The cost is accepted:
     // an off-topic question addressed to the bot may now get a cannot-confirm instead of
     // nothing.
-    topical: true,
+    topical: !clearlyNotProgram(question),
     unclear: cannotTell,
     noEscalate: plan.noEscalate === true,
     requireGrounded: Boolean(requireGrounded),
