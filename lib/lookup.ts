@@ -1143,6 +1143,18 @@ async function lookupAnswer(
 
   const query = retrievalQuery(question, contextPrompt, prog);
   const { passages } = await evidenceForQuestion(query, question, programId, prog, channel);
+  // TEMPORARY diagnostic (ORRY_DEBUG_PASSAGES): prints the passages this path actually hands
+  // the chooser, so the live set can be compared with knowledge.getEvidenceContext.
+  if (process.env.ORRY_DEBUG_PASSAGES) {
+    log.info(
+      "debug",
+      `debug_passages question=${JSON.stringify(question)} count=${passages.length} ` +
+        passages
+          .slice(0, 6)
+          .map((p: { heading?: string; text?: string }, i: number) => `[${i}] ${p.heading} :: ${String(p.text || "").slice(0, 120)}`)
+          .join(" | "),
+    );
+  }
   const corpus = evidencePrompt(passages);
   let result = exactFaqAnswer(question, passages);
   if (!result) result = exactDocLinkAnswer(question, passages, prog);
