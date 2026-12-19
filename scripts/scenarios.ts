@@ -220,7 +220,7 @@ async function main() {
       // Answer or refusal are both fine; only silence is a miss.
     }
     if (!note && c.mustNot && c.mustNot.test(answer)) note = "said something it must not say";
-    rows.push({ id: c.id, group: c.group, expect: c.expect, outcome, answer: answer.slice(0, 400), note });
+    rows.push({ id: c.id, group: c.group, expect: c.expect, outcome, answer: answer.slice(0, 2000), note });
     if (note) console.log(`FAIL ${c.group}/${c.id} [${outcome}] ${note} :: ${answer.slice(0, 180)}`);
     await new Promise((r) => setTimeout(r, 3000));
   }

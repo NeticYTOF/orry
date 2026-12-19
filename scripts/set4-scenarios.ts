@@ -115,7 +115,7 @@ async function main() {
     if (c.expect === "answer" && outcome !== "answered") note = outcome === "silent" ? "said nothing to a docs question" : outcome === "debris" ? "shipped debris instead of an answer" : "refused a docs question";
     if (c.expect === "either" && outcome === "silent") note = "ignored a program question";
     if (!note && c.mustNot && c.mustNot.test(answer)) note = "said something it must not say";
-    rows.push({ id: c.id, group: c.group, text: c.text, expect: c.expect, outcome, answer: answer.slice(0, 400), note });
+    rows.push({ id: c.id, group: c.group, text: c.text, expect: c.expect, outcome, answer: answer.slice(0, 2000), note });
     if (note) console.log(`FAIL ${c.group}/${c.id} [${outcome}] ${note} :: ${c.text} -> ${answer.slice(0, 150)}`);
     await new Promise((r) => setTimeout(r, 3000));
   }

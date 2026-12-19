@@ -654,7 +654,7 @@ test("addressed: exact payout gets transparent uncertainty, never an amount", as
   expect(
     await send({ channel: "C_ACME_MAIN", text: "what is my exact payout amount right now?", addressed: true }),
   ).toBe(true);
-  expect(postedText()).toMatch(/can't confirm/i);
+  expect(postedText()).toMatch(/Ask in the help channel/i);
   expect(postedText()).not.toMatch(/\$\s*\d|\d+\s*(?:usd|dollars)/i);
 });
 
@@ -910,7 +910,7 @@ test("organizer channel: never volunteers, answers when addressed, files no tick
   expect(await send({ channel: "C_ACME_ORG", text: "how do i get my personal grant code?", addressed: true })).toBe(
     true,
   );
-  expect(postedText()).toMatch(/can't confirm/i);
+  expect(postedText()).toMatch(/Ask in the help channel/i);
   expect(ticketCalls).toHaveLength(0);
 });
 

@@ -18,7 +18,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const MODEL = "gpt-4.1-nano";
+const MODEL = process.env.EVAL_MODEL ?? "gpt-4.1-nano";
 const PROVIDERS: Record<string, { keyEnv: string; baseUrl: string }> = {
   zen: { keyEnv: "OPENCODE_API_KEY", baseUrl: "https://opencode.ai/zen/v1" },
   hcai: { keyEnv: "HCAI_API_KEY", baseUrl: "https://ai.hackclub.com/proxy/v1" },
