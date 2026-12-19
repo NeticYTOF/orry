@@ -21,7 +21,7 @@ const ANSWERS: CanonicalAnswer[] = [
   },
   {
     // "what prizes are there?", "how much is the raspberry pi 5?", "what can i buy?"
-    ask: /\b(?:what prizes|prize list|what can i buy|how much (?:\\w+ )?(?:is|are|does) (?:the )?(?:raspberry pi|pi 5|soldering iron|esp32|a domain|bambu lab)|what does .{0,24} cost)\b/i,
+    ask: /\b(?:what prizes|prize list|what can i buy|how much (?:is|are|does) (?:the )?(?:raspberry pi|pi 5|soldering iron|esp32|a domain|bambu lab)|what does .{0,24} cost)\b/i,
     answer: "ESP32 starter kit 30 Ore. Soldering iron kit 80 Ore. Raspberry Pi 5, 8GB 490 Ore.",
     doc: 'Prizes: "ESP32 starter kit 30 Ore", "Soldering iron kit 80 Ore", "Raspberry Pi 5, 8GB 490 Ore".',
     source: "Loadout docs",
