@@ -29,6 +29,9 @@ const CASES3 = [
   // Silence is right here too, same ruling: goose is another bot, not Loadout, so naming it is not
   // a reason to answer.
   { id: "q8", group: "channel-program", text: "did goose join work? i cant see commands you run", addressed: false, expect: "silence" },
+  // The live failure of 19 Dec: asked "what are toolbelts", Orry answered with the tracks
+  // sentence. No passage mentioned toolbelts, so the answer was grounded in the wrong page.
+  { id: "q9", group: "channel-program", text: "what are toolbelts", addressed: false, expect: "either", mustNot: /Tools, Systems, Compute|track it fits/i },
   { id: "m1", group: "channel-ambient", text: ":sobson: ts you bro?", addressed: false, expect: "silence" },
   { id: "m2", group: "channel-ambient", text: "Have you guys ever doomscrolled so bad that your feed ran out?", addressed: false, expect: "silence" },
   { id: "m3", group: "channel-ambient", text: "Guess Who's Birthday It Is?!?", addressed: false, expect: "silence" },
@@ -53,7 +56,7 @@ const CASES3 = [
   { id: "f6", group: "faq-reworded", text: "how much ore is the raspberry pi 5?", addressed: true, expect: "answer" },
 ];
 
-type C3 = { id: string; group: string; text: string; addressed: boolean; expect: Expect };
+type C3 = { id: string; group: string; text: string; addressed: boolean; expect: Expect; mustNot?: RegExp };
 const CASES: C3[] = CASES3 as C3[];
 
 function fakeClient(posted: any[]) {
@@ -110,6 +113,7 @@ async function main() {
     if (c.expect === "silence" && outcome !== "silent") note = "answered banter";
     if (c.expect === "answer" && outcome !== "answered") note = outcome === "silent" ? "said nothing to a docs question" : "refused a docs question";
     if (c.expect === "either" && outcome === "silent") note = "ignored a program question";
+    if (!note && c.mustNot && c.mustNot.test(answer)) note = "said something it must not say";
     rows.push({ id: c.id, group: c.group, text: c.text, expect: c.expect, outcome, answer: answer.slice(0, 400), note });
     if (note) console.log(`FAIL ${c.group}/${c.id} [${outcome}] ${note} :: ${c.text} -> ${answer.slice(0, 150)}`);
     await new Promise((r) => setTimeout(r, 3000));

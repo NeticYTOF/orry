@@ -59,11 +59,10 @@ function addressedSilence(e: EngagementResult): string | null {
 // that silence makes worse: they are testing whether it is broken. A greeting or a thanks is not
 // a question and still gets nothing.
 function aliveCheck(text: string) {
-  const t = String(text || "").trim();
-  if (!/\?/.test(t)) return false;
-  const words = t.replace(/<@[^>]+>/g, " ").trim().split(/\s+/).filter(Boolean);
-  if (words.length > 5) return false;
-  return /\b(?:you|u|ya|there|good|alive|around|here|ok|okay|up|helo|hello|hey|hi|orry|bot)\b/i.test(t);
+  const t = String(text || "");
+  // A question mark is the signal: the ping is asking something, whether it is "helo?" or "who is
+  // the best co org?". A greeting or a thanks without one is not a question and still gets nothing.
+  return /\?/.test(t);
 }
 // A message about a different program is not a Loadout question. Orry speaks for Loadout, so it
 // stays out of other programs rather than answering or declining them.
