@@ -473,6 +473,11 @@ function faqHeadingAnswer(
       .replace(/\s+/g, " ")
       .trim();
     if (!heading) continue;
+    // Only a heading that is itself a question answers a question. "Ore to spend" matched
+    // "what can i spend ore on?" on words alone and answered with the earning rate from the
+    // section under it, which is a different question.
+    if (!/\?$/.test(heading) && !/^(?:is|are|do|does|can|could|should|will|would|what|how|when|where|who|why|which)\b/i.test(heading))
+      continue;
     const headingTokens = normalize(heading);
     if (headingTokens.length < 2) continue;
     const hits = asked.filter((token: string) =>
