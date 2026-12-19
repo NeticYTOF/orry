@@ -1166,6 +1166,7 @@ async function respond({
     // an off-topic question addressed to the bot may now get a cannot-confirm instead of
     // nothing.
     topical: !clearlyNotProgram(question),
+    namesProgram: lookup.namesProgram(question),
     unclear: cannotTell,
     noEscalate: plan.noEscalate === true,
     requireGrounded: Boolean(requireGrounded),

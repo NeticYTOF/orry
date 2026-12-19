@@ -1920,6 +1920,13 @@ function bodyMatchAnswer(question: string, passages: Array<{ source?: string; he
   return { source: best.source, answer: best.sentence, direct: true };
 }
 
+// Does the message name anything the program owns? Used where a silent outcome is on the
+// table: a message naming nothing of the program is not a program question, so a refusal on it
+// is the bot answering a question nobody asked.
+function namesProgram(text: string) {
+  return PROGRAM_WORDS.test(String(text || ""));
+}
+
 async function answerOrChat(
   question: string,
   contextPrompt = "",
@@ -2307,6 +2314,7 @@ export = {
   isFaqAlias,
   lookupAnswer,
   answerOrChat,
+  namesProgram,
   knownAnswer,
   exactClaimAllowed,
   applyGroundingBoundary,
