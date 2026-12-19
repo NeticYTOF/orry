@@ -659,7 +659,11 @@ function uncertaintyText(
     sourceUrl = null;
   }
   const sourceRef = sourceName ? (sourceUrl ? `<${sourceUrl}|${sourceName}>` : sourceName) : null;
-  const nextStep = sourceRef ? `The closest loaded doc is ${sourceRef}; it may be a useful place to check.` : null;
+  // A refusal is one short line plus where to ask. The doc link was the bot offering a page
+  // instead of an answer, in its own vocabulary ("closest loaded doc").
+  // The where-to-ask line is added only when the bot is writing the line itself. When the model
+  // supplied its own uncertainty line, that line is the refusal and nothing is tacked onto it.
+  const nextStep = modelLine ? null : "Ask in the help channel and a human will pick it up.";
   return [opener, nextStep].filter(Boolean).join(" ");
 }
 

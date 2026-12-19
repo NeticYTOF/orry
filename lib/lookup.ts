@@ -2040,7 +2040,9 @@ function debrisAnswer(text: string, question = "") {
     const asked = questionTokens(question).filter((t: string) => !SUBJECT_FILLER.has(t));
     const bodyTokens = retrieve.tokenize(body.toLowerCase()) as string[];
     const shared = asked.some((token: string) => bodyTokens.some((t: string) => tokensOverlap(t, token)));
-    if (asked.length && !shared && body.split(" ").length < 14) return true;
+    // Only a fragment is dropped this way. A real sentence with a verb that happens not to repeat
+    // the question's words is still an answer ("like whole project?" was dropped for sharing none).
+    if (asked.length && !shared && body.split(" ").length < 14 && !ANSWER_VERB_RE.test(body)) return true;
   }
   if (DEBRIS_ANSWER_RE.test(body)) return true;
   if (/\((?:https?:\/\/|\/)[^)]*\)/.test(body)) return true;
