@@ -587,6 +587,26 @@ async function classify(options: ClassifyOptions) {
   ) {
     return { engage: true, intent: "support_question", error: null, source: "addressed_question" };
   }
+  // A participation question is how a member asks to take part, and the classifier keeps calling
+  // it smalltalk: "what do i do", "how can I win", "can I share a promotion here", "when are we
+  // getting the sponsor". The discriminator is the shape of the ask - an interrogative with a
+  // first-person subject - not the vocabulary, because "who do i kindap" and "why do we sleep?"
+  // name no program noun either and have to stay silent. You-directed ("how do you feel") and
+  // rhetorical ("why do we") shapes are left out on purpose.
+  const PARTICIPATION_ASK =
+    /\b(?:how (?:do|can|could|should) (?:i|we)|what (?:do|should) (?:i|we)|when (?:are we|do we|do i|will we|will i)|where (?:do|can) i|can i|am i allowed|do i need to|is there a way)\b/i;
+  if (
+    !decision.engage &&
+    !decision.error &&
+    options.addressed &&
+    // An OFF_TOPIC verdict still wins: the shape rescue is for the cases the classifier calls
+    // smalltalk, not a licence to answer something it has already placed outside the program.
+    (decision.intent === "addressed_smalltalk" || decision.intent === "human_conversation") &&
+    PARTICIPATION_ASK.test(options.message) &&
+    looksLikeQuestion(options.message)
+  ) {
+    return { engage: true, intent: "support_question", error: null, source: "participation_ask" };
+  }
   // "i think i cheated by accident" is not smalltalk and it does not need to name a term:
   // a statement about the program's own process is about the program.
   if (!decision.engage && !decision.error && decision.intent === "addressed_smalltalk" && options.addressed && trouble) {
