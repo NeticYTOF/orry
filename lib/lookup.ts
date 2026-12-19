@@ -2027,6 +2027,9 @@ function bestRefusalSentence(question: string, passages: Array<{ source?: string
 const SUBJECT_FILLER = new Set([
   "deal", "story", "status", "point", "thing", "stuff", "difference", "happens", "happen",
   "mean", "means", "going", "gonna", "yall", "gng", "lowk", "lwk", "btw", "also", "like", "about",
+  // "what are some other ysws" took "other" as the subject and answered with "Some rules are
+  // settled, while others still need a decision": the question's subject was the word other.
+  "other", "others", "another", "else", "some", "any", "more", "such",
 ]);
 function subjectOf(question: string): string | null {
   const asked = questionTokens(question);
@@ -2034,8 +2037,10 @@ function subjectOf(question: string): string | null {
 }
 
 function bodyMatchAnswer(question: string, passages: Array<{ source?: string; heading?: string | null; text?: string }>): AnswerResult | null {
-  const asked = questionTokens(question);
-  if (asked.length < 2) return null;
+  // Coverage counts content words. "what are some other ysws" reached 2 of 3 covered on "some"
+  // and "others" alone, so a sentence about rules scored as an answer about other YSWS.
+  const asked = questionTokens(question).filter((token: string) => !SUBJECT_FILLER.has(token));
+  if (asked.length < 1) return null;
   const subject = subjectOf(question);
   const wantsNumber = /\bhow (much|many)\b|\bprice\b|\bcost\b|\bhow long\b/i.test(question);
   let best: { sentence: string; source: string | null; coverage: number } | null = null;
@@ -2102,7 +2107,14 @@ function answerAboutQuestion(question: string, answer: string): boolean {
   return asked.some((token: string) => [...said].some((word) => tokensOverlap(word, token)));
 }
 function namesProgram(text: string) {
-  return PROGRAM_WORDS.test(String(text || ""));
+  const t = String(text || "");
+  if (PROGRAM_WORDS.test(t)) return true;
+  // "what are some other ysws", "what else is there", "another program" - the asker wants
+  // something outside this program, and this bot has nothing to say about it. Same family as
+  // naming a sibling program, without naming one.
+  if (/\b(?:other|another|else)\b/i.test(t) && /\b(?:ysws|yswses|programs?|events?|hackathons?|channels?)\b/i.test(t)) return true;
+  // "what else is there" asks the same thing without naming a noun at all.
+  return /\bwhat else (?:is|are) (?:there|out there)\b/i.test(t);
 }
 
 async function answerOrChat(
@@ -2550,6 +2562,7 @@ function knownAnswer({ question, contextPrompt, mode, program: prog = null, skip
 export = {
   idOf,
   bestSentenceFor,
+  bodyMatchAnswer,
   answerSentenceFor,
   cacheHit,
   dateFallback,

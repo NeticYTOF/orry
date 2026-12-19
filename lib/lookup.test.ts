@@ -1251,3 +1251,25 @@ test("answerSentenceFor declines a sentence that shares nothing with the questio
   ];
   assert.equal(lookup.answerSentenceFor("how many ore for referring a friend?", passages), null);
 });
+
+// The #loadout incident of 2026-12-19: "what are some other ysws" was answered with
+// "Some rules are settled, while others still need a decision: Topic Decided Still to finish
+// Progress Four lifetime tracks." A question about other programs is not a Loadout question,
+// and the sentence shared only "some" and "other" with it.
+test("namesProgram treats a request for other programs as another program's question", () => {
+  assert.equal(lookup.namesProgram("what are some other ysws"), true);
+  assert.equal(lookup.namesProgram("what else is there"), true);
+  assert.equal(lookup.namesProgram("tell me about another program"), true);
+  assert.equal(lookup.namesProgram("what are toolbelts"), false);
+});
+
+test("bodyMatchAnswer does not answer an other-ysws question from a rules sentence", () => {
+  const passages = [
+    {
+      source: "Loadout site",
+      heading: "Rules",
+      text: "Some rules are settled, while others still need a decision: Topic Decided Still to finish Progress Four lifetime tracks.",
+    },
+  ];
+  assert.equal(lookup.bodyMatchAnswer("what are some other ysws", passages), null);
+});
