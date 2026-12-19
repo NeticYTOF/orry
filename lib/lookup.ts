@@ -1605,6 +1605,25 @@ function yesNoQuestion(question: string) {
   return YES_NO_QUESTION_RE.test(String(question || ""));
 }
 
+// "What can I spend ore on?" is a listing question: the answer is a list of things, and the
+// docs put that list in one sentence ("Examples listed include an ESP32 starter kit for 30 Ore,
+// a soldering iron kit for 80 Ore"). Two rules follow. It searches the whole retrieved set, the
+// way an enumeration does, because the listing passage often ranks below prose that repeats the
+// question's nouns. And the sentence it takes has to be a listing: if the retrieved set has no
+// listing sentence, the honest answer is that it cannot confirm, not the nearest sentence that
+// happens to share a word - that is how the earning rate won on the spending question.
+const LISTING_QUESTION_RE = /\bwhat\b[^?.!]{0,20}\b(?:can|could|do|does|should|would)\b[^?.!]{0,10}\b(?:i|we|you)\b[^?.!]{0,20}\b(?:spend|buy|get|earn|win|pick|choose|redeem|use)\b|\bwhat (?:prizes|rewards|items|gear|things)\b|\bwhat(?:'s| is) (?:available|on offer)\b/i;
+const LISTING_SENTENCE_RE = /\b(?:include|includes|including|such as|for example|e\.g\.|ranging from)\b/i;
+function listingQuestion(question: string) {
+  return LISTING_QUESTION_RE.test(String(question || ""));
+}
+function looksLikeAListing(sentence: string) {
+  const text = String(sentence || "");
+  if (LISTING_SENTENCE_RE.test(text)) return true;
+  const commas = (text.match(/,/g) || []).length;
+  return commas >= 2 && /\d/.test(text);
+}
+
 function directPassageAnswer(question: string, passages: Array<{ source?: string; heading?: string | null; text?: string }>): AnswerResult | null {
   const enumerating = enumeratingQuestion(question);
   // An enumeration is a list somewhere in the retrieved set, not necessarily in the top
@@ -1612,7 +1631,8 @@ function directPassageAnswer(question: string, passages: Array<{ source?: string
   // A yes/no question needs the whole retrieved set, not the top three: the page that answers
   // it often ranks below prose that merely repeats its nouns ("is research mode a track?" -
   // the FAQ entry is a separate chunk from the research page), and the answer was unreachable.
-  const scope = enumerating || yesNoQuestion(question) ? passages : passages.slice(0, 3);
+  const listing = listingQuestion(question);
+  const scope = enumerating || listing || yesNoQuestion(question) ? passages : passages.slice(0, 3);
   // The first passage whose heading fits is not the best one: "Ore to spend" and "Spend
   // your Ore" both fit "what can i spend ore on?", and the first answers a different
   // question. Score every candidate and take the best.
@@ -1634,6 +1654,9 @@ function directPassageAnswer(question: string, passages: Array<{ source?: string
     }
     const sentence = bestSentenceFor(withoutHeading(passage.text, passage.heading), question);
     if (!sentence) continue;
+    // A listing question only takes a listing sentence. Without this, the nearest sentence that
+    // shares a word answers it, which is exactly how the earning rate answered the spending one.
+    if (listing && !looksLikeAListing(sentence)) continue;
     const tokens = retrieve.tokenize(sentence.toLowerCase()) as string[];
     let score = tokens.filter((token: string) => asked.has(token)).length;
     if (!QUANTITY_QUESTION_RE.test(question) && /\d/.test(sentence)) score -= 1;
