@@ -59,12 +59,14 @@ const CASES: Case[] = [
   // counts toward one of the four tracks" (loadout/corpus/02-tracks.md), and the bot answers
   // "Research is a mode. Research Mode fits inside the four tracks" - the same claim, so the
   // case accepts it. Not widened for wording's sake: the sentence is checkable in the corpus.
+  // Also accepts the FAQ's own line, "No. Your research belongs in the one track of its project.",
+  // which is what the FAQ tier now posts verbatim; "one track of its project" is that sentence's wording.
   {
     id: "research-track",
     group: "mechanics",
     text: "is research mode a track?",
     expect: "answer",
-    must: /not a|modifier|isn'?t a|fits inside the four tracks|one of the four tracks/i,
+    must: /not a|modifier|isn'?t a|fits inside the four tracks|one of the four tracks|one track of its project/i,
   },
   { id: "digital-what", group: "mechanics", text: "whats a digital loadout?", expect: "answer", must: /project|shipped|profile/i },
   { id: "physical-what", group: "mechanics", text: "whats a physical loadout?", expect: "answer", must: /buy|gear|equipment|stuff|physical/i },
