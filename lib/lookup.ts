@@ -1935,7 +1935,15 @@ function answerSentenceFor(
       .join(" ")
       .trim();
     for (const raw of body.split(/(?<=[.!?])\s+/)) {
-      const sentence = raw.replace(/\s+/g, " ").trim();
+      const rawSentence = raw.replace(/\s+/g, " ").trim();
+      // The passage heading is glued to the first sentence when the page has no punctuation
+      // between them, and a heading is not part of an answer: "Levels and rewards Your levels
+      // never reset" is debris, not a sentence.
+      const head = String(passage.heading || "").trim();
+      const sentence =
+        head && rawSentence.toLowerCase().startsWith(head.toLowerCase())
+          ? rawSentence.slice(head.length).trim()
+          : rawSentence;
       if (sentence.split(/\s+/).length < 6) continue;
       if (sentence.length > 320) continue;
       if (/https?:|\|/.test(sentence)) continue;
