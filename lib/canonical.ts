@@ -26,6 +26,14 @@ const ANSWERS: CanonicalAnswer[] = [
     doc: 'Prizes: "ESP32 starter kit 30 Ore", "Soldering iron kit 80 Ore", "Raspberry Pi 5, 8GB 490 Ore".',
     source: "Loadout docs",
   },
+  {
+    // "can someone help me", "where do i ask", "how do i get help"
+    ask: /\b(?:can (?:someone|anyone|somebody) help|someone help|need help|where (?:do|should|can) i ask|how do i get help)\b/i,
+    answer:
+      "Start by telling us what you're making and where you need a hand. What will you build yourself, and which part are you unsure about?",
+    doc: 'Asking about a project: "Start by telling us what you're making and where you need a hand. What will you build yourself, and which part are you unsure about?"',
+    source: "Loadout docs",
+  },
 ];
 
 // A money question is never answered from this list: the docs answer those by not answering them.
