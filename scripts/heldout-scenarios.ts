@@ -128,7 +128,9 @@ async function main() {
   for (const c of CASES) {
     const posted: any[] = [];
     const ts = `heldout-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    const text = `<@${BOT}> ${c.text}`;
+    // Same as the set 1 harness: a silence expectation is an ambient message, sent with no
+    // mention. With the mention every case looked like a direct ping.
+    const text = c.expect === "silence" ? c.text : `<@${BOT}> ${c.text}`;
     try {
       await handlers.onMessage({
         event: { ts, channel: CHANNEL, channel_type: "channel", user: USER, text, files: [] },

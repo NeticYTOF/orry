@@ -28,7 +28,7 @@ interface PlanOptions {
   engagement?: EngagementResult | null;
 }
 type MessageKind = "program" | "general";
-type FinalAction = "reply" | "reply_chat" | "uncertain" | "silence_ambient" | "silence";
+type FinalAction = "reply" | "reply_chat" | "uncertain" | "brief" | "silence_ambient" | "silence";
 interface FinalActionOptions {
   // Whether the message asks about the program at all: a refusal only makes sense if it does.
   topical?: boolean;
@@ -148,7 +148,12 @@ function finalAction({
   // names nothing of the program's ("can you write me a python script?") got its retrieval
   // attempt, retrieval came back empty, and then a refusal shipped on it - which is the
   // offtopic rule failing about three runs in five. Silence is the right outcome there.
-  if (addressed) return topical ? "uncertain" : "silence";
+  // A person who pings the bot and gets nothing thinks it is broken. A non-program ask
+  // addressed to Orry gets a short human non-answer, not a docs-style refusal and not silence.
+  if (addressed) return topical ? "uncertain" : "brief";
+  // Not addressed and naming nothing of the program's: nothing is posted at all, whatever the
+  // kind says. real-6 style banter stays quiet in a channel.
+  if (!topical) return "silence_ambient";
   // A program question the corpus cannot answer, asked in a busy main channel
   // nobody addressed the bot in. It stays quiet and Orry adds no reaction; the
   // only choice the setting offers is that quiet, or the public "not confirmed

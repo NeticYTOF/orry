@@ -1351,11 +1351,17 @@ function questionTokens(text: string) {
 // failed to match the "Can I use AI?" heading because that heading does not say "project", and
 // the passage about team authorship won instead.
 const HEADING_SCAFFOLD = new Set(["project", "projects", "thing", "things", "stuff", "work", "working", "build", "building"]);
+  const PROGRAM_WORDS = /\b(?:loadout|orry|ore|tracks?|ship(?:ping|ped|s)?|hackatime|review|prizes?|kits?|hardware|hack ?club|proposals?|submissions?|resubmit\w*|docs?|documentation|gear|discord|swag|merch|deadline|reimburs\w*|travel|flights?|visas?|physical)\b/i;
+
 function headingCoversQuestion(heading: string, question: string) {
   const all = questionTokens(question);
   const focused = all.filter((token: string) => !HEADING_SCAFFOLD.has(token));
   const asked = focused.length ? focused : all;
   if (!asked.length) return false;
+  // A one-word fragment is not a question the program owns: "github?" matched a heading and
+  // shipped the git setup commands. A single-word ask reaches the heading tier only when the
+  // word is the program's own vocabulary.
+  if (asked.length === 1 && !PROGRAM_WORDS.test(asked[0])) return false;
   const headingTokens = retrieve.tokenize(String(heading || "").toLowerCase()) as string[];
   const hits = asked.filter((token: string) =>
     headingTokens.some((h) => h === token || (token.length >= 5 && h.startsWith(token.slice(0, 5)))),
@@ -1888,6 +1894,9 @@ function bodyMatchAnswer(question: string, passages: Array<{ source?: string; he
       const covered = asked.filter((token: string) => tokens.some((t: string) => tokensOverlap(t, token))).length;
       const coverage = covered / asked.length;
       if (coverage < 0.5) continue;
+      // A two-word fragment sharing one word is not coverage: "what can i say gng" reached the
+      // ship passage on the word "say". A short question needs every one of its words.
+      if (asked.length <= 2 && covered < asked.length) continue;
       if (wantsNumber && !/\d/.test(sentence)) continue;
       if (!best || coverage > best.coverage) best = { sentence, source: passage.source || null, coverage };
     }
