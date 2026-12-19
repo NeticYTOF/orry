@@ -176,7 +176,11 @@ async function main() {
     if (only && !c.group.split(",").some((g) => g === only)) continue;
     const posted: any[] = [];
     const ts = `scenario-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    const text = c.text ? `<@${BOT}> ${c.text}` : "";
+    // A silence expectation is a message nobody addressed the bot in. The mention made every
+  // case look like a direct ping, so ambient silence was measured on the wrong shape: with a
+  // mention, "gm" is a ping and a ping gets a response.
+  const addressed = c.expect !== "silence";
+  const text = c.text ? (addressed ? `<@${BOT}> ${c.text}` : c.text) : "";
     let error = "";
     try {
       await handlers.onMessage({

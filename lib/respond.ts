@@ -105,6 +105,10 @@ const MENTION_FALLBACK = "hmm not totally sure about that one :oke:";
 const ERROR_FALLBACK = "having trouble thinking rn, try again in a sec :sob:";
 const RATE_LIMITED = rateLimit.RATE_LIMIT_NOTICE;
 const UNCLEAR_MARKER = "UNCLEAR";
+// A direct ping that is not a program question still gets words. Not a docs-style refusal and
+// not silence: someone who pings and hears nothing reads the bot as broken.
+const BRIEF_NONANSWER =
+  "no idea on that one, sorry - that is outside what i know. ask me about loadout and i will dig.";
 
 const DOCS_ONLY: AnswerMode = "docs-only";
 const HELP_ONLY: AnswerMode = "help-only";
@@ -1252,6 +1256,23 @@ async function respond({
       linkContext: hasLinkContext,
     });
     trace.finish({ finalAction: "reply_chat", reason: plan.reason });
+    return true;
+  }
+
+  if (action === "brief") {
+    await publishReply({
+      silencedBefore,
+      client,
+      channel,
+      threadTs,
+      placeholder: placeholder(),
+      text: BRIEF_NONANSWER,
+      program: prog,
+    });
+    context.addToThread(threadTs, "assistant", BRIEF_NONANSWER, null, channel);
+    context.updateUserHistory(userId, trimmed, false);
+    db.recordMetric("fallback", Date.now() - startedAt, "brief_nonanswer", programId);
+    trace.finish({ finalAction: "brief", reason: plan.reason });
     return true;
   }
 
