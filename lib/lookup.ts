@@ -1360,7 +1360,13 @@ function bestSentenceFor(text: string, question: string, heading = "") {
   // claim about what you can do. A full sentence, a number, or a you-can/you-earn clause is
   // what makes a candidate worth answering with. If none of the passage qualifies, the
   // passage tier has nothing to say and says nothing.
-  const substantive = sentences.filter(isSubstantive);
+  // A yes/no answer is substantive even when it is short: "No. Your research belongs in the one
+  // track of its project." was filtered out for length and the passage answered the question with
+  // a nearby sentence about how to submit an experiment instead.
+  const yesNoAsk = YES_NO_QUESTION_RE.test(question);
+  const substantive = sentences.filter(
+    (sentence) => isSubstantive(sentence) || (yesNoAsk && /^(?:yes|no)\b/i.test(sentence)),
+  );
   // A passage whose only sentence is short ("Buy gear for your next build.") still answers
   // "what can i spend ore on?". Short sentences are a fallback, not a first choice.
   const pool = substantive.length ? substantive : sentences;
