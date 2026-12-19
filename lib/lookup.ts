@@ -1226,6 +1226,32 @@ async function lookupAnswer(
   const query = retrievalQuery(question, contextPrompt, prog);
   const { passages } = await evidenceForQuestion(query, question, programId, prog, channel);
 
+  // A short question can miss its own docs page: retrieval is model-written, and the Toolbelt
+  // chunk never came back for "what are toolbelts" even though the site has a Toolbelt heading.
+  // Look the subject up in the corpus index and add the chunks that contain it, so the tiers and
+  // the model see the page the question is about.
+  {
+    const subject = subjectOf(question);
+    if (subject) {
+      const pattern = new RegExp(`\\b${escapeRegExp(subject.replace(/s$/, ""))}`, "i");
+      const have = passages.some((p: any) => pattern.test(`${p.heading || ""} ${p.text || ""}`));
+      if (!have) {
+        try {
+          const idx = require("./knowledge").getIndex(programId);
+          const extra = (idx.docs || [])
+            .map((doc: any) => doc.chunk)
+            .filter((chunk: any) => chunk && pattern.test(`${chunk.heading || ""} ${chunk.text || ""}`))
+            .slice(0, 3);
+          if (extra.length) {
+            passages.push(...extra);
+            log.info("answer", `subject lookup added ${extra.length} chunks for ${subject} question="${question}"`);
+          }
+        } catch (error: unknown) {
+          log.debug("answer", `subject lookup failed: ${error instanceof Error ? error.message : String(error)}`);
+        }
+      }
+    }
+  }
   const corpus = evidencePrompt(passages);
   // A FAQ heading that matches the question answers it verbatim, before the model or the sentence
   // chooser run at all: a one-line docs answer has to come back the same every time.
@@ -2045,6 +2071,32 @@ async function answerOrChat(
         if (extra.length) passages.push(...extra);
       } catch {
         log.debug("answer", "enumeration second retrieval failed");
+      }
+    }
+  }
+  // A short question can miss its own docs page: retrieval is model-written, and the Toolbelt
+  // chunk never came back for "what are toolbelts" even though the site has a Toolbelt heading.
+  // Look the subject up in the corpus index and add the chunks that contain it, so the tiers and
+  // the model see the page the question is about.
+  {
+    const subject = subjectOf(question);
+    if (subject) {
+      const pattern = new RegExp(`\\b${escapeRegExp(subject.replace(/s$/, ""))}`, "i");
+      const have = passages.some((p: any) => pattern.test(`${p.heading || ""} ${p.text || ""}`));
+      if (!have) {
+        try {
+          const idx = require("./knowledge").getIndex(programId);
+          const extra = (idx.docs || [])
+            .map((doc: any) => doc.chunk)
+            .filter((chunk: any) => chunk && pattern.test(`${chunk.heading || ""} ${chunk.text || ""}`))
+            .slice(0, 3);
+          if (extra.length) {
+            passages.push(...extra);
+            log.info("answer", `subject lookup added ${extra.length} chunks for ${subject} question="${question}"`);
+          }
+        } catch (error: unknown) {
+          log.debug("answer", `subject lookup failed: ${error instanceof Error ? error.message : String(error)}`);
+        }
       }
     }
   }
