@@ -1331,16 +1331,20 @@ function bestSentenceFor(text: string, question: string, heading = "") {
   const sentences = body
     .split(/(?<=[.!?])\s+/)
     .map((sentence) => sentence.trim())
-    .filter(
-      (sentence) =>
+    .filter((sentence) => {
+      // A bare "No." is the answer to a yes/no question, and the furniture filter throws it away
+      // before the sentence after it can be joined to it. It is kept here and merged below.
+      if (YES_NO_QUESTION_RE.test(question) && /^(?:yes|no)\.?$/i.test(sentence)) return true;
+      return (
         Boolean(sentence) &&
         !NAV_JUNK_RE.test(sentence) &&
         !isFurniture(sentence) &&
         !restatesQuestion(question, sentence) &&
         // Symbol soup ("&&$%xi!!;& &xxi& &%%i") survived the furniture and navigation
         // filters and was offered as an answer. A sentence has letters in it.
-        (sentence.match(/[a-z]/gi) || []).length / sentence.length >= 0.6,
-    );
+        (sentence.match(/[a-z]/gi) || []).length / sentence.length >= 0.6
+      );
+    });
   if (!sentences.length) return "";
   // "No." on its own is the answer to a yes/no question, and the sentence after it says why. Split
   // apart, the bare "No." was dropped as not substantive and "is research mode a track?" was
