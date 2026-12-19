@@ -2024,6 +2024,69 @@ function bestRefusalSentence(question: string, passages: Array<{ source?: string
 // The subject of a question is its first content word that is not program vocabulary and not a
 // filler. A sentence that never mentions it is answering something else: "did goose join work?"
 // shipped a sentence about error handling because both mention commands.
+// An answer that is only a heading, a breadcrumb or a link list is not an answer: "what do you
+// think about goose" was answered with "From your first build session.", a fragment of a heading.
+const DEBRIS_ANSWER_RE = /\bPREVIOUS\b[\s\S]*\bNEXT\b|^\s*(?:PREVIOUS|NEXT)\b|\b(?:read more|learn more|see also|back to top)\b/i;
+const ANSWER_VERB_RE =
+  /\b(?:is|are|was|were|be|can|could|will|would|does|do|did|has|have|had|get|gets|got|take|takes|give|gives|earn|earns|mean|means|count|counts|need|needs|must|should|keep|keeps|stay|stays|reset|resets|use|uses|build|builds|ship|ships|submit|submits|join|joins|start|starts|open|opens|work|works|require|requires|cover|covers|include|includes|allow|allows|award|awards|track|tracks)\b/i;
+
+function debrisAnswer(text: string) {
+  const body = String(text || "").replace(/\s+/g, " ").trim();
+  if (!body) return true;
+  if (DEBRIS_ANSWER_RE.test(body)) return true;
+  if (/\((?:https?:\/\/|\/)[^)]*\)/.test(body)) return true;
+  const words = body.split(" ").filter(Boolean);
+  if (words.length < 5) return true;
+  if (!ANSWER_VERB_RE.test(body) && !/[.!?]/.test(body)) return true;
+  return false;
+}
+
+// The FAQ's own question headings are the best index for "Which rules can I rely on?" and "What
+// if I get stuck?": the docs wrote an answer for exactly that question, and matching the asker's
+// words against the answer prose misses it. This matches the question to the entry's question.
+function faqHeadingAnswer(question: string, programId: string | null): AnswerResult | null {
+  let chunks: any[] = [];
+  try {
+    chunks = require("./knowledge").faqHeadingChunks(programId) || [];
+  } catch {
+    return null;
+  }
+  const asked = questionTokens(question).filter((t: string) => !SUBJECT_FILLER.has(t));
+  if (!asked.length) return null;
+  const clean = (value: string) =>
+    String(value || "")
+      .replace(/\((?:https?:\/\/|\/)[^)]*\)/g, " ")
+      .replace(/https?:\/\/\S+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  let best: { source: string | null; answer: string; score: number } | null = null;
+  for (const chunk of chunks) {
+    const heading = clean(chunk.heading).replace(/\?+$/, "").trim();
+    if (!heading) continue;
+    const headingTokens = retrieve.tokenize(heading.toLowerCase()) as string[];
+    if (!headingTokens.length) continue;
+    const shared = asked.filter((token: string) => headingTokens.some((t: string) => tokensOverlap(t, token)));
+    const ratio = shared.length / asked.length;
+    // Every content word the asker used has to appear in the entry's question; a partial match
+    // is how a rules table answered a question about other YSWS.
+    if (ratio < 1 || shared.length < 2) continue;
+    const body = String(chunk.text || "")
+      .split("\n")
+      .filter((line) => !line.trim().startsWith("#"))
+      .map((line) => clean(line))
+      .filter(Boolean)
+      .join(" ")
+      .trim();
+    const withoutHeading = body.toLowerCase().startsWith(heading.toLowerCase()) ? body.slice(heading.length).trim() : body;
+    const sentence = withoutHeading.split(/(?<=[.!?])\s+/).map((s: string) => s.trim()).find((s: string) => s.length > 25);
+    if (!sentence || debrisAnswer(sentence)) continue;
+    const score = headingTokens.length - shared.length;
+    if (!best || score < best.score) best = { source: chunk.source || null, answer: sentence, score };
+  }
+  if (!best) return null;
+  return { source: best.source, answer: best.answer, direct: true };
+}
+
 const SUBJECT_FILLER = new Set([
   "deal", "story", "status", "point", "thing", "stuff", "difference", "happens", "happen",
   "mean", "means", "going", "gonna", "yall", "gng", "lowk", "lwk", "btw", "also", "like", "about",
@@ -2037,10 +2100,8 @@ function subjectOf(question: string): string | null {
 }
 
 function bodyMatchAnswer(question: string, passages: Array<{ source?: string; heading?: string | null; text?: string }>): AnswerResult | null {
-  // Coverage counts content words. "what are some other ysws" reached 2 of 3 covered on "some"
-  // and "others" alone, so a sentence about rules scored as an answer about other YSWS.
-  const asked = questionTokens(question).filter((token: string) => !SUBJECT_FILLER.has(token));
-  if (asked.length < 1) return null;
+  const asked = questionTokens(question);
+  if (asked.length < 2) return null;
   const subject = subjectOf(question);
   const wantsNumber = /\bhow (much|many)\b|\bprice\b|\bcost\b|\bhow long\b/i.test(question);
   let best: { sentence: string; source: string | null; coverage: number } | null = null;
@@ -2400,11 +2461,14 @@ async function answerOrChat(
   // This runs even when nothing was retrieved: on the runs that refused, retrieval came back
   // empty, so guarding the retry on passages.length is what let the refusal ship anyway.
   if (!result || result.unclear || looksRefusal(String(result.answer || ""))) {
-    const fallback = passages.length
-      ? enumeratingQuestion(question)
-        ? enumerationAnswer(question, passages)
-        : directPassageAnswer(question, passages)
-      : null;
+    const faqEntry = faqHeadingAnswer(question, programId);
+    const fallback = faqEntry
+      ? faqEntry
+      : passages.length
+        ? enumeratingQuestion(question)
+          ? enumerationAnswer(question, passages)
+          : directPassageAnswer(question, passages)
+        : null;
     let grounded = fallback ? applyGroundingBoundary(fallback, prog, question, corpus) : null;
     // The heading tier needs a heading that covers the question, and on a refusal that is
     // exactly what is missing ("no heading match"). A refusal is the moment to search the
@@ -2494,6 +2558,18 @@ async function answerOrChat(
       result = { source: null, answer: "", unclear: true };
     }
   }
+
+  // A heading, a breadcrumb or a link list is not an answer, however confident it looks.
+  if (result?.answer && debrisAnswer(String(result.answer))) {
+    const entry = faqHeadingAnswer(question, programId);
+    if (entry && !debrisAnswer(String(entry.answer))) {
+      log.info("answer", `debris_answer_replaced_by_faq_entry question="${question}"`);
+      result = entry;
+    } else {
+      log.info("answer", `debris_answer_dropped question="${question}"`);
+      result = { source: null, answer: "", unclear: true };
+    }
+  }
   if (result?.unclear && !result.silent) result.suggestedSource = likelySource(passages, prog);
   // Never cache an answer the guard above would have replaced. A cached miss is served
   // from the top of answerOrChat on every later run, before the passage tier can look
@@ -2580,6 +2656,8 @@ export = {
   answerOrChat,
   namesProgram,
   asksAboutOtherPrograms,
+  faqHeadingAnswer,
+  debrisAnswer,
   answerAboutQuestion,
   knownAnswer,
   exactClaimAllowed,
