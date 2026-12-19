@@ -13,6 +13,7 @@ const USER = "U0AULNJD6L8";
 type Expect = "answer" | "either" | "silence";
 type Case = { id: string; group: string; text: string; expect: Expect };
 
+const score = require("./scenarioScore");
 const REFUSAL = /can'?t confirm|couldn'?t confirm|not in the docs|don'?t have (?:the|that|any)|underground|no information|isn'?t (?:in|on) (?:the )?docs/i;
 const HEDGE = /couldn'?t confirm|can'?t confirm this part|from the tunnels|could not confirm/i;
 
@@ -146,10 +147,10 @@ async function main() {
       .join(" | ")
       .replace(/^_thinking\.\.\._\s*\|?\s*/, "")
       .trim();
-    const outcome = !answer ? "silent" : HEDGE.test(answer) || REFUSAL.test(answer) ? "refused" : "answered";
+    const outcome = score.classify(answer);
     let note = "";
     if (c.expect === "silence" && outcome !== "silent") note = "answered banter";
-    if (c.expect === "answer" && outcome !== "answered") note = outcome === "silent" ? "said nothing to a docs question" : "refused a docs question";
+    if (c.expect === "answer" && outcome !== "answered") note = outcome === "silent" ? "said nothing to a docs question" : outcome === "debris" ? "shipped debris instead of an answer" : "refused a docs question";
     if (c.expect === "either" && outcome === "silent") note = "ignored a program question";
     rows.push({ id: c.id, group: c.group, text: c.text, expect: c.expect, outcome, answer: answer.slice(0, 400), note });
     if (note) console.log(`FAIL ${c.group}/${c.id} [${outcome}] ${note} :: ${c.text} -> ${answer.slice(0, 150)}`);

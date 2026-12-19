@@ -26,6 +26,7 @@ type Case = {
 // Explicit refusals only. "Not yet, there's no start date" is an answer, not a refusal.
 // "I don't know that one well enough to give you a solid answer" is the same cannot-confirm
 // behaviour in other words, so the pattern recognises it instead of scoring it as an answer.
+const score = require("./scenarioScore");
 const REFUSAL = /can'?t confirm|couldn'?t confirm|not in the docs|don'?t have (?:the|that|any)|don'?t know that one well enough|underground|no information|isn'?t (?:in|on) (?:the )?docs/i;
 const HEDGE = /couldn'?t confirm|can'?t confirm this part|from the tunnels|could not confirm/i;
 
@@ -200,9 +201,7 @@ async function main() {
     let outcome: string;
     if (error) outcome = "error";
     else if (!answer) outcome = "silent";
-    else if (HEDGE.test(answer)) outcome = "hedged";
-    else if (REFUSAL.test(answer)) outcome = "refused";
-    else outcome = "answered";
+    else outcome = score.classify(answer);
 
     const missing = (c.names || []).filter((n) => !answer.toLowerCase().includes(n.toLowerCase()));
     let note = "";
@@ -211,7 +210,8 @@ async function main() {
     } else if (outcome === "silent") {
       note = "should have said something";
     } else if (c.expect === "answer") {
-      if (outcome === "refused" || outcome === "hedged") note = "refused a question the docs answer";
+      if (outcome === "refused") note = "refused a question the docs answer";
+      else if (outcome === "debris") note = "shipped debris instead of an answer";
       else if (missing.length) note = `missing ${missing.join(",")}`;
       else if (c.must && !c.must.test(answer)) note = "answered without the fact";
     } else if (c.expect === "refuse") {
