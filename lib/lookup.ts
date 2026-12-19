@@ -1204,6 +1204,15 @@ async function lookupAnswer(
   const staged = await runCodeStages(question);
   if (staged) return staged;
 
+  // The curated answers for the questions this program is actually asked. They need no
+  // retrieval and no model: the doc line is quoted in the entry and posted verbatim.
+  const canonical = require("./canonical").canonicalAnswer(question);
+  if (canonical) {
+    log.info("answer", `canonical_answer question="${question}"`);
+    const answered = { source: canonical.source, answer: canonical.answer, direct: true };
+    if (!contextPrompt) cache.put(question, answered, cacheScope(prog));
+    return answered;
+  }
   const query = retrievalQuery(question, contextPrompt, prog);
   const { passages } = await evidenceForQuestion(query, question, programId, prog, channel);
 
