@@ -592,9 +592,10 @@ async function classify(options: ClassifyOptions) {
   // getting the sponsor". The discriminator is the shape of the ask - an interrogative with a
   // first-person subject - not the vocabulary, because "who do i kindap" and "why do we sleep?"
   // name no program noun either and have to stay silent. You-directed ("how do you feel") and
-  // rhetorical ("why do we") shapes are left out on purpose.
+  // rhetorical ("why do we") shapes are left out on purpose. A request for a human ("can someone
+  // help me") is in: nobody says it as banter, and the classifier flips on it between runs.
   const PARTICIPATION_ASK =
-    /\b(?:how (?:do|can|could|should) (?:i|we)|what (?:do|should) (?:i|we)|when (?:are we|do we|do i|will we|will i)|where (?:do|can) i|can i|am i allowed|do i need to|is there a way)\b/i;
+    /\b(?:how (?:do|can|could|should) (?:i|we)|what (?:do|should) (?:i|we)|when (?:are we|do we|do i|will we|will i)|where (?:do|can) i|can i|am i allowed|do i need to|is there a way|can (?:someone|anyone|somebody|a human) (?:help|explain|tell me|point me))\b/i;
   if (
     !decision.engage &&
     !decision.error &&
