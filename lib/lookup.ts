@@ -2098,6 +2098,17 @@ function faqHeadingAnswer(question: string, programId: string | null): AnswerRes
   return { source: best.source, answer: best.answer, direct: true };
 }
 
+const QUESTION_WORD_SET = new Set([
+  "what", "when", "where", "who", "whom", "whose", "why", "how", "many", "much", "long", "soon",
+  "is", "are", "was", "were", "be", "been", "being", "do", "does", "did", "can", "could", "will",
+  "would", "should", "shall", "may", "might", "must", "the", "a", "an", "and", "or", "but", "for",
+  "of", "to", "in", "on", "at", "by", "with", "from", "about", "into", "over", "after", "before",
+  "i", "you", "we", "they", "he", "she", "it", "my", "your", "our", "their", "its", "me", "us",
+  "them", "this", "that", "these", "those", "there", "here", "if", "then", "than", "so", "not",
+  "no", "yes", "get", "got", "have", "has", "had", "make", "made", "any", "some", "all", "also",
+  "like", "just", "lwk", "lowk", "yo", "shud", "still", "even", "one",
+]);
+
 const SUBJECT_FILLER = new Set([
   "deal", "story", "status", "point", "thing", "stuff", "difference", "happens", "happen",
   "mean", "means", "going", "gonna", "yall", "gng", "lowk", "lwk", "btw", "also", "like", "about",
@@ -2571,7 +2582,29 @@ async function answerOrChat(
   }
 
   // A heading, a breadcrumb or a link list is not an answer, however confident it looks.
-  if (result?.answer && debrisAnswer(String(result.answer), question)) {
+  // Answer the ask. A question that names a thing ("the pfp", "joining the org") is answered only
+  // by an answer that mentions it; the roster answering "like after the loadout pfp?" and "Tell us
+  // what you're after" answering the pfp question are both failures, not near misses.
+  if (result?.answer && result.direct !== true) {
+    const named = questionTokens(question).filter(
+      (token: string) => !SUBJECT_FILLER.has(token) && !QUESTION_WORD_SET.has(token) && token.length > 2,
+    );
+    if (named.length) {
+      const answerTokens = retrieve.tokenize(String(result.answer).toLowerCase()) as string[];
+      const addressed = named.some((token: string) => answerTokens.some((t: string) => tokensOverlap(t, token)));
+      if (!addressed) {
+        log.info(
+          "answer",
+          `answer_does_not_address_the_ask question="${question}" named="${named.join(",")}" answer="${String(result.answer).slice(0, 120)}"`,
+        );
+        result = { source: null, answer: "", unclear: true };
+      }
+    }
+  }
+
+  // A sentence taken from a retrieved passage is never dropped as debris: the passage is the
+  // evidence, and dropping it is how "like whole project?" went silent.
+  if (result?.answer && result.direct !== true && debrisAnswer(String(result.answer), question)) {
     const entry = faqHeadingAnswer(question, programId);
     if (entry && !debrisAnswer(String(entry.answer))) {
       log.info("answer", `debris_answer_replaced_by_faq_entry question="${question}"`);

@@ -640,13 +640,16 @@ function uncertaintyText(
     !UNCERTAINTY_FACT_RE.test(candidate)
       ? candidate
       : null;
+  // One refusal path, three shapes, chosen here and nowhere else: the model's own line when it
+  // gave one, a plain line for a program question, a shorter human line for anything that is not
+  // a program question. The asker's wording is never interpolated back into the sentence.
   const opener = modelLine
     ? modelLine
     : personalLore
       ? "I don't know that part of my story, and I won't invent it."
       : general
         ? "I don't know that one well enough to give you a solid answer."
-        : fallbackOpener(question);
+        : "I don't have that one.";
   const source = personalLore ? null : result?.suggestedSource;
   const sourceName = source?.name
     ?.replace(/[<>|\r\n]/g, " ")
@@ -664,9 +667,13 @@ function uncertaintyText(
   // instead of an answer, in its own vocabulary ("closest loaded doc").
   // The where-to-ask line is added only when the bot is writing the line itself. When the model
   // supplied its own uncertainty line, that line is the refusal and nothing is tacked onto it.
+  // The where-to-ask line belongs to a program question only, and only once. Banter, a joke or a
+  // non-question gets the short line and nothing else.
   const asksForHelp = /ask in the help channel/i;
   const nextStep =
-    modelLine || asksForHelp.test(String(opener || "")) ? null : "Ask in the help channel and a human will pick it up.";
+    modelLine || general || personalLore || asksForHelp.test(String(opener || ""))
+      ? null
+      : "Ask in the help channel and a human will pick it up.";
   return [opener, nextStep].filter(Boolean).join(" ");
 }
 
@@ -758,6 +765,59 @@ async function handleActiveIncident({
     log.warn("respond", `active incident reply failed: ${messageOrValue(error)}`);
   }
   return { handled: true, incidentId: matched.id };
+}
+
+
+// Clarity is enforced after generation, not asked for in the prompt. The prompt asking for one
+// fact once did not stop the ore-rate answer from stating the rate three times in three shapes.
+const CLARITY_STOP = new Set([
+  "the", "a", "an", "and", "or", "but", "for", "of", "to", "in", "on", "at", "by", "with", "from",
+  "about", "into", "over", "after", "before", "is", "are", "was", "were", "be", "been", "being",
+  "do", "does", "did", "can", "could", "will", "would", "should", "may", "might", "must", "have",
+  "has", "had", "it", "its", "this", "that", "these", "those", "you", "your", "yours", "we", "our",
+  "they", "their", "them", "he", "she", "his", "her", "i", "me", "my", "us", "so", "then", "than",
+  "not", "no", "yes", "if", "as", "there", "here", "also", "just", "only", "very", "all", "any",
+  "some", "each", "every", "per", "up", "out", "off", "one", "two", "same", "still", "even", "well",
+]);
+
+function clarityWords(text: string): Set<string> {
+  const words = String(text)
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .split(/\s+/)
+    .filter((word) => word.length > 1 && !CLARITY_STOP.has(word));
+  return new Set(words);
+}
+
+export function clarifyAnswer(answer: string, question: string): { text: string; dropped: string[] } {
+  const sentences = String(answer)
+    .split(/(?<=[.!?])\s+/)
+    .map((sentence) => sentence.trim())
+    .filter(Boolean);
+  if (sentences.length < 2) return { text: String(answer).trim(), dropped: [] };
+  const questionWords = clarityWords(question);
+  const seen = new Set<string>();
+  const kept: string[] = [];
+  const dropped: string[] = [];
+  for (const sentence of sentences) {
+    const words = clarityWords(sentence);
+    const addsNothing = [...words].every((word) => seen.has(word));
+    const restatesQuestion = words.size > 0 && [...words].every((word) => questionWords.has(word));
+    // The first sentence is always kept: "Yes." and "That's right." carry no content words but
+    // they are the answer, and dropping them is how a reply strips to nothing.
+    // A sentence that carries a link or a mention is never dropped: the link is the evidence and
+    // stripping it turns a useful answer into a sentence about a link that is not there.
+    const carriesPointer = /https?:\/\/|<@|\]\s*\(/.test(sentence);
+    const dropsForContent =
+      kept.length > 0 && !carriesPointer && (words.size === 0 || addsNothing || restatesQuestion);
+    if (dropsForContent || kept.length >= 2) {
+      dropped.push(sentence);
+      continue;
+    }
+    kept.push(sentence);
+    for (const word of words) seen.add(word);
+  }
+  return { text: kept.join(" "), dropped };
 }
 
 async function respond({
@@ -1151,6 +1211,20 @@ async function respond({
 
   if (result?.answer) {
     result.answer = reply.stripReasoning ? reply.stripReasoning(result.answer) : result.answer;
+  }
+
+  // Clarity pass: one fact once, no restating the ask, two sentences at most. A deterministic
+  // template line is already one fact in one sentence, so it is left alone.
+  if (result?.answer && result.direct !== true && process.env.ORRY_NO_CLARITY !== "1") {
+    const clarified = clarifyAnswer(result.answer, question);
+    if (clarified.dropped.length) {
+      log.info(
+        "answer",
+        `clarity dropped=${JSON.stringify(clarified.dropped)} from="${String(result.answer).slice(0, 200)}"`,
+      );
+      result.answer = clarified.text;
+      if (!result.answer) result = { source: null, answer: "", unclear: true };
+    }
   }
 
   result ??= { source: null, answer: "" };
