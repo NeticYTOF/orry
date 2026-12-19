@@ -84,11 +84,13 @@ Answer OFF_TOPIC when someone genuinely needs help, but with something completel
 
 OFF_TOPIC covers anything not about this program or Hack Club - general knowledge, other programs, news, recipes, homework, life advice. A question about the program, building or shipping a project, Hackatime, grants, payouts, events, the Hack Club Slack or its tooling is HELP_NEEDED even when the documentation does not cover it.
 
+A question about taking part - what to do next, how to win, whether something is allowed here, who to ask, when something is coming - is a question about the program, so it is HELP_NEEDED even when it names none of the program nouns.
+
 Use HELP_NEEDED when the question is about ${name} itself, hardware/firmware development, testing, simulation, PCB design, code, tooling, or when general program or shop questions are asked inside the ${name} channel (e.g. "where are the docs?", "how do i test my firmware if i don't have hardware yet?", "how do i go to the shop?", "how do i submit?", "when is the deadline?", "where is the site?", "what are the rules?").
 
 Short factual questions about the program's terms and systems are still HELP_NEEDED, even without an explicit request for help (e.g. "what are the tracks?", "what are Bolts?", "what's a YSWS?").
 
-If the message is about building, shipping or the program's own systems but you cannot tell how to answer it, answer HELP_NEEDED. Answer OFF_TOPIC only when it is clearly about something else.`
+If the message is about building, shipping or the program's own systems but you cannot tell how to answer it, answer HELP_NEEDED. Answer OFF_TOPIC only when it is clearly about something else. A nonsense message, a joke, or a question about the world outside the program (why people sleep, who someone should kidnap, what a dinosaur would feel) is OFF_TOPIC even when it is addressed to Orry: the sender addressed the bot, not the program.`
     : "";
 
   return `Reason as long as you need to. Your final JSON object is the only thing that counts, and it must be the shortest correct answer.
