@@ -1908,6 +1908,7 @@ function tokensOverlap(a: string, b: string) {
 // fragment is not, so the sentence has to carry the answer's predicate, not just its subject.
 // "are the levels permanent?" must find "Your levels never reset", not the heading "Your field
 // levels" nor the sentence about the permanent discount.
+
 const ANSWER_POLARITY_RE =
   /\b(?:yes|no|never|always|not|n't|stay|stays|remain|remains|permanent|permanently|reset|resets|carry over|carries over|continue|continues|forever|keeps?|lasts?)\b/i;
 
@@ -1941,6 +1942,15 @@ function answerSentenceFor(
       if (NAV_JUNK_RE.test(sentence) || isFurniture(sentence) || restatesQuestion(question, sentence)) continue;
       if (/\?$/.test(sentence)) continue;
       if (subject && !new RegExp(`\\b${escapeRegExp(subject)}`, "i").test(sentence)) continue;
+      // The sentence has to be about what was asked. Without this the passage's nearest
+      // sentence answered "how many ore for referring a friend?" with "It helps us see how many
+      // people want to build through LOADOUT": it shares "how many" and nothing else.
+      const content = questionTokens(question).filter((token: string) => !QUESTION_STOPWORDS.has(token));
+      const sentenceTokens = retrieve.tokenize(sentence.toLowerCase()) as string[];
+      const shared = content.some((token: string) => sentenceTokens.some((t: string) => tokensOverlap(t, token)));
+      if (content.length && !shared) continue;
+      // A quantity question needs a quantity in the answer.
+      if (QUANTITY_QUESTION_RE.test(question) && !/\d/.test(sentence) && !/(?:one|two|three|four|five|ten|hundred|thousand)/i.test(sentence)) continue;
       // A yes/no question is only answered by a sentence that carries the verdict. Without this
       // the passage's nearest sentence answers a different question about the same subject.
       if (yesNo && !ANSWER_POLARITY_RE.test(sentence)) continue;
