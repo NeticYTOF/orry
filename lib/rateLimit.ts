@@ -3,10 +3,6 @@ import db = require("./db");
 const WINDOW_MS = 60 * 1000;
 const MAX_PER_WINDOW = Number(process.env.ORRY_RATE_LIMIT_MAX ?? process.env.RIVET_RATE_LIMIT_MAX) || 8;
 
-// The one user-facing sentence for a rate limit. Callers import this instead of
-// keeping their own copy, so an edit lands in every surface at once.
-const RATE_LIMIT_NOTICE = "woah slow down a sec \u2014 gimme a minute to catch up :pls:";
-
 interface RateLimitIdentity {
   userId?: string | null;
   scope?: string | null;
@@ -61,4 +57,4 @@ function check(
   return result.changes > 0 ? decision(true, 0, "reserved") : decision(false, windowMs, "limit");
 }
 
-export = { check, RATE_LIMIT_NOTICE, WINDOW_MS, MAX_PER_WINDOW };
+export = { check, WINDOW_MS, MAX_PER_WINDOW };

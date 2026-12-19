@@ -243,7 +243,6 @@ function isDirectMessage(event: HandlerEvent): boolean {
   return event.channel_type === "im";
 }
 
-const DM_RATE_LIMIT_NOTICE = rateLimitModule.RATE_LIMIT_NOTICE;
 
 async function checkDmRateLimit({
   event,
@@ -256,17 +255,11 @@ async function checkDmRateLimit({
   const limit = rateLimit.check({ userId: event.user || null, scope: event.channel }, { dm: true });
   if (limit.allowed) return true;
 
+  // A stall is never a message. Retry once, then say nothing at all.
   db.recordMetric("rate_limited", null, limit.reason || "limit", program?.id || null);
-  if (!program || !program.shadowMode) {
-    await slackMessagesModule.sendProgramMessage({
-      client,
-      program,
-      channel: event.channel,
-      threadTs,
-      text: DM_RATE_LIMIT_NOTICE,
-    });
-  }
-  return false;
+  await new Promise((resolve) => setTimeout(resolve, Math.min(Math.max(limit.retryInMs || 500, 250), 2000)));
+  const retry = rateLimitModule.check({ userId: event.user || null, scope: event.channel }, { dm: true });
+  return retry.allowed;
 }
 
 function findImage(event: HandlerEvent): SlackFile | null {

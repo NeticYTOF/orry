@@ -103,7 +103,6 @@ interface RespondOptions {
 
 const MENTION_FALLBACK = "hmm not totally sure about that one :oke:";
 const ERROR_FALLBACK = "having trouble thinking rn, try again in a sec :sob:";
-const RATE_LIMITED = rateLimit.RATE_LIMIT_NOTICE;
 const UNCLEAR_MARKER = "UNCLEAR";
 // A direct ping that is not a program question still gets words. Not a docs-style refusal and
 // not silence: someone who pings and hears nothing reads the bot as broken.
@@ -904,19 +903,18 @@ async function respond({
       ? rateLimit.check({ userId, scope: channel }, { dm: true })
       : rateLimit.check(userId);
   if (!limit.allowed) {
-    log.debug("respond", `rate limited ${userId}`);
-    if (isAddressed && !programs.isShadow(prog)) {
-      const slackMessages = require("./slackMessages");
-      await slackMessages.sendProgramMessage({
-        client,
-        program: prog,
-        channel,
-        threadTs,
-        text: reply.plainDashes(RATE_LIMITED),
-      });
+    // A rate limit is a stall, not an answer. Posting a "slow down" notice as the reply is how
+    // "helo" and "what gets me ore?" both shipped the catch-up line: retry once, then stay quiet.
+    log.debug("respond", `rate limited ${userId}, retrying once`);
+    await new Promise((resolve) => setTimeout(resolve, Math.min(Math.max(limit.retryInMs || 500, 250), 2000)));
+    const retry = explicitDm
+      ? rateLimit.check({ userId, scope: channel }, { dm: true })
+      : rateLimit.check(userId);
+    if (!retry.allowed) {
+      db.recordMetric("silent", 0, "rate_limited", programId);
+      trace.finish({ finalAction: "silence", reason: "rate_limited" });
+      return false;
     }
-    trace.finish({ finalAction: "silence", reason: "rate_limited" });
-    return false;
   }
 
   const contextStartedAt = Date.now();

@@ -105,3 +105,9 @@ test("default window and max are sane", () => {
   assert.ok(rateLimit.MAX_PER_WINDOW >= 1 && rateLimit.MAX_PER_WINDOW <= 100);
 });
 export {};
+
+// A stall is never an answer. The "woah slow down a sec" notice used to be a constant that any
+// surface could post as the reply, and it shipped as the answer to "helo" and "what gets me ore?".
+test("the rate-limit notice is not an emittable answer", () => {
+  assert.equal(rateLimit.RATE_LIMIT_NOTICE, undefined);
+});
