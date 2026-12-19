@@ -2356,24 +2356,6 @@ async function answerOrChat(
     }
   }
 
-  // An answer has to be about the question. The model writes from whatever passage it was given,
-  // and requireGroundedAnswer only checks the answer against that passage, so a grounded answer
-  // can still be about the wrong thing: "what are toolbelts" was answered with the tracks
-  // sentence because no passage mentioned toolbelts and the model answered from the tracks page
-  // anyway. If none of the question's own words appear in the evidence it was drawn from, the
-  // answer is not about the question and does not ship.
-  if (result?.answer && !result.silent && passages.length && !looksRefusal(String(result.answer))) {
-    // The answer itself has to mention something the question asked about. Checking the passages
-    // was not enough: the tracks page mentions toolbelt somewhere, so the passage set overlapped
-    // while the sentence that shipped was about tracks.
-    const askedTokens = questionTokens(question);
-    const answerTokens = new Set(retrieve.tokenize(String(result.answer || "").toLowerCase()) as string[]);
-    const about = askedTokens.some((token: string) => [...answerTokens].some((word) => tokensOverlap(word, token)));
-    if (askedTokens.length && !about) {
-      log.info("answer", `answer_not_about_the_question became uncertainty question="${question}"`);
-      result = { source: null, answer: "", unclear: true };
-    }
-  }
   const wantsPointerHere = /\bwhere\b|\blink\b|\bdocs?\b|\bread about\b|\bpage\b/i.test(question);
   const moneyQuestion = /\b(?:usd|dollars?|money|cash|paypal|paid|pay|real currency|exchange rate)\b/i.test(question);
   if (
