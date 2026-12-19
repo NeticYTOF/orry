@@ -1354,6 +1354,24 @@ function bestSentenceFor(text: string, question: string, heading = "") {
   // A passage whose only sentence is short ("Buy gear for your next build.") still answers
   // "what can i spend ore on?". Short sentences are a fallback, not a first choice.
   const pool = substantive.length ? substantive : sentences;
+  // A docs heading is often the answer itself ("Research Mode is a modifier, not a fifth
+  // track"), and it sits on the same line as the body, so it was glued onto the first
+  // sentence instead of being a candidate of its own. Stripping it fixed the glue and took
+  // the answer away, so it goes into the pool as a candidate and keeps the same filters.
+  const headingText = String(heading || "")
+    .replace(/\((?:https?:\/\/)[^)]*\)/g, " ")
+    .replace(/^#{1,6}\s*/, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (
+    headingText &&
+    !NAV_JUNK_RE.test(headingText) &&
+    !isFurniture(headingText) &&
+    !restatesQuestion(question, headingText) &&
+    (headingText.match(/[a-z]/gi) || []).length / headingText.length >= 0.6 &&
+    !pool.some((sentence) => sentence.toLowerCase() === headingText.toLowerCase())
+  )
+    pool.push(headingText);
   const distinctive = distinctiveTokens(question);
   // A heading that names the question ("Spend your Ore" for "what can i spend ore on?") makes
   // the sentences under it relevant even when they share none of the question words: the
