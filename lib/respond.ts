@@ -817,6 +817,7 @@ async function respond({
     settings,
     addressed: isAddressed,
     addressedHow,
+    question: trimmed,
     // A placeholder question: this pass only checks the channel gates.
     engagement: { engage: true, intent: "support_question" },
   });
@@ -932,6 +933,7 @@ async function respond({
     settings,
     addressed: isAddressed,
     addressedHow,
+    question: trimmed,
     engagement: engaged,
   });
   if (!plan.proceed) {
