@@ -26,6 +26,14 @@ const ANSWERS: CanonicalAnswer[] = [
     doc: 'Prizes: "ESP32 starter kit 30 Ore", "Soldering iron kit 80 Ore", "Raspberry Pi 5, 8GB 490 Ore".',
     source: "Loadout docs",
   },
+  {
+    // "how many tracks are there?", "what are the four tracks?"
+    ask: /\bhow many (?:builder )?tracks\b|\bwhat (?:are the )?(?:four )?tracks\b/i,
+    answer:
+      "You specialise in one of four tracks (Tools, Systems, Compute, Hardware), level each track up to LV.15, and earn permanent discounts on items in that track.",
+    doc: 'What is Loadout: "You specialise in one of four tracks (Tools, Systems, Compute, Hardware), level each track up to LV.15, and earn permanent discounts on items in that track."',
+    source: "Loadout docs",
+  },
 ];
 
 // A money question is never answered from this list: the docs answer those by not answering them.
