@@ -1821,6 +1821,7 @@ function directPassageAnswer(question: string, passages: Array<{ source?: string
   // your Ore" both fit "what can i spend ore on?", and the first answers a different
   // question. Score every candidate and take the best.
   const asked = new Set(questionTokens(question));
+  if (String(question).toLowerCase().includes("toolbelt")) { log.info("answer", "TRACE_DPA asked=" + JSON.stringify([...asked]) + " scope=" + scope.length + " headings=" + JSON.stringify(scope.map((p: any) => String(p.heading || "").slice(0, 40)))); }
   let best: { source: string | null; answer: string; score: number } | null = null;
   for (const passage of scope) {
     if (wrongCorpus(passage.source || "", question)) continue;
@@ -2446,6 +2447,7 @@ export = {
   lookupAnswer,
   answerOrChat,
   namesProgram,
+  subjectOf,
   answerAboutQuestion,
   knownAnswer,
   exactClaimAllowed,
