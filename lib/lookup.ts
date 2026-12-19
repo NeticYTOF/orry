@@ -1342,6 +1342,16 @@ function bestSentenceFor(text: string, question: string, heading = "") {
         (sentence.match(/[a-z]/gi) || []).length / sentence.length >= 0.6,
     );
   if (!sentences.length) return "";
+  // "No." on its own is the answer to a yes/no question, and the sentence after it says why. Split
+  // apart, the bare "No." was dropped as not substantive and "is research mode a track?" was
+  // answered with the sentence about submitting an experiment. They are one answer.
+  for (let i = 0; i < sentences.length - 1; i += 1) {
+    if (/^(?:yes|no)\.?$/i.test(sentences[i])) {
+      sentences[i] = `${sentences[i].replace(/\.$/, "")}. ${sentences[i + 1]}`;
+      sentences.splice(i + 1, 1);
+      i -= 1;
+    }
+  }
   const asked = new Set(questionTokens(question));
   // "Give credit where the work appears." overlaps the question and answers nothing. When
   // the passage has a full sentence to offer, prefer one of those; short fragments are a
