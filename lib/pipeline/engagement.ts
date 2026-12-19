@@ -569,13 +569,17 @@ async function classify(options: ClassifyOptions) {
     /\b(?:reject\w*|denied|declined|failed|cheated|banned|lost|missing|wrong|broke|broken|stuck|late)\b/i.test(
       options.message,
     );
+  // A question-shaped message addressed to the bot gets its retrieval attempt. The vocabulary
+  // test used to sit here, and it is why "what do i do" and "when are we getting the sponsor"
+  // were never looked at: they name none of the program's nouns, so the term list called them
+  // chatter before retrieval ran. Silence is decided after retrieval now, and an honest
+  // cannot-confirm beats saying nothing to someone who asked.
   if (
     !decision.engage &&
     !decision.error &&
     decision.intent === "addressed_smalltalk" &&
     options.addressed &&
-    looksLikeQuestion(options.message) &&
-    topical()
+    looksLikeQuestion(options.message)
   ) {
     return { engage: true, intent: "support_question", error: null, source: "addressed_question" };
   }
@@ -591,8 +595,7 @@ async function classify(options: ClassifyOptions) {
     !decision.error &&
     decision.intent === "human_conversation" &&
     options.addressed &&
-    looksLikeQuestion(options.message) &&
-    topical()
+    looksLikeQuestion(options.message)
   ) {
     return { engage: true, intent: "support_question", error: null, source: "program_question" };
   }
