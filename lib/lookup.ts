@@ -479,7 +479,7 @@ function faqHeadingAnswer(
   let best: { answer: string; source: string | null; score: number } | null = null;
   for (const passage of candidates) {
     const heading = String(passage.heading || "")
-      .replace(/\((?:https?:\/\/)[^)]*\)/g, " ")
+      .replace(/\((?:https?:\/\/|\/)[^)]*\)/g, " ")
       .replace(/\s+/g, " ")
       .trim();
     if (!heading) continue;
@@ -500,7 +500,7 @@ function faqHeadingAnswer(
       .map((line) =>
         line
           .replace(/^#{1,6}\s*/, "")
-          .replace(/\((?:https?:\/\/)[^)]*\)/g, " ")
+          .replace(/\((?:https?:\/\/|\/)[^)]*\)/g, " ")
           .trim(),
       )
       .filter(Boolean)
@@ -1466,7 +1466,7 @@ function withoutHeading(text: string, heading: string | null | undefined) {
 function bestSentenceFor(text: string, question: string, heading = "") {
   const body = String(text || "")
     .split("\n")
-    .map((line) => line.replace(/^#{1,6}\s*/, "").replace(/\((?:https?:\/\/)[^)]*\)/g, " ").trim())
+    .map((line) => line.replace(/^#{1,6}\s*/, "").replace(/\((?:https?:\/\/|\/)[^)]*\)/g, " ").trim())
     .filter(Boolean)
     .join(" ")
     .trim();
@@ -1521,7 +1521,7 @@ function bestSentenceFor(text: string, question: string, heading = "") {
   // sentence instead of being a candidate of its own. Stripping it fixed the glue and took
   // the answer away, so it goes into the pool as a candidate and keeps the same filters.
   const headingText = String(heading || "")
-    .replace(/\((?:https?:\/\/)[^)]*\)/g, " ")
+    .replace(/\((?:https?:\/\/|\/)[^)]*\)/g, " ")
     .replace(/^#{1,6}\s*/, "")
     .replace(/\s+/g, " ")
     .trim();
@@ -1762,7 +1762,7 @@ function enumerationAnswer(question: string, passages: Array<{ source?: string; 
           .split("\n")
           .filter((line) => !line.trim().startsWith("#"))
           .join(" ")
-          .replace(/\((?:https?:\/\/)[^)]*\)/g, " ")
+          .replace(/\((?:https?:\/\/|\/)[^)]*\)/g, " ")
           .replace(/https?:\/\/\S+/g, " ")
           .replace(/\s+/g, " ")
           .trim();
@@ -1941,7 +1941,7 @@ function answerSentenceFor(
       .map((line) =>
         line
           .replace(/^#{1,6}\s*/, "")
-          .replace(/\((?:https?:\/\/)[^)]*\)/g, " ")
+          .replace(/\((?:https?:\/\/|\/)[^)]*\)/g, " ")
           .replace(/<https?:\/\/[^>]*>/g, " ")
           .replace(/https?:\/\/\S+/g, " ")
           .trim(),
@@ -2052,7 +2052,7 @@ function bodyMatchAnswer(question: string, passages: Array<{ source?: string; he
       // A docs heading is followed by its own anchor URL, and that slug repeats the question
       // word for word (".../faq#how-many-projects-can-i-ship"), so it scored as a perfect match
       // and shipped as the answer. A URL is never an answer: strip links before the split.
-      .replace(/\((?:https?:\/\/)[^)]*\)/g, " ")
+      .replace(/\((?:https?:\/\/|\/)[^)]*\)/g, " ")
       .replace(/https?:\/\/\S+/g, " ")
       .replace(/\s+/g, " ")
       .trim();
@@ -2081,7 +2081,7 @@ function bodyMatchAnswer(question: string, passages: Array<{ source?: string; he
     // question and answers it on the next line, that answer is the page's answer to
     // this question: retrieval already decided the passage is about it.
     const top = String(passages[0]?.text || "")
-      .replace(/\((?:https?:\/\/)[^)]*\)/g, " ")
+      .replace(/\((?:https?:\/\/|\/)[^)]*\)/g, " ")
       .replace(/https?:\/\/\S+/g, " ");
     const sentences = top
       .split(/(?<=[.!?])\s+/)
@@ -2106,15 +2106,22 @@ function answerAboutQuestion(question: string, answer: string): boolean {
   const said = new Set(retrieve.tokenize(String(answer || "").toLowerCase()) as string[]);
   return asked.some((token: string) => [...said].some((word) => tokensOverlap(word, token)));
 }
+// A question about other programs is not this program's question. "what are some other ysws",
+// "what else is there", "another program" all mean the asker wants something outside this
+// program, and this bot has nothing to say about it.
+function asksAboutOtherPrograms(text: string) {
+  const t = String(text || "");
+  if (/\b(?:other|another|else)\b/i.test(t) && /\b(?:ysws|yswses|programs?|events?|hackathons?|channels?)\b/i.test(t)) return true;
+  return /\bwhat else (?:is|are) (?:there|out there)\b/i.test(t);
+}
+
 function namesProgram(text: string) {
   const t = String(text || "");
   if (PROGRAM_WORDS.test(t)) return true;
   // "what are some other ysws", "what else is there", "another program" - the asker wants
   // something outside this program, and this bot has nothing to say about it. Same family as
   // naming a sibling program, without naming one.
-  if (/\b(?:other|another|else)\b/i.test(t) && /\b(?:ysws|yswses|programs?|events?|hackathons?|channels?)\b/i.test(t)) return true;
-  // "what else is there" asks the same thing without naming a noun at all.
-  return /\bwhat else (?:is|are) (?:there|out there)\b/i.test(t);
+  return asksAboutOtherPrograms(t);
 }
 
 async function answerOrChat(
@@ -2572,6 +2579,7 @@ export = {
   lookupAnswer,
   answerOrChat,
   namesProgram,
+  asksAboutOtherPrograms,
   answerAboutQuestion,
   knownAnswer,
   exactClaimAllowed,

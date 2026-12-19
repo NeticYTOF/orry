@@ -1066,6 +1066,16 @@ async function respond({
       }
     : null;
 
+  // Stay out of questions about other programs entirely: answering them from this program's
+  // docs is how a rules table became an answer to "what are some other ysws". Addressed or not,
+  // there is nothing here to say.
+  if (lookup.asksAboutOtherPrograms(question)) {
+    await reply.discardPlaceholder(client, channel, placeholder());
+    db.recordMetric("silent", Date.now() - startedAt, "other_program", programId);
+    trace.finish({ finalAction: "silence", reason: "other_program" });
+    return true;
+  }
+
   let result: AnswerResult | null = null;
   const answerStartedAt = Date.now();
   try {
