@@ -72,6 +72,13 @@ function otherProgramOnly(text: string) {
   const t = String(text || "");
   return OTHER_PROGRAMS.test(t) && !/\b(?:loadout|orry)\b/i.test(t);
 }
+// Naming Loadout and asking something is the signal, whatever the classifier called it. Someone
+// who asks a question about the program by name in the channel gets an honest decline rather than
+// nothing; chatter with no question and no program name still gets nothing.
+function namedProgramQuestion(text: string) {
+  const t = String(text || "");
+  return /\?/.test(t) && /\b(?:loadout|orry)\b/i.test(t);
+}
 function planEngagement({ role, settings, addressed = false, addressedHow = "mention", engagement, question = "" }: PlanOptions) {
   const e = engagement || {};
   if (role === "none") return { proceed: false, reason: "unclaimed_channel" };
@@ -102,6 +109,7 @@ function planEngagement({ role, settings, addressed = false, addressedHow = "men
       return { proceed: true, kind: "program", reason: "addressed_program" };
     }
     if (settings.ambientProgramReplies === false) return { proceed: false, reason: "ambient_off" };
+    if (namedProgramQuestion(question)) return { proceed: true, kind: "program", reason: "ambient_named_program_question" };
     if (e.error) return { proceed: false, reason: "classifier_error_silent" };
     if (e.engage && PROGRAM_INTENTS.has(e.intent ?? ""))
       return { proceed: true, kind: "program", reason: "ambient_program_question" };
@@ -116,6 +124,7 @@ function planEngagement({ role, settings, addressed = false, addressedHow = "men
       return { proceed: true, kind: "general", support: false, reason: "addressed_general" };
     return { proceed: true, kind: "program", support: true, reason: "addressed_support" };
   }
+  if (namedProgramQuestion(question)) return { proceed: true, kind: "program", support: true, reason: "ambient_named_program_question" };
   if (e.error) return { proceed: false, reason: "classifier_error_silent" };
   if (e.engage && PROGRAM_INTENTS.has(e.intent ?? ""))
     return { proceed: true, kind: "program", support: true, reason: "help_support" };
