@@ -1230,7 +1230,9 @@ test("help channel answers an unclear question with the uncertainty text and fil
       assert.equal(replied, true);
       const said = client.posts.map((p: SlackPost) => p.text || "").join(" ");
       assert.match(said, /can't verify the prize amount yet/);
-      assert.match(said, /<https:\/\/docs\.example\.org\/rewards\|Loadout, rewards>/);
+      // The owner asked for refusals to be one plain line plus where to ask, not a hedge plus a
+      // doc link, so the link is gone and the where-to-ask line is asserted instead.
+      assert.match(said, /Ask in the help channel/);
       assert.doesNotMatch(said, /flagged it for a helper/);
       assert.equal(
         db.getTicketByThreadTs("t-help-unclear"),
@@ -3016,3 +3018,44 @@ test("active incidents bypass cache and model work, stay tenant-scoped, and stop
   }
 });
 export {};
+
+// --- Clarity post-pass (main's requirement 3, 2026-12-19): one fact once, no restating the ask,
+// two sentences at most, enforced after generation because the prompt alone did not hold it. ---
+
+test("clarity: a fact already stated is not stated again in a second shape", () => {
+  const answer =
+    "You get 1 ore per approved hour. Every approved hour adds 1 ore to your total. Ore is awarded per approved hour.";
+  const out = respond.clarifyAnswer(answer, "how much ore do i get per approved hour?");
+  assert.equal(out.text, "You get 1 ore per approved hour.");
+  assert.equal(out.dropped.length, 2);
+});
+
+test("clarity: an answer is capped at two sentences", () => {
+  const answer =
+    "Loadout is a program for teenagers. It runs in the summer. Shipping a project gets you prizes. Helpers review your work.";
+  const out = respond.clarifyAnswer(answer, "what is loadout?");
+  assert.equal(out.text.split(/(?<=[.!?])\s+/).length, 2);
+});
+
+test("clarity: a sentence carrying a link is never dropped", () => {
+  const answer =
+    "AI use is allowed if you say what it did. <https://loadout.dino.icu/docs/ai-teams|AI & team contributions> covers it.";
+  const out = respond.clarifyAnswer(answer, "can i use ai in my project?");
+  assert.match(out.text, /docs\/ai-teams/);
+});
+
+test("clarity: a restatement of the question is dropped, not the answer", () => {
+  const out = respond.clarifyAnswer("Can I use AI in my project? Yes, if you say what the AI did.", "can i use ai in my project?");
+  assert.equal(out.text, "Yes, if you say what the AI did.");
+  assert.deepEqual(out.dropped, ["Can I use AI in my project?"]);
+});
+
+test("clarity: a one-sentence answer is returned untouched", () => {
+  const answer = "Ship a project and you keep the XP.";
+  assert.equal(respond.clarifyAnswer(answer, "do i keep xp?").text, answer);
+});
+
+test("clarity: a bare affirmation survives as the answer", () => {
+  const out = respond.clarifyAnswer("Yes. You keep the XP for the whole program.", "do i keep xp?");
+  assert.match(out.text, /^Yes\./);
+});

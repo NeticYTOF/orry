@@ -789,7 +789,7 @@ function clarityWords(text: string): Set<string> {
   return new Set(words);
 }
 
-export function clarifyAnswer(answer: string, question: string): { text: string; dropped: string[] } {
+function clarifyAnswer(answer: string, question: string): { text: string; dropped: string[] } {
   const sentences = String(answer)
     .split(/(?<=[.!?])\s+/)
     .map((sentence) => sentence.trim())
@@ -801,15 +801,19 @@ export function clarifyAnswer(answer: string, question: string): { text: string;
   const dropped: string[] = [];
   for (const sentence of sentences) {
     const words = clarityWords(sentence);
-    const addsNothing = [...words].every((word) => seen.has(word));
-    const restatesQuestion = words.size > 0 && [...words].every((word) => questionWords.has(word));
+    // A paraphrase is the same fact in a second shape ("1 ore per approved hour" then "every
+    // approved hour adds 1 ore"), so overlap counts, not just containment.
+    const alreadySaid = [...words].filter((word) => seen.has(word)).length;
+    const addsNothing = words.size > 0 && alreadySaid / words.size >= 0.6;
+    const restatesQuestion =
+      words.size > 0 && sentences.length > 1 && [...words].every((word) => questionWords.has(word));
     // The first sentence is always kept: "Yes." and "That's right." carry no content words but
     // they are the answer, and dropping them is how a reply strips to nothing.
     // A sentence that carries a link or a mention is never dropped: the link is the evidence and
     // stripping it turns a useful answer into a sentence about a link that is not there.
     const carriesPointer = /https?:\/\/|<@|\]\s*\(/.test(sentence);
     const dropsForContent =
-      kept.length > 0 && !carriesPointer && (words.size === 0 || addsNothing || restatesQuestion);
+      !carriesPointer && (restatesQuestion || (kept.length > 0 && (words.size === 0 || addsNothing)));
     if (dropsForContent || kept.length >= 2) {
       dropped.push(sentence);
       continue;
@@ -1428,4 +1432,5 @@ export = {
   ERROR_FALLBACK,
   isGroundedAnswer,
   stripChannelMentions,
+  clarifyAnswer,
 };
