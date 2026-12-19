@@ -457,7 +457,17 @@ function isFaqAlias(question: string, prog: ProgramLike | string | null) {
 function faqHeadingAnswer(
   question: string,
   passages: Array<{ source?: string; heading?: string | null; text?: string }>,
+  programId: string | null = null,
 ) {
+  // The retrieved passages plus every question-shaped heading in the corpus. Retrieval is
+  // written by a model and returns a different set on different runs, which is why the same
+  // question answered from the FAQ tier in a probe and missed it in the battery.
+  const candidates = [...passages];
+  try {
+    for (const chunk of require("../knowledge").faqHeadingChunks(programId)) candidates.push(chunk);
+  } catch (error: unknown) {
+    log.debug("answer", `faq heading index unavailable: ${error instanceof Error ? error.message : String(error)}`);
+  }
   const normalize = (text: string) =>
     (retrieve.tokenize(String(text || "").toLowerCase()) as string[]).filter(
       (token: string) => token.length > 1 && !QUESTION_STOPWORDS.has(token),
@@ -467,7 +477,7 @@ function faqHeadingAnswer(
   // A money question never takes this path: the docs answer those by not answering them.
   if (/\b(?:usd|dollars?|money|cash|paypal|paid|pay|currency|exchange rate)\b/i.test(question)) return null;
   let best: { answer: string; source: string | null; score: number } | null = null;
-  for (const passage of passages) {
+  for (const passage of candidates) {
     const heading = String(passage.heading || "")
       .replace(/\((?:https?:\/\/)[^)]*\)/g, " ")
       .replace(/\s+/g, " ")
@@ -1219,7 +1229,7 @@ async function lookupAnswer(
   const corpus = evidencePrompt(passages);
   // A FAQ heading that matches the question answers it verbatim, before the model or the sentence
   // chooser run at all: a one-line docs answer has to come back the same every time.
-  const faqDirect = faqHeadingAnswer(question, passages);
+  const faqDirect = faqHeadingAnswer(question, passages, programId);
   if (faqDirect) {
     const grounded = applyGroundingBoundary(withPassageCitations(faqDirect, passages, prog), prog, question, corpus);
     if (grounded) {
@@ -1981,7 +1991,7 @@ async function answerOrChat(
   const corpus = evidencePrompt(passages);
   // A FAQ heading that matches the question answers it verbatim, before the model or the sentence
   // chooser run at all: a one-line docs answer has to come back the same every time.
-  const faqDirect = faqHeadingAnswer(question, passages);
+  const faqDirect = faqHeadingAnswer(question, passages, programId);
   if (faqDirect) {
     const grounded = applyGroundingBoundary(withPassageCitations(faqDirect, passages, prog), prog, question, corpus);
     if (grounded) {

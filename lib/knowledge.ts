@@ -1003,6 +1003,17 @@ function getIndex(programId: string | null = null) {
   return retrievalIndexMap.get(key)!;
 }
 
+// Every corpus chunk whose heading is itself a question. The FAQ tier matches against these
+// directly, so a one-line docs answer does not depend on whether retrieval happened to return
+// that page on this run.
+function faqHeadingChunks(programId: string | null = null) {
+  const idx = getIndex(programId);
+  return idx.docs
+    .map((doc: { chunk?: { source?: string; heading?: string | null; text?: string } }) => doc.chunk)
+    .filter(
+      (chunk: any): boolean => Boolean(chunk && chunk.heading && /\?/.test(String(chunk.heading))),
+    );
+}
 function selectContextFor(question: string, programId: string | null) {
   getCorpus(programId);
 
@@ -1319,6 +1330,7 @@ export = {
   faqQuestions,
   faqEntries,
   getIndex,
+  faqHeadingChunks,
   sourceStatus,
   repeatedSourceFailures,
   refreshProgramSources,
