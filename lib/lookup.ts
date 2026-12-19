@@ -1909,6 +1909,21 @@ function tokensOverlap(a: string, b: string) {
 // "are the levels permanent?" must find "Your levels never reset", not the heading "Your field
 // levels" nor the sentence about the permanent discount.
 
+// Contract for the sentence this extractor will offer as an answer. Every rule below exists
+// because a real case shipped debris without it, so changing one needs a case that proves the
+// old rule was wrong:
+//   1. Strip headings, URLs and breadcrumbs first. The passage heading is glued to the first
+//      sentence when the page has no punctuation between them, and the answer read
+//      "Levels and rewards Your levels never reset".
+//   2. The sentence must share a content word with the question. "how many ore for referring a
+//      friend?" was answered with "It helps us see how many people want to build through
+//      LOADOUT", which shares "how many" and nothing else.
+//   3. A quantity question needs a quantity in the sentence. The same case: a sentence with no
+//      number cannot answer "how many".
+//   4. A yes/no question needs a verdict word (never, always, not, stay, remain, reset, yes,
+//      no), and the question's own adjective does not count: "are the levels permanent?" was
+//      answered with "Your permanent discount on related gear grows with your track level",
+//      which only echoes the word permanent back.
 const ANSWER_POLARITY_RE =
   /\b(?:yes|no|never|always|not|n't|stay|stays|remain|remains|reset|resets|carry over|carries over|continue|continues|forever|keeps?|lasts?)\b/i;
 
@@ -2535,6 +2550,7 @@ function knownAnswer({ question, contextPrompt, mode, program: prog = null, skip
 export = {
   idOf,
   bestSentenceFor,
+  answerSentenceFor,
   cacheHit,
   dateFallback,
   retrievalQuery,

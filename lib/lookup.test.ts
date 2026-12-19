@@ -1204,3 +1204,50 @@ test("a number that appears only in the user's question never grounds an answer 
 });
 
 export {};
+
+// The four cases that taught the extractor its contract. Each one shipped debris once, so they
+// are here to keep it from coming back rather than as examples of good answers.
+test("answerSentenceFor strips a heading glued to the sentence", () => {
+  const passages = [
+    {
+      source: "Loadout site",
+      heading: "Levels and rewards",
+      text: "Levels and rewards Your levels never reset, and LV.20 takes about 275 approved hours in one track.",
+    },
+  ];
+  const result = lookup.answerSentenceFor("are the levels permanent?", passages);
+  assert.equal(result?.answer, "Your levels never reset, and LV.20 takes about 275 approved hours in one track.");
+});
+
+test("answerSentenceFor declines a sentence that only echoes the question's adjective", () => {
+  const passages = [
+    {
+      source: "Loadout site",
+      heading: "Levels and rewards",
+      text: "Your permanent discount on related gear grows with your track level, reaching 15% at LV.15 and 20% at LV.20.",
+    },
+  ];
+  assert.equal(lookup.answerSentenceFor("are the levels permanent?", passages), null);
+});
+
+test("answerSentenceFor declines a quantity question answered without a quantity", () => {
+  const passages = [
+    {
+      source: "Loadout site",
+      heading: "Why we ask",
+      text: "It helps us see how many people want to build through LOADOUT.",
+    },
+  ];
+  assert.equal(lookup.answerSentenceFor("how many ore for referring a friend?", passages), null);
+});
+
+test("answerSentenceFor declines a sentence that shares nothing with the question", () => {
+  const passages = [
+    {
+      source: "Loadout site",
+      heading: "Shipping",
+      text: "Shipping is handled by the supplier once a prize is claimed.",
+    },
+  ];
+  assert.equal(lookup.answerSentenceFor("how many ore for referring a friend?", passages), null);
+});
