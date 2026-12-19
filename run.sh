@@ -1,4 +1,4 @@
-﻿#!/bin/bash
+#!/bin/bash
 # orry runner — modelled on ~/apps/nectic/run.sh
 cd /home/aarav/apps/orry || exit 1
 export ORRY_DB_PATH=/home/aarav/apps/orry/data/rivet.db
