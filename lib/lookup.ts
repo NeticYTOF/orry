@@ -2366,15 +2366,39 @@ async function answerOrChat(
 
   const wantsPointerHere = /\bwhere\b|\blink\b|\bdocs?\b|\bread about\b|\bpage\b/i.test(question);
   const moneyQuestion = /\b(?:usd|dollars?|money|cash|paypal|paid|pay|real currency|exchange rate)\b/i.test(question);
-  if (
-    result?.answer &&
-    (timeQuestionUnanswered(question, result.answer) ||
-      (!wantsPointerHere && isBarePointer(result.answer)) ||
-      isFurniture(result.answer) ||
-      (moneyQuestion && missingTheFact(question, result.answer)))
-  ) {
-    log.info("answer", `answer still unusable after the passage tier question="${question}"`);
-    result = { source: null, answer: "", unclear: true };
+  const badAnswer = (text: string) =>
+    timeQuestionUnanswered(question, text) ||
+    (!wantsPointerHere && isBarePointer(text)) ||
+    isFurniture(text) ||
+    (moneyQuestion && missingTheFact(question, text));
+  if (result?.answer && badAnswer(String(result.answer))) {
+    // The model wrote something the tier will not ship. That used to end in the canned
+    // refusal even though the passage that answers the question had already been retrieved:
+    // "are the levels permanent?" refused about one run in forty because the written sentence
+    // came back as a pointer. Answer from the docs' own sentence instead, but only when that
+    // sentence passes the same test the written answer just failed, so a question the docs do
+    // not cover still declines and a fragment never ships in place of an answer.
+    let rescued = null as any;
+    if (passages.length) {
+      const candidate = enumeratingQuestion(question)
+        ? enumerationAnswer(question, passages)
+        : directPassageAnswer(question, passages);
+      rescued = candidate ? applyGroundingBoundary(candidate, prog, question, corpus) : null;
+      if (!rescued) {
+        const byBody = bestRefusalSentence(question, passages) || bodyMatchAnswer(question, passages);
+        rescued = byBody ? applyGroundingBoundary(byBody, prog, question, corpus) : null;
+      }
+    }
+    if (rescued && !badAnswer(String(rescued.answer || ""))) {
+      log.info(
+        "answer",
+        `unusable_answer_replaced_by_passage source=${rescued.source || "NONE"} question="${question}"`,
+      );
+      result = rescued;
+    } else {
+      log.info("answer", `answer still unusable after the passage tier question="${question}"`);
+      result = { source: null, answer: "", unclear: true };
+    }
   }
   if (result?.unclear && !result.silent) result.suggestedSource = likelySource(passages, prog);
   // Never cache an answer the guard above would have replaced. A cached miss is served
