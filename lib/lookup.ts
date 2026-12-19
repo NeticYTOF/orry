@@ -1839,6 +1839,7 @@ function tokensOverlap(a: string, b: string) {
 function bestRefusalSentence(question: string, passages: Array<{ source?: string; heading?: string | null; text?: string }>): AnswerResult | null {
   const asked = new Set(retrieve.tokenize(retrievalQuery(question, "")));
   if (!asked.size) return null;
+  const subject = subjectOf(question);
   let best: { sentence: string; source: string | null; covered: number } | null = null;
   for (const passage of passages) {
     const body = String(passage.text || "")
@@ -1857,6 +1858,7 @@ function bestRefusalSentence(question: string, passages: Array<{ source?: string
         if (tokens.some((token: string) => tokensOverlap(token, String(word)))) covered += 1;
       });
       if (covered < 2) continue;
+      if (subject && !tokens.some((token: string) => tokensOverlap(token, subject))) continue;
       if (!best || covered > best.covered || (covered === best.covered && sentence.length > best.sentence.length)) {
         best = { sentence, source: passage.source || null, covered };
       }
@@ -1865,9 +1867,22 @@ function bestRefusalSentence(question: string, passages: Array<{ source?: string
   return best ? { source: best.source, answer: best.sentence, direct: true } : null;
 }
 
+// The subject of a question is its first content word that is not program vocabulary and not a
+// filler. A sentence that never mentions it is answering something else: "did goose join work?"
+// shipped a sentence about error handling because both mention commands.
+const SUBJECT_FILLER = new Set([
+  "deal", "story", "status", "point", "thing", "stuff", "difference", "happens", "happen",
+  "mean", "means", "going", "gonna", "yall", "gng", "lowk", "lwk", "btw", "also", "like", "about",
+]);
+function subjectOf(question: string): string | null {
+  const asked = questionTokens(question);
+  return asked.find((token: string) => !SUBJECT_FILLER.has(token) && !PROGRAM_WORDS.test(token)) || null;
+}
+
 function bodyMatchAnswer(question: string, passages: Array<{ source?: string; heading?: string | null; text?: string }>): AnswerResult | null {
   const asked = questionTokens(question);
   if (asked.length < 2) return null;
+  const subject = subjectOf(question);
   const wantsNumber = /\bhow (much|many)\b|\bprice\b|\bcost\b|\bhow long\b/i.test(question);
   let best: { sentence: string; source: string | null; coverage: number } | null = null;
   for (const passage of passages.slice(0, 4)) {
@@ -1897,6 +1912,7 @@ function bodyMatchAnswer(question: string, passages: Array<{ source?: string; he
       // A two-word fragment sharing one word is not coverage: "what can i say gng" reached the
       // ship passage on the word "say". A short question needs every one of its words.
       if (asked.length <= 2 && covered < asked.length) continue;
+      if (subject && !tokens.some((token: string) => tokensOverlap(token, subject))) continue;
       if (wantsNumber && !/\d/.test(sentence)) continue;
       if (!best || coverage > best.coverage) best = { sentence, source: passage.source || null, coverage };
     }
@@ -2213,6 +2229,30 @@ async function answerOrChat(
         if (groundedRetry) {
           log.info("answer", `refusal_replaced_by_plain_retrieval source=${groundedRetry.source || "NONE"} question="${question}"`);
           result = groundedRetry;
+        }
+        // A reworded docs question never reaches its passage when the model-written queries miss
+        // it: "what's the deal with ore?" ranked the ore page below prose on every run. Look the
+        // subject up in the corpus index directly and answer from the chunks that contain it.
+        if (!result || result.unclear || looksRefusal(String(result.answer || ""))) {
+          const subject = subjectOf(question);
+          if (subject) {
+            try {
+              const idx = require("./knowledge").getIndex(programId);
+              const pattern = new RegExp(`\\b${escapeRegExp(subject)}`, "i");
+              const hits = (idx.docs || [])
+                .map((doc: any) => doc.chunk)
+                .filter((chunk: any) => chunk && pattern.test(`${chunk.text || ""} ${chunk.heading || ""}`))
+                .slice(0, 6);
+              const found = hits.length ? bodyMatchAnswer(question, hits) || directPassageAnswer(question, hits) : null;
+              const groundedSubject = found ? applyGroundingBoundary(found, prog, question, corpus) : null;
+              if (groundedSubject) {
+                log.info("answer", `refusal_replaced_by_subject_lookup subject=${subject} source=${groundedSubject.source || "NONE"} question="${question}"`);
+                result = groundedSubject;
+              }
+            } catch (error: unknown) {
+              log.debug("answer", `subject lookup failed: ${error instanceof Error ? error.message : String(error)}`);
+            }
+          }
         }
       } catch {
         log.debug("answer", "plain retrieval retry failed");
