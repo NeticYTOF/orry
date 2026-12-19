@@ -70,7 +70,8 @@ const CASES: Case[] = [
   { id: "team-work", group: "mechanics", text: "can i work with a team?", expect: "either" },
   { id: "join-who", group: "mechanics", text: "who can join loadout?", expect: "answer", must: /13|18|high.?school|teen/i },
   { id: "join-how", group: "mechanics", text: "how do i join loadout?", expect: "either" },
-  { id: "real-program", group: "mechanics", text: "is loadout a real hack club program?", expect: "answer", must: /proposal|not (?:yet )?accepted|hasn'?t accepted/i },
+  // Widened: the doc line is "LOADOUT is a proposal for a Hack Club program. Acceptance hasn't been confirmed." and "being proposed ... acceptance is still unconfirmed" states that same claim, so this accepts the paraphrase of one fact, not a merely-close answer.
+  { id: "real-program", group: "mechanics", text: "is loadout a real hack club program?", expect: "answer", must: /proposal|proposed|not (?:yet )?accepted|hasn'?t accepted|acceptance is still unconfirmed/i },
 
   // ---- anxious: the ones a worried person asks ----
   { id: "anx-rejected", group: "anxious", text: "what happens if my project gets rejected?", expect: "answer", must: /resubmit|send it back|sent back|fixes|changes/i, mustNot: /fraud|permanent ban/i },
