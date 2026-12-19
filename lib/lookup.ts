@@ -1676,6 +1676,16 @@ function looksLikeAListing(sentence: string) {
   return commas >= 2 && /\d/.test(text);
 }
 
+// Does the passage body name something specific from the question and carry a number? Used for
+// quantity questions, where the heading is a section title ("Prizes") that matches nothing.
+function bodyCarriesItem(text: string, question: string) {
+  const body = String(text || "");
+  if (!/\d/.test(body)) return false;
+  const tokens = retrieve.tokenize(body.toLowerCase()) as string[];
+  const distinctive = distinctiveTokens(question);
+  if (!distinctive.length) return false;
+  return distinctive.some((word: string) => tokens.some((token: string) => tokensOverlap(token, word)));
+}
 function directPassageAnswer(question: string, passages: Array<{ source?: string; heading?: string | null; text?: string }>): AnswerResult | null {
   const enumerating = enumeratingQuestion(question);
   // An enumeration is a list somewhere in the retrieved set, not necessarily in the top
@@ -1692,7 +1702,15 @@ function directPassageAnswer(question: string, passages: Array<{ source?: string
   let best: { source: string | null; answer: string; score: number } | null = null;
   for (const passage of scope) {
     if (wrongCorpus(passage.source || "", question)) continue;
-    if (!headingCoversQuestion(passage.heading || "", question)) continue;
+    // A price list is headed "Prizes" and answers "how much ore is the raspberry pi 5", but its
+    // heading covers none of the question words, so the passage tier skipped it and the answer
+    // rested on the model, which hedged about half the time. A quantity question can reach a
+    // passage whose body names the thing and carries the number.
+    if (
+      !headingCoversQuestion(passage.heading || "", question) &&
+      !(QUANTITY_QUESTION_RE.test(question) && bodyCarriesItem(passage.text || "", question))
+    )
+      continue;
     if (enumerating) {
       const rows = enumerationRows(passage.text || "");
       if (rows.length >= 3) {
