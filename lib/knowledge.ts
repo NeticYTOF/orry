@@ -106,6 +106,7 @@ function today() {
 
 function invalidate() {
   corpusCacheMap.clear();
+  corpusHashMap.clear();
   corpusBuiltOnMap.clear();
   retrievalIndexMap.clear();
   sourceSectionsCacheMap.clear();
@@ -992,6 +993,21 @@ function getCorpus(programId: string | null = null): string {
   return corpusCacheMap.get(key) || "";
 }
 
+// A fingerprint of the corpus an answer was built from. The corpus is re-crawled from live
+// pages, so without this two runs of the same build are not the same bot and a cached answer
+// outlives a docs edit.
+const corpusHashMap = new Map<string, string>();
+
+function corpusHash(programId: string | null = null): string {
+  const key = programId || "shared";
+  const cached = corpusHashMap.get(key);
+  if (cached) return cached;
+  const crypto = require("node:crypto");
+  const hash = crypto.createHash("sha1").update(getCorpus(programId)).digest("hex").slice(0, 12);
+  corpusHashMap.set(key, hash);
+  return hash;
+}
+
 function getIndex(programId: string | null = null) {
   const key = programId || "shared";
   const sources = sourceSections(programId);
@@ -1293,6 +1309,10 @@ async function refreshCorpus(force = false) {
   }
   lastBuiltAt = new Date();
   log.info("knowledge", `corpus refreshed — ${cache.size}/${sources.length} sources loaded`);
+  for (const p of programs.all()) {
+    log.info("knowledge", `corpus hash ${corpusHash(p.id)} for program ${p.id}`);
+  }
+  log.info("knowledge", `corpus hash ${corpusHash(null)} for the shared corpus`);
 }
 
 function startAutoRefresh(intervalMin: number) {
@@ -1325,6 +1345,7 @@ export = {
   sourceEligibility,
   sourceContainsCitation,
   getCorpus,
+  corpusHash,
   getContext,
   getEvidenceContext,
   faqQuestions,

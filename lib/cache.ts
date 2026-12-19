@@ -41,11 +41,24 @@ function normalize(question: string) {
   return [...new Set(terms)].sort().join(" ");
 }
 
+// The key carries what the answer was derived from: the answer logic version and the corpus
+// the answer was built from. Without them a shipped fix or a docs edit kept serving the old
+// answer until the entry aged out, which made every measurement after it fiction.
+const CACHE_KEY_VERSION = 2;
+
+function corpusStamp(programId: string | null) {
+  try {
+    return require("./knowledge").corpusHash(programId);
+  } catch {
+    return "nocorpus";
+  }
+}
+
 function keyFor(question: string, programId: string | null = null) {
   const normalized = normalize(question);
   if (!normalized) return null;
-  // Tenant-scoped key
-  const input = programId ? `${programId}:${normalized}` : normalized;
+  const scope = programId ? `${programId}:${normalized}` : normalized;
+  const input = `v${CACHE_KEY_VERSION}:${corpusStamp(programId)}:${scope}`;
   return crypto.createHash("sha1").update(input).digest("hex");
 }
 

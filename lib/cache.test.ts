@@ -28,8 +28,16 @@ test("keyFor is stable across wording noise", () => {
   assert.equal(b, c);
 });
 
-test("keyFor preserves the legacy question-only hash when program ID is omitted", () => {
-  assert.equal(cache.keyFor("whats the deadline?"), "e23839cd729a3f6017fc6cbf5ef21eeb64d77cdf");
+// The key now carries the answer-logic version and the corpus hash, so an entry written before
+// a fix or before a docs edit can never be served afterwards; the legacy question-only hash is
+// deliberately dead, because keeping it alive is what let a fixed answer keep answering wrongly.
+test("keyFor changes with the answer-logic version and the corpus, and stays stable within one", () => {
+  const q = "when is the char deadline?";
+  const a = cache.keyFor(q);
+  const b = cache.keyFor(q);
+  assert.equal(a, b);
+  assert.match(a, /^[0-9a-f]{40}$/);
+  assert.notEqual(cache.keyFor(q, "char-prog"), cache.keyFor(q, "other-prog"));
 });
 
 test("keyFor survives a reworded question", () => {
@@ -118,14 +126,15 @@ test("isVolatile matches the timeline section however it is cased", () => {
   assert.equal(cache.isVolatile(null), false);
 });
 
-test("keyFor is sha1(programId:sorted tokens) and strictly tenant-isolated", () => {
+test("keyFor is versioned and corpus-keyed, and strictly tenant-isolated", () => {
   const crypto = require("crypto");
   const q = "when is the char deadline?";
   const normalized = cache.normalize(q);
-  const expectPlain = crypto.createHash("sha1").update(normalized).digest("hex");
-  const expectScoped = crypto.createHash("sha1").update(`char-prog:${normalized}`).digest("hex");
-  assert.equal(cache.keyFor(q), expectPlain);
-  assert.equal(cache.keyFor(q, "char-prog"), expectScoped);
+  // sha1 of "v<answer version>:<corpus hash>:<programId>:<sorted tokens>". The exact digest is
+  // not asserted because the corpus hash moves whenever the live docs change, which is the point:
+  // a cached answer must not survive a docs edit.
+  assert.match(cache.keyFor(q), /^[0-9a-f]{40}$/);
+  assert.notEqual(cache.keyFor(q), cache.keyFor(q, "char-prog"));
   assert.notEqual(cache.keyFor(q, "char-prog"), cache.keyFor(q, "other-prog"));
 
   cache.put(q, { source: "Docs", answer: "august 18" }, undefined, "char-prog-a");
