@@ -23,6 +23,7 @@ interface EngagementResult {
 interface PlanOptions {
   role: ChannelRole;
   settings?: EngagementSettings | null;
+  question?: string;
   addressed?: boolean;
   addressedHow?: string;
   engagement?: EngagementResult | null;
@@ -54,7 +55,24 @@ function addressedSilence(e: EngagementResult): string | null {
   return null;
 }
 
-function planEngagement({ role, settings, addressed = false, addressedHow = "mention", engagement }: PlanOptions) {
+// Someone checking that the bot is alive ("helo?", "you good?", "you there?") is the one ping
+// that silence makes worse: they are testing whether it is broken. A greeting or a thanks is not
+// a question and still gets nothing.
+function aliveCheck(text: string) {
+  const t = String(text || "").trim();
+  if (!/\?/.test(t)) return false;
+  const words = t.replace(/<@[^>]+>/g, " ").trim().split(/\s+/).filter(Boolean);
+  if (words.length > 5) return false;
+  return /\b(?:you|u|ya|there|good|alive|around|here|ok|okay|up|helo|hello|hey|hi|orry|bot)\b/i.test(t);
+}
+// A message about a different program is not a Loadout question. Orry speaks for Loadout, so it
+// stays out of other programs rather than answering or declining them.
+const OTHER_PROGRAMS = /\b(?:pixl|necrotic|horizon)\b/i;
+function otherProgramOnly(text: string) {
+  const t = String(text || "");
+  return OTHER_PROGRAMS.test(t) && !/\b(?:loadout|orry)\b/i.test(t);
+}
+function planEngagement({ role, settings, addressed = false, addressedHow = "mention", engagement, question = "" }: PlanOptions) {
   const e = engagement || {};
   if (role === "none") return { proceed: false, reason: "unclaimed_channel" };
 
@@ -67,11 +85,13 @@ function planEngagement({ role, settings, addressed = false, addressedHow = "men
   }
 
   if (!settings || settings.enabled === false) return { proceed: false, reason: `${role}_disabled` };
+  if (otherProgramOnly(question)) return { proceed: false, reason: "other_program" };
 
   if (role === "main" || role === "organizer") {
     if (addressed) {
       if (settings.mentionReplies === false) return { proceed: false, reason: "mention_replies_off" };
       const silent = addressedSilence(e);
+      if (silent === "chatter" && aliveCheck(question)) return { proceed: true, kind: "general", reason: "addressed_alive_check" };
       if (silent) return { proceed: false, reason: silent === "chatter" ? `${addressedHow}_chatter` : silent };
       if (CHAT_INTENTS.has(e.intent ?? "") && settings.generalMentionChat === false) {
         return { proceed: false, reason: "general_chat_off" };
@@ -90,6 +110,7 @@ function planEngagement({ role, settings, addressed = false, addressedHow = "men
 
   if (addressed) {
     const silent = addressedSilence(e);
+    if (silent === "chatter" && aliveCheck(question)) return { proceed: true, kind: "general", support: false, reason: "addressed_alive_check" };
     if (silent) return { proceed: false, reason: silent === "chatter" ? `${addressedHow}_chatter` : silent };
     if (CHAT_INTENTS.has(e.intent ?? ""))
       return { proceed: true, kind: "general", support: false, reason: "addressed_general" };

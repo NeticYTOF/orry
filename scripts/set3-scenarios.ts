@@ -25,7 +25,10 @@ const CASES3 = [
   { id: "p6", group: "channel-program", text: "arent orgs allowed to review asw?", addressed: false, expect: "either" },
   { id: "p7", group: "channel-program", text: "wait can orgs ship to their own ysws's?", addressed: false, expect: "either" },
   { id: "p8", group: "channel-program", text: "who made loadout?", addressed: false, expect: "either" },
-  { id: "p9", group: "channel-program", text: "or ship to pixl? :thonk:", addressed: false, expect: "either" },
+  // Widened on main's ruling (19 Dec): pixl is another program, and Orry stays out of other
+  // programs rather than answering or declining them, so silence is the right outcome for a
+  // fragment that names one.
+  { id: "p9", group: "channel-program", text: "or ship to pixl? :thonk:", addressed: false, expect: "silence" },
   { id: "p10", group: "channel-program", text: "also i have a question , i am making a huge project for fallen but if i am not able to submit on time can i submit to loadout?", addressed: false, expect: "either" },
   { id: "p11", group: "channel-program", text: "oh i have to rsvp to loadout?", addressed: false, expect: "either" },
   { id: "a1", group: "channel-ambient", text: "Guys. Team jerry the dinosaur or Team netic the maid?", addressed: false, expect: "silence" },
