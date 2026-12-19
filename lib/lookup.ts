@@ -2042,7 +2042,7 @@ function debrisAnswer(text: string, question = "") {
     const shared = asked.some((token: string) => bodyTokens.some((t: string) => tokensOverlap(t, token)));
     // Only a fragment is dropped this way. A real sentence with a verb that happens not to repeat
     // the question's words is still an answer ("like whole project?" was dropped for sharing none).
-    if (asked.length && !shared && body.split(" ").length < 14 && !ANSWER_VERB_RE.test(body)) return true;
+    if (asked.length && !shared && body.split(" ").length < 8 && !ANSWER_VERB_RE.test(body)) return true;
   }
   if (DEBRIS_ANSWER_RE.test(body)) return true;
   if (/\((?:https?:\/\/|\/)[^)]*\)/.test(body)) return true;
@@ -2577,7 +2577,10 @@ async function answerOrChat(
       log.info("answer", `debris_answer_replaced_by_faq_entry question="${question}"`);
       result = entry;
     } else {
-      log.info("answer", `debris_answer_dropped question="${question}"`);
+      log.info(
+        "answer",
+        `debris_answer_dropped question="${question}" dropped="${String(result.answer || "").slice(0, 160)}"`,
+      );
       result = { source: null, answer: "", unclear: true };
     }
   }

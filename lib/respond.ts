@@ -598,10 +598,11 @@ function fallbackTopic(question: string) {
 // A refusal is one short line plus where to ask. No hedge about where the answer came from, no
 // doc link, no persona clause: "from the tunnels I've searched" and "the closest loaded doc" are
 // the bot talking about itself instead of telling the person what to do next.
-const FALLBACK_WITH_TOPIC: Array<(topic: string) => string> = [
-  (topic) => `I don't have ${topic} in what I can answer. Ask in the help channel and a human will pick it up.`,
-];
-const FALLBACK_NO_TOPIC = ["I don't have that one. Ask in the help channel and a human will pick it up."];
+// No topic echo: repeating the asker's own words back inside the sentence read like a filled-in
+// template ("I don't have wait can orgs ship to their own ysws's in what I can answer"). One line,
+// then where to ask, added once by uncertaintyText.
+const FALLBACK_WITH_TOPIC: Array<(topic: string) => string> = [() => "I don't have that one."];
+const FALLBACK_NO_TOPIC = ["I don't have that one."];
 
 // Picks one of the stock lines from the question itself, so the same question always gets the same line.
 function pickVariant(seed: string, count: number) {
@@ -663,7 +664,9 @@ function uncertaintyText(
   // instead of an answer, in its own vocabulary ("closest loaded doc").
   // The where-to-ask line is added only when the bot is writing the line itself. When the model
   // supplied its own uncertainty line, that line is the refusal and nothing is tacked onto it.
-  const nextStep = modelLine ? null : "Ask in the help channel and a human will pick it up.";
+  const asksForHelp = /ask in the help channel/i;
+  const nextStep =
+    modelLine || asksForHelp.test(String(opener || "")) ? null : "Ask in the help channel and a human will pick it up.";
   return [opener, nextStep].filter(Boolean).join(" ");
 }
 
