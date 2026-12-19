@@ -24,7 +24,9 @@ type Case = {
 };
 
 // Explicit refusals only. "Not yet, there's no start date" is an answer, not a refusal.
-const REFUSAL = /can'?t confirm|couldn'?t confirm|not in the docs|don'?t have (?:the|that|any)|underground|no information|isn'?t (?:in|on) (?:the )?docs/i;
+// "I don't know that one well enough to give you a solid answer" is the same cannot-confirm
+// behaviour in other words, so the pattern recognises it instead of scoring it as an answer.
+const REFUSAL = /can'?t confirm|couldn'?t confirm|not in the docs|don'?t have (?:the|that|any)|don'?t know that one well enough|underground|no information|isn'?t (?:in|on) (?:the )?docs/i;
 const HEDGE = /couldn'?t confirm|can'?t confirm this part|from the tunnels|could not confirm/i;
 
 const CASES: Case[] = [
