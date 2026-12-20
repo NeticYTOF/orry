@@ -94,6 +94,8 @@ Short factual questions about the program's terms and systems are still HELP_NEE
 
 Nobody has to address the bot for a question to count: a question about this programme in the channel is HELP_NEEDED whether or not it mentions the bot by name, and whether or not it is aimed at anyone.
 
+Being about this programme is not enough: it has to be a QUESTION. A request to a human, a statement, an announcement or a plan stays CASUAL_CHAT even when it names the programme or the bot's world. "add me to the org", "can someone review my pr", "i need to ship 20 hours this week", "we got 200 people already", "someone should make a trailer" are all CASUAL_CHAT. "what are ores", "when is loadout starting", "where is the docs page" are questions and are HELP_NEEDED.
+
 A question about when this programme starts, opens, closes or its deadline is HELP_NEEDED even though it is phrased as a plain "when is X" line: "when is loadout starting", "when does loadout open", "when is the deadline" are all about this programme.
 
 A question about another programme's own details is OFF_TOPIC: "which ysws gives a sponsor grant", "what does pixl pay", "when does shipship end", "how do i apply to another ysws". They ask about another programme, not this one.
