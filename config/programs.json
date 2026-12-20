@@ -23,6 +23,21 @@
         "type": "text",
         "content": "Loadout docs channel (#loadout-docs-public) messages:\n<@U0B9CNMH1JL> has joined the channel\n<@U0BKRJMBM4H> has joined the channel\n<@U0C6WPMPQF3> has joined the channel\n<@U0AULNJD6L8> has joined the channel\n<@U0782516RDE> has joined the channel\n<@U07C0RR30GZ> has joined the channel\nLOADOUT Docs — program draft <https://loadout.dino.icu/docs/start|Start with “What is LOADOUT?”>  _START HERE_ • <https://loadout.dino.icu/docs/eligibility|Eligibility & current status> • <https://loadout.dino.icu/docs/projects|What can I build?> • <https://loadout.dino.icu/docs/tracks|Tracks> • <https://loadout.dino.icu/docs/research|Research Mode> _BUILD & REVIEW_ • <https://loadout.dino.icu/docs/shipping|Build & ship> • <https://loadout.dino.icu/docs/first-project|Build your first project> • <https://loadout.dino.icu/docs/git|Git and GitHub setup> • <https://loadout.dino.icu/docs/project-types|Project types> • <https://loadout.dino.icu/docs/time-setup|Time tracking setup> • <https://loadout.dino.icu/docs/submitting|Submitting and reviewers> • <https://loadout.dino.icu/docs/tracking|Tracking & evidence> • <https://loadout.dino.icu/docs/review|Project review> • <https://loadout.dino.icu/docs/ai-teams|AI & team contributions> _PROGRESS & PRIZES_ • <https://loadout.dino.icu/docs/progress|Ore, XP & levels> • <https://loadout.dino.icu/docs/prizes|Prizes & requests> • <https://loadout.dino.icu/docs/pricing|Pricing> • <https://loadout.dino.icu/docs/requisitions|Field Requisitions> • <https://loadout.dino.icu/docs/custom-orders|Custom Orders> _COMMUNITY_ • <https://loadout.dino.icu/docs/eras|Community Eras> • <https://loadout.dino.icu/docs/irl|LOADOUT IRL> • <https://loadout.dino.icu/docs/help|Help & feedback> • <https://loadout.dino.icu/docs/faq|Quick answers> • <https://loadout.dino.icu/docs/team|Who's behind LOADOUT> • <https://loadout.dino.icu/docs/characters|Orry & Goose Lee> LOADOUT hasn't opened yet. Submissions and orders aren't open; Hack Club acceptance, funding, and a start date remain unconfirmed. Check <https://loadout.dino.icu/docs/eligibility#where-things-stand|current status> before planning around a reward. Questions and corrections: <#C0C6XBLM0M7>.\n<@U06LWT5MHGQ> has joined the channel\n<@U09UACD2P7B> has joined the channel\n<@U07B4QD9F61> has joined the channel\n<@U09Q93K2SMU> has joined the channel\n<@U0ASP2H0ZDX> has joined the channel"
       }
+      },
+      {
+        "name": "Hack Club site",
+        "type": "url",
+        "url": "https://hackclub.com/"
+      },
+      {
+        "name": "Hack Club readme",
+        "type": "url",
+        "url": "https://readme.hackclub.com/"
+      },
+      {
+        "name": "Hack Club index",
+        "type": "url",
+        "url": "https://hackclub.com/llms.txt"
     ],
     "requireGroundedAnswer": true
   },
