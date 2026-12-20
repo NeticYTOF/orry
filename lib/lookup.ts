@@ -2683,6 +2683,8 @@ async function answerOrChat(
     log.info("answer", `channel_mention_banter_silenced question="${question}"`);
     result = { ...result, silent: true };
   }
+  // The suggested source is looked up with the same query the answer retrieved with, so a
+  // follow-up keeps the previous question in it.
   if (result?.unclear && !result.silent) result.suggestedSource = suggestedSourceForQuestion(question, prog, query);
   // Never cache an answer the guard above would have replaced. A cached miss is served
   // from the top of answerOrChat on every later run, before the passage tier can look
