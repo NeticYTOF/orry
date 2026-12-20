@@ -2654,6 +2654,32 @@ async function answerOrChat(
     !result.unclear &&
     !HEDGE_RE.test(String(result.answer || "")) &&
     !(enumeratingQuestion(question) && !enumerationOnly);
+  // The passage must cover what the question names, not just the program. "can orgs ship to their
+  // own ysws's" is a real program question, and answering it from the about passage (the roster)
+  // is wrong even though that passage is real: the passage covers the program, not the thing
+  // asked about. A full question gets the refusal; a fragment follow-up is silenced earlier.
+  if (result?.answer && !result.silent && process.env.ORRY_NO_ASK !== "1") {
+    const subject = askSubjectTokens(question, prog?.name || null, programId || null);
+    if (subject.length) {
+      const answerTokens = retrieve.tokenize(String(result.answer).toLowerCase()) as string[];
+      const sharesStem = (a: string, b: string) => {
+        const width = Math.min(4, a.length, b.length);
+        return width >= 3 && a.slice(0, width) === b.slice(0, width);
+      };
+      const addressed = subject.some((token: string) =>
+        answerTokens.some((t: string) => tokensOverlap(t, token) || sharesStem(t, token)),
+      );
+      const fullQuestion = /\?/.test(question) && String(question).trim().split(/\s+/).length >= 4;
+      if (!addressed && fullQuestion) {
+        log.info(
+          "answer",
+          `passage_does_not_cover_the_ask question="${question}" subject="${subject.join(",")}" answer="${String(result.answer).slice(0, 120)}"`,
+        );
+        result = { source: null, answer: "", unclear: true };
+      }
+    }
+  }
+
   if (cacheable) cache.put(question, result, cacheScope(prog));
   return result;
 }

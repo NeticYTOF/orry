@@ -1356,13 +1356,16 @@ async function respond({
 
   if (action === "reply_chat") {
     if (threadTs) db.recordAnsweredThread({ question: trimmed, channel, threadTs });
+    // A greeting gets one short human line even when the chat path produces nothing: silence on
+    // "helo?" reads as a dead bot, which is the one thing a ping is testing for.
+    const chatText = isGreetingOnly(trimmed) ? pickVariant(trimmed, GREETING_LINES) : result.answer;
     await publishReply({
       silencedBefore,
       client,
       channel,
       threadTs,
       placeholder: placeholder(),
-      text: reply.withReplySignature(result.answer, prog),
+      text: reply.withReplySignature(chatText, prog),
       program: prog,
     });
     recordSpokenReply({
