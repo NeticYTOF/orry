@@ -2407,7 +2407,13 @@ async function answerOrChat(
   // The answer model comes back UNCLEAR on a question the passages do answer about half the
   // time. Ask it again with the same evidence, pointed at the question: the retry names the
   // passages as the answer to this exact question instead of asking it to judge coverage.
-  if ((!result || !String(result.answer || "").trim() || HEDGE_RE.test(String(result.answer || ""))) && passages.length) {
+  // The retry is not a second opinion. If the first call already grounded an answer, that is the one
+  // that ships: the retry is for the case the first one came back empty or hedged, and letting it win
+  // is what replaced a voiced answer with a flatter one.
+  const firstGrounded = Boolean(
+    result && result.source && String(result.source).trim().toUpperCase() !== "NONE" && String(result.answer || "").trim() && !HEDGE_RE.test(String(result.answer || "")),
+  );
+  if (!firstGrounded && passages.length) {
     const nudge = [
       contextPrompt || "",
       "The passages below were retrieved for this exact question. If one of them answers it, quote the sentence that does and give the answer from it in one or two sentences. Reply UNCLEAR only if none of the passages touches the question at all.",
@@ -2421,7 +2427,7 @@ async function answerOrChat(
       // The model answered from the retrieved passages on the retry. Ship it: every gate below was
       // written for the hardcoded passage tier and was throwing this answer away, which is why the
       // floor line went out on questions the docs answer.
-      log.info("answer", `retry_answered question="${question}" source=${again.source || "NONE"}`);
+      log.info("answer", `retry_answered question="${question}" source=${again.source || "NONE"} answer_from=retry`);
       // Carry the citations the normal path carries: isGroundedAnswer validates them, and without
       // them a sourced model answer reads as ungrounded and the floor line ships instead.
       return withPassageCitations(again, passages, prog);
