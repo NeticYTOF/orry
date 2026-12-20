@@ -2417,7 +2417,9 @@ async function answerOrChat(
     ]
       .filter(Boolean)
       .join("\n\n");
+    log.info("answer", `retry_asking question="${question}" passages=${passages.length}`);
     const again = await answer.getGroundedAnswer(question, corpus, nudge, prog, channel, { isPing, inHelpChannel });
+    log.info("answer", `retry_result question="${question}" source=${(again && again.source) || "NONE"} answer="${String((again && again.answer) || "").slice(0, 120)}"`);
     if (again && String(again.answer || "").trim() && !HEDGE_RE.test(String(again.answer || ""))) {
       log.info("answer", `retry_answered question="${question}"`);
       result = again;
@@ -2655,7 +2657,11 @@ async function answerOrChat(
 
   // A sentence taken from a retrieved passage is never dropped as debris: the passage is the
   // evidence, and dropping it is how "like whole project?" went silent.
-  if (result?.answer && result.direct !== true && debrisAnswer(String(result.answer), question)) {
+  // A sourced answer is not debris. "what is a ysws" was answered correctly from the Hack Club
+  // readme and then dropped here because the sentence carried a citation marker and a parenthetical
+  // link, which is what this test looks for in fragments.
+  const sourcedAnswer = Boolean(result?.source && String(result.source).trim().toUpperCase() !== "NONE");
+  if (result?.answer && result.direct !== true && !sourcedAnswer && debrisAnswer(String(result.answer), question)) {
     const entry = faqHeadingAnswer(question, programId);
     if (entry && !debrisAnswer(String(entry.answer))) {
       log.info("answer", `debris_answer_replaced_by_faq_entry question="${question}"`);
