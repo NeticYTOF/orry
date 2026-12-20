@@ -1511,10 +1511,11 @@ if (/\b(rivet|orry|the mole)\b/i.test(trimmed) && engagement.isIdentityQuestion(
       return true;
     }
     if (result?.silent) {
-      await reply.discardPlaceholder(client, channel, placeholder());
-      db.recordMetric("silent", Date.now() - startedAt, "subjectless", programId);
-      trace.finish({ finalAction: "silence", reason: "subjectless" });
-      return false;
+      // The answer model used to be allowed to pick silence here. The decision model has already
+      // said this is a question for us, so the floor line goes out instead: "when is loadout
+      // starting" flipped between a line and nothing because the answer model chose silence in
+      // about four runs out of five, and silence on a question reads as broken.
+      result = { source: null, answer: "", unclear: true } as typeof result;
     }
     const text = uncertaintyText(prog, {
       result,
