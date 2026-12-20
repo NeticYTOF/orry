@@ -2588,7 +2588,9 @@ async function answerOrChat(
   // Answer the ask. A question that names a thing ("the pfp", "joining the org") is answered only
   // by an answer that mentions it; the roster answering "like after the loadout pfp?" and "Tell us
   // what you're after" answering the pfp question are both failures, not near misses.
-  if (result?.answer && result.direct !== true && process.env.ORRY_NO_ASK !== "1") {
+  // No exemption for a direct answer: the roster that answered "like after the loadout pfp?" is a
+  // direct FAQ answer, and a direct answer is only right when its passage covers what was asked.
+  if (result?.answer && process.env.ORRY_NO_ASK !== "1") {
     const subject = askSubjectTokens(question, prog?.name || null, programId || null);
     if (subject.length) {
       const answerTokens = retrieve.tokenize(String(result.answer).toLowerCase()) as string[];
