@@ -17,3 +17,7 @@ to run it you need bun, a slack app with socket mode on and its bot token and ap
 the config that matters is small. config/programs.json holds the programmes, the channels each one lives in and its sources. .env holds the tokens and the model keys. the sqlite database holds runtime state, the corpus cache and the answer cache, and it is the one file worth backing up.
 
 that is orry. he digs up an answer, or he says he could not find that one.
+<img width="527" height="152" alt="image" src="https://github.com/user-attachments/assets/17c1e037-634c-47d2-87fc-d46f755a0f73" />
+
+
+<img width="524" height="277" alt="image" src="https://github.com/user-attachments/assets/fe66c5df-77bf-47d2-a725-a1543d8807df" />
