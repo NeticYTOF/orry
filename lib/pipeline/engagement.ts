@@ -39,6 +39,9 @@ function isIdentityQuestion(text: string) {
   if (/\b(your|ur)\s*name\b/.test(t)) return true;
   if (/\babout\s*(yourself|you|u)\b/.test(t)) return true;
   if (/\bwho\s*(made|created|built)\s*(you|u)\b/.test(t)) return true;
+  // The bot's handle is "rivet": "who build rivet?" is the same question as "who made you?" and
+  // used to fall through to the generic refusal while the other answered.
+  if (/\bwho\s*(made|created|built|build|builds)\s*(rivet|orry)\b/.test(t)) return true;
   return false;
 }
 
