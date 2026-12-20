@@ -1059,12 +1059,9 @@ async function applyPassageCitations(
   if (remainingDisclosed.length) {
     result.answer += `\n\nI couldn't confirm ${remainingDisclosed.join("; ")} in the docs, so I can't answer those parts.`;
   }
-  if (
-    result.personality &&
-    !/\b(?:i|we)\s+(?:can't|cannot|couldn't)\s+(?:confirm|verify|answer|tell|determine)\b/i.test(result.personality)
-  ) {
-    result.answer += `\n\n${result.personality}`;
-  }
+  // The personality line is not appended to answers any more. A support answer ends when the fact
+  // ends; the prompt still lets the model put a flourish inside a sentence when it falls naturally,
+  // which is where it belongs, and the field stays on the result for the chat path.
   result.answer = result.answer
     .replace(/I couldn't confirm this part:\s*[“"]([^”"]+)[”"][^.\n]*\./gi, (line, part) =>
       groundedNorm.includes(normalizeWords(part)) ? "" : line,
@@ -2421,8 +2418,11 @@ async function answerOrChat(
     const again = await answer.getGroundedAnswer(question, corpus, nudge, prog, channel, { isPing, inHelpChannel });
     log.info("answer", `retry_result question="${question}" source=${(again && again.source) || "NONE"} answer="${String((again && again.answer) || "").slice(0, 120)}"`);
     if (again && String(again.answer || "").trim() && !HEDGE_RE.test(String(again.answer || ""))) {
-      log.info("answer", `retry_answered question="${question}"`);
-      result = again;
+      // The model answered from the retrieved passages on the retry. Ship it: every gate below was
+      // written for the hardcoded passage tier and was throwing this answer away, which is why the
+      // floor line went out on questions the docs answer.
+      log.info("answer", `retry_answered question="${question}" source=${again.source || "NONE"}`);
+      return again;
     }
   }
 
