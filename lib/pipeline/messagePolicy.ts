@@ -92,7 +92,7 @@ function planEngagement({ role, settings, addressed = false, addressedHow = "men
   }
 
   if (!settings || settings.enabled === false) return { proceed: false, reason: `${role}_disabled` };
-  if (otherProgramOnly(question)) return { proceed: false, reason: "other_program" };
+  // The other-program scope test used to sit here; the decision model's verdict carries relevance now.
 
   if (role === "main" || role === "organizer") {
     if (addressed) {
@@ -110,11 +110,11 @@ function planEngagement({ role, settings, addressed = false, addressedHow = "men
       }
       return { proceed: true, kind: "program", reason: "addressed_program" };
     }
-    // Ambient is silence, always. Nobody spoke to Orry, so there is nothing to answer, whatever the
-    // message is about and whatever the classifier thinks of it. The named-program-question and
-    // engaged-intent paths that used to sit here are what put full answers into channels where
-    // nobody asked.
-    return { proceed: false, reason: "ambient_silence" };
+    // Ambient is not silence any more: nobody aimed at the bot and they still wanted the answer.
+    // The decision model decides relevance, so its program verdict proceeds and its chatter verdict
+    // stays quiet. The hardcoded named-program-question test that used to decide this is gone.
+    if (PROGRAM_INTENTS.has(e.intent ?? "")) return { proceed: true, kind: "program", reason: "ambient_program_question" };
+    return { proceed: false, reason: "ambient_chatter" };
   }
 
   if (addressed) {
