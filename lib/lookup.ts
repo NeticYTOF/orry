@@ -1678,6 +1678,9 @@ const NAV_JUNK_RE = /\bPREVIOUS\b|\bNEXT\b|On this page|Skip to content|Was this
 function isFurniture(answer: string) {
   const text = String(answer || "").trim();
   if (!text || text.length > 120) return false;
+  // A line that carries a link is a pointer, not furniture: it was judged as furniture for not
+  // ending in punctuation, and a docs answer was emptied for it.
+  if (/(?:https?:\/\/|<https?:)/i.test(text)) return false;
   return !/[.!?]\s*$/.test(text);
 }
 const QUESTION_SHAPE_RE = /^(?:what|why|how|when|where|who|which|whose|can|could|do|does|did|is|are|was|were|should|will|would|may|might)\b/i;
