@@ -618,7 +618,7 @@ function fallbackOpener(question: string) {
 // A greeting with nothing else in it. Matched whole, so "hey can i use ai in my project?" is a
 // program question and "helo?" is not.
 const GREETING_ONLY =
-  /^(?:hi|hey|hello|helo|hallo|yo|sup|hiya|heya|moin|gm|gn|good (?:morning|afternoon|evening)|thanks|thank you|ty|cheers|you good|u good|how are you|how's it going|whats up|what's up|wassup|ok|okay|cool|nice|lol|lmao|haha)[\s!.?,]*$/i;
+  /^(?:hi|hey|hello|helo|hallo|yo|sup|hiya|heya|moin|gm|gn|good (?:morning|afternoon|evening)|thanks|thank you|ty|cheers|you good|u good|how are you|how's it going|whats up|what's up|wassup)[\s!.?,]*$/i;
 const GREETING_LINES = [
   () => "Moin. I'm around if you need something about the program.",
   () => "Hey. Ask me anything about the program and I'll dig.",
@@ -891,6 +891,24 @@ async function respond({
     threadTs,
     messageTs: messageTs || null,
   });
+
+  // A greeting addressed to Orry is answered here, before any branch can silence it: it is a ping,
+  // and a dead-looking bot is exactly what it is testing for. One short human line, every path.
+  if (isAddressed && isGreetingOnly(trimmed)) {
+    const line = GREETING_LINES[pickVariant(trimmed, GREETING_LINES.length)]();
+    await publishReply({
+      client,
+      channel,
+      threadTs,
+      placeholder: Promise.resolve(null),
+      text: reply.withReplySignature(line, prog),
+      program: prog,
+    });
+    context.addToThread(threadTs, "assistant", line, null, channel);
+    db.recordMetric("fallback", Date.now() - startedAt, "greeting", programId);
+    trace.finish({ finalAction: "reply_chat", reason: "greeting" });
+    return true;
+  }
 
   const activeIncident = await handleActiveIncident({
     client,
