@@ -2110,6 +2110,9 @@ const QUESTION_WORD_SET = new Set([
   "them", "this", "that", "these", "those", "there", "here", "if", "then", "than", "so", "not",
   "no", "yes", "get", "got", "have", "has", "had", "make", "made", "any", "some", "all", "also",
   "like", "just", "lwk", "lowk", "yo", "shud", "still", "even", "one",
+  // "Wdym from loadout?" is a question about the program itself, and its answer is the
+  // definition: the ask-check must not treat "wdym" as the subject it has to find.
+  "wdym", "wym", "mean", "means", "meaning", "exactly",
 ]);
 
 const SUBJECT_FILLER = new Set([
