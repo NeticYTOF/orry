@@ -2600,11 +2600,10 @@ async function answerOrChat(
       // roster answering a question about a pfp, "As many as you like." answering "like whole
       // project?". A long answer is not silenced by this test alone, because it can answer in
       // words the question did not use.
-      const askedTokens = questionTokens(question);
-      const sharesAny = answerTokens.some((t: string) =>
-        askedTokens.some((q: string) => tokensOverlap(t, q) || sharesStem(t, q)),
-      );
-      if (!addressed && !sharesAny && answerTokens.length <= 25) {
+      // No escape hatch on shared words: the only word a roster answer shared with "like after the
+      // loadout pfp?" was the program's own name, which is exactly what must not count. A short
+      // answer that does not address the subject is silenced; a long one is left alone.
+      if (!addressed && answerTokens.length <= 25) {
         log.info(
           "answer",
           `answer_does_not_address_the_ask question="${question}" subject="${subject.join(",")}" answer="${String(result.answer).slice(0, 120)}"`,
@@ -2629,6 +2628,12 @@ async function answerOrChat(
       );
       result = { source: null, answer: "", unclear: true };
     }
+  }
+  // Banter that points at another channel is not a program question, and answering it with the
+  // help line tells the room the bot thinks it was asked something. Silence instead.
+  if (result?.unclear && /<#[A-Z0-9]+>/.test(question)) {
+    log.info("answer", `channel_mention_banter_silenced question="${question}"`);
+    result = { ...result, silent: true };
   }
   if (result?.unclear && !result.silent) result.suggestedSource = likelySource(passages, prog);
   // Never cache an answer the guard above would have replaced. A cached miss is served
