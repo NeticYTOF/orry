@@ -1418,7 +1418,11 @@ if (/\b(rivet|orry|the mole)\b/i.test(trimmed) && engagement.isIdentityQuestion(
   }
 
   if (action === "reply") {
-    const text = reply.withReplySignature(`${assumptionLine(result)}${result.answer}`, prog);
+    // The passage markers ([E1], [E16]) are how the model points at what it used, and the grounding
+    // check needs them to exist. They are not for people: strip them from the text that goes to Slack
+    // here, after the check has run, so an answer reads as an answer.
+    const shown = String(result.answer || "").replace(/\s*\[E\d+\]/g, "").replace(/[ \t]{2,}/g, " ").trim();
+    const text = reply.withReplySignature(`${assumptionLine(result)}${shown}`, prog);
     await publishReply({
       silencedBefore,
       client,
