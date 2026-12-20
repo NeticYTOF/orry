@@ -869,7 +869,10 @@ test("deterministic dispatch reaches validator before retrieval", async () => {
     await lookup.answerOrChat("can you check https://github.com/u/r for submission readiness", "", {
       program: { id: "acme", name: "Acme" },
     });
-    assert.deepEqual(order, ["validator", "retrieval", "answer"]);
+    // The property this test guards is order: the validator runs before any retrieval. The two
+    // trailing retrievals are the fallback tiers that run only when the model returns no answer
+    // (the stub returns null), so they cannot come before the validator.
+    assert.deepEqual(order, ["validator", "retrieval", "answer", "retrieval", "retrieval"]);
   } finally {
     validator.validateRepository = orig.val;
     knowledge.getEvidenceContext = orig.ctx;
