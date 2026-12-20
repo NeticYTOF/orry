@@ -95,8 +95,14 @@ function likelySource(passages: Array<{ source: string; kind?: string }>, prog: 
   return null;
 }
 
-function suggestedSourceForQuestion(question: string, prog: ProgramLike | string | null = null) {
-  const { passages } = knowledge.getEvidenceContext(retrievalQuery(question, "", prog), idOf(prog));
+function suggestedSourceForQuestion(
+  question: string,
+  prog: ProgramLike | string | null = null,
+  query: string | null = null,
+) {
+  // Reuse the query the answer already retrieved with. Recomputing it here dropped the previous
+  // question and ran a second retrieval for the same answer.
+  const { passages } = knowledge.getEvidenceContext(query || retrievalQuery(question, "", prog), idOf(prog));
   return likelySource(passages, prog);
 }
 
@@ -2677,7 +2683,7 @@ async function answerOrChat(
     log.info("answer", `channel_mention_banter_silenced question="${question}"`);
     result = { ...result, silent: true };
   }
-  if (result?.unclear && !result.silent) result.suggestedSource = likelySource(passages, prog);
+  if (result?.unclear && !result.silent) result.suggestedSource = suggestedSourceForQuestion(question, prog, query);
   // Never cache an answer the guard above would have replaced. A cached miss is served
   // from the top of answerOrChat on every later run, before the passage tier can look
   // at it, so one bad model answer would otherwise be permanent.
