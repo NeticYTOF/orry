@@ -1164,6 +1164,21 @@ const ACRONYM_EXPANSIONS: Record<string, string> = {
   hcai: "Hack Club AI",
 };
 
+// The FAQ spells the acronym out in one sentence, and a question asking what the acronym is should
+// get that sentence rather than a definition page that never expands it.
+const ACRONYM_DEFINITIONS: Record<string, string> = {
+  ysws: 'YSWS means "You Ship, We Ship": a family of teen-led programs that encourage teens to learn and build by offering rewards for shipped projects.',
+  hcai: "HCAI is Hack Club AI, the club's AI tooling for members.",
+};
+
+function acronymDefinition(question: string): { acronym: string; answer: string } | null {
+  const asked = /\bwhat(?:'s| is| are)\s+(?:this|a|an|the)?\s*(ysws|hcai)\b/i.exec(String(question || ""));
+  if (!asked) return null;
+  const acronym = asked[1].toLowerCase();
+  const answer = ACRONYM_DEFINITIONS[acronym];
+  return answer ? { acronym, answer } : null;
+}
+
 function acronymExpansion(question: string): string {
   const found: string[] = [];
   for (const [acronym, expansion] of Object.entries(ACRONYM_EXPANSIONS)) {
