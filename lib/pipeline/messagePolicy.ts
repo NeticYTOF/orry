@@ -48,22 +48,11 @@ interface FinalActionOptions {
 // when the classifier called it a question. A classifier error is silence too:
 // better an unanswered question than a guess posted at someone.
 function addressedSilence(e: EngagementResult, text = ""): string | null {
-  if (e.error) return "classifier_error";
-  const intent = e.intent ?? "";
-  // An addressed question is answered even when the classifier files it as chatter about the bot:
-  // "who made you?", "you in school?" and "helo?" are all questions with a question mark, and
-  // silence on them reads as a dead bot. Ambient banter is not addressed and never reaches here.
-  if (
-    aliveCheck(text) &&
-    (intent === "addressed_smalltalk" ||
-      intent === "human_conversation" ||
-      intent === "about_the_bot" ||
-      intent === "")
-  ) {
-    return null;
-  }
-  if (NOT_A_QUESTION.has(intent)) return "chatter";
-  if (!e.engage) return "not_a_question";
+  // The split is addressed versus ambient, not on-topic versus off-topic. A person who typed at
+  // Orry always gets something back: the answer, one short human line, or one short line saying it
+  // cannot answer and where to ask. Ambient chatter never reaches this function and stays silent.
+  void e;
+  void text;
   return null;
 }
 
@@ -112,7 +101,9 @@ function planEngagement({ role, settings, addressed = false, addressedHow = "men
       if (silent === "chatter" && aliveCheck(question)) return { proceed: true, kind: "general", reason: "addressed_alive_check" };
       if (silent) return { proceed: false, reason: silent === "chatter" ? `${addressedHow}_chatter` : silent };
       if (CHAT_INTENTS.has(e.intent ?? "") && settings.generalMentionChat === false) {
-        return { proceed: false, reason: "general_chat_off" };
+        // General chat off stops the model's chat answer, not the reply to someone who spoke to
+        // Orry by name: the short line still goes out.
+        return { proceed: true, kind: "brief", reason: "general_chat_off" };
       }
       if (CHAT_INTENTS.has(e.intent ?? "") && settings.generalMentionChat !== false) {
         return { proceed: true, kind: "general", reason: "addressed_general" };

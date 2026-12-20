@@ -1078,6 +1078,23 @@ if (/\b(rivet|orry|the mole)\b/i.test(trimmed) && engagement.isIdentityQuestion(
     return false;
   }
   const kind = plan.kind;
+  // Chat answers are off for this channel but the message was addressed to Orry: the short line
+  // still goes out, because addressed never means silence.
+  if (kind === "brief") {
+    await publishReply({
+      silencedBefore,
+      client,
+      channel,
+      threadTs,
+      placeholder: Promise.resolve(null),
+      text: BRIEF_NONANSWER,
+      program: prog,
+    });
+    context.addToThread(threadTs, "assistant", BRIEF_NONANSWER, null, channel);
+    db.recordMetric("fallback", Date.now() - startedAt, "brief_nonanswer", programId);
+    trace.finish({ finalAction: "brief", reason: plan.reason });
+    return true;
+  }
   const answerMode = kind === "general" && role !== "dm" ? "general" : "program";
   const personalLore = isOrryLoreQuestion(`${trimmed}\n${threadContext}`);
   const previousQuestion =

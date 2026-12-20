@@ -26,10 +26,12 @@ test("addressed identity questions are answered without asking the classifier", 
   }
 });
 
-test("addressed greetings and thanks are silence", async () => {
+test("addressed greetings and thanks get one short line", async () => {
+  // Addressed never means silence: a greeting or a thanks spoken to Orry comes back as one short
+  // human line rather than nothing.
   for (const message of ["hi", "hello", "thanks", "ty", "gm"]) {
     const plan = await gate(message, "main", true, { verdict: intent.CASUAL_CHAT, directedAtHuman: false });
-    assert.equal(plan.proceed, false, message);
+    assert.equal(plan.proceed, true, message);
   }
 });
 
@@ -50,7 +52,8 @@ test("a classifier that is down is silence unless the message is addressed and q
   }
   for (const role of ["main", "help", "dm"]) {
     assert.equal((await gate("how do i submit my project", role, true, null)).proceed, true, role);
-    assert.equal((await gate("ok", role, true, null)).proceed, false, role);
+    // Addressed never means silence: "ok" spoken to Orry gets one short line even on an outage.
+    assert.equal((await gate("ok", role, true, null)).proceed, true, role);
   }
 });
 
@@ -66,10 +69,11 @@ test("classifier down: an addressed question is answered only when topical, and 
   // With a reachable classifier this lands on its verdict; with the classifier
   // down it lands on the shape fallback. Either way the question is answered.
   assert.ok(["addressed_general_request", "support_question"].includes(grant.intent), grant.intent);
-  assert.equal((await gate(recipe, "main", true, null)).proceed, false);
+  // Addressed off-topic gets the short "cannot confirm" line, not silence; ambient stays quiet.
+  assert.equal((await gate(recipe, "main", true, null)).proceed, true);
   assert.equal((await gate("how do i get my grant code", "main", false, null)).proceed, false);
   assert.equal((await gate("how do i get my grant code", "main", true, null)).proceed, true);
-  assert.equal((await gate("ok", "main", true, null)).proceed, false);
+  assert.equal((await gate("ok", "main", true, null)).proceed, true);
 });
 
 test("classifier up: its verdict decides topicality, the term list does not rescue OFF_TOPIC", async () => {
@@ -82,7 +86,9 @@ test("classifier up: its verdict decides topicality, the term list does not resc
     "give me a chocolate chip cookie recipe",
     "how do i get my grant code",
   ]) {
-    assert.equal((await gate(message, "main", true, offTopic)).proceed, false, message);
+    // Addressed is answered even when the verdict is OFF_TOPIC: the verdict decides the words, not
+    // whether the person who spoke to Orry hears back.
+    assert.equal((await gate(message, "main", true, offTopic)).proceed, true, message);
   }
   for (const message of ["how do i unlock the next region", "is my build broken?", "what does the wiki say about X"]) {
     assert.equal((await gate(message, "main", true, help)).proceed, true, message);

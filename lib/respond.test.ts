@@ -509,9 +509,10 @@ test("a message the gate rejects never reaches Slack, even mid-stream", async ()
   }
 });
 
-test("off-topic chatter in an implicit addressed thread stays silent", async () => {
+test("off-topic chatter in an implicit addressed thread gets one short line", async () => {
   const client = fakeClient();
   const originalContextIntent = intent.classifyIntentContext;
+  const restoreAnswers = stubAnswers(async () => ({ source: null, answer: "haha yeah" }));
   intent.classifyIntentContext = async () => ({ directedAtHuman: true, verdict: intent.CASUAL_CHAT });
 
   try {
@@ -525,11 +526,14 @@ test("off-topic chatter in an implicit addressed thread stays silent", async () 
       addressedHow: "thread",
     });
 
-    assert.equal(handled, false);
-    assert.deepEqual(client.calls.posts, []);
+    // A reply in Orry's own thread is addressed to it, and addressed never means silence: one
+    // short line back, which is what a person who spoke into its thread is owed.
+    assert.equal(handled, true);
+    assert.equal(client.calls.posts.length, 1, "one short line, not silence");
     assert.deepEqual(client.calls.updates, []);
     assert.equal(client.calls.deletes, 0);
   } finally {
+    restoreAnswers();
     intent.classifyIntentContext = originalContextIntent;
   }
 });
@@ -595,7 +599,7 @@ test("a gate that errors stays quiet rather than guessing", async () => {
   }
 });
 
-test("a gate outage still answers an addressed question, and stays silent on a non-question", async () => {
+test("a gate outage still answers an addressed question, and gives a non-question one short line", async () => {
   const client = fakeClient();
   const originalIntent = intent.classifyIntent;
 
@@ -625,8 +629,10 @@ test("a gate outage still answers an addressed question, and stays silent on a n
       question: "ok thanks",
       mode: respond.ALWAYS,
     });
-    assert.equal(quiet, false);
-    assert.deepEqual(quietClient.calls.posts, [], "a non-question stays silent when the gate cannot decide");
+    // Addressed never means silence, outage or not: "ok thanks" is not a question, so it gets one
+    // short line rather than a guessed answer.
+    assert.equal(quiet, true);
+    assert.equal(quietClient.calls.posts.length, 1, "a non-question gets one short line");
   } finally {
     restoreAnswers();
     intent.classifyIntent = originalIntent;
@@ -2278,7 +2284,7 @@ test("reply signature stays scoped to its program — an unsigned program never 
   });
 });
 
-test("chatter addressed in a help channel gets no reply and opens no ticket", async () => {
+test("chatter addressed in a help channel gets one short line and opens no ticket", async () => {
   const db = require("./db");
   await withHelpProgram({ id: "chatter" }, async (_programId: string, channel: string) => {
     const client = richClient();
@@ -2294,10 +2300,12 @@ test("chatter addressed in a help channel gets no reply and opens no ticket", as
         question: "sam see you at the call",
         mode: respond.ALWAYS,
       });
-      assert.equal(handled, false);
+      // Addressed means it gets a line, not silence; it is still not a support request, so no
+      // ticket is opened on it.
+      assert.equal(handled, true);
       const ticket = db.getTicketByThreadTs("t-chatter-1");
       assert.equal(ticket, null, "chatter is not a support request, so no ticket");
-      assert.deepEqual(client.posts, [], "chatter is not a question, so Orry says nothing");
+      assert.equal(client.posts.length, 1, "one short line, no silence");
     } finally {
       restoreAnswers();
       intent.classifyIntent = originalIntent;
@@ -2585,7 +2593,7 @@ test("OFF_TOPIC in a help channel stays silent", async () => {
   });
 });
 
-test("ALWAYS mode still says nothing to chatter, and opens no ticket", async () => {
+test("ALWAYS mode answers addressed chatter with one short line, and opens no ticket", async () => {
   await withHelpProgram({ id: "charworthy" }, async (_programId: string, channel: string) => {
     const originalIntent = intent.classifyIntent;
     const restoreAnswers = stubAnswers(async () => ({ source: null, answer: "haha yeah" }));
@@ -2600,9 +2608,11 @@ test("ALWAYS mode still says nothing to chatter, and opens no ticket", async () 
         question: "sam see you at the call",
         mode: respond.ALWAYS,
       });
-      assert.equal(handled, false, "chatter is not a question, even when addressed");
+      // Chatter is not a question, but it was addressed to Orry, and addressed gets one short line
+      // rather than silence; it is not a support request, so no ticket.
+      assert.equal(handled, true, "addressed chatter gets one short line");
       assert.equal(db.getTicketByThreadTs("t-char-worthy-1"), null, "chatter is not a support request");
-      assert.deepEqual(client.posts, []);
+      assert.equal(client.posts.length, 1);
     } finally {
       restoreAnswers();
       intent.classifyIntent = originalIntent;

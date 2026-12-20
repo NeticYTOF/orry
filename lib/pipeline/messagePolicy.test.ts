@@ -15,29 +15,37 @@ function plan(role: string, intent: string, options: Record<string, unknown> = {
   });
 }
 
-test("implicit 1:1 thread chatter is silent in main and help roles", () => {
-  for (const role of ["main", "organizer", "help"]) {
-    assert.deepEqual(plan(role, "unrelated_chatter", { addressedHow: "thread" }), {
-      proceed: false,
-      reason: "thread_chatter",
-    });
-    assert.deepEqual(plan(role, "human_conversation", { addressedHow: "thread" }), {
-      proceed: false,
-      reason: "thread_chatter",
-    });
+test("implicit 1:1 thread chatter gets one short line in main and help roles", () => {
+  // A reply in Orry's own thread is addressed to it, and addressed never means silence: chatter
+  // comes back as one short human line. Owner's rule, 12:13 IST: addressed gets a line, ambient
+  // gets silence.
+  for (const role of ["main", "organizer"]) {
+    for (const intent of ["unrelated_chatter", "human_conversation"]) {
+      assert.deepEqual(plan(role, intent, { addressedHow: "thread" }), {
+        proceed: true,
+        kind: "general",
+        reason: "addressed_general",
+      });
+    }
   }
+  assert.deepEqual(plan("help", "unrelated_chatter", { addressedHow: "thread" }), {
+    proceed: true,
+    kind: "general",
+    support: false,
+    reason: "addressed_general",
+  });
 });
 
-test("thread program questions still proceed, and addressed smalltalk is silence", () => {
+test("thread program questions still proceed, and addressed smalltalk gets a line", () => {
   assert.deepEqual(plan("main", "direct_program_question", { addressedHow: "thread" }), {
     proceed: true,
     kind: "program",
     reason: "addressed_program",
   });
-  assert.deepEqual(plan("help", "addressed_smalltalk", { addressedHow: "thread" }), {
-    proceed: false,
-    reason: "thread_chatter",
-  });
+  // "addressed_smalltalk" is not one of the chat intents, so it takes the program path and then
+  // the short uncertainty line. Addressed never means silence.
+  const smalltalk = plan("help", "addressed_smalltalk", { addressedHow: "thread" });
+  assert.equal(smalltalk.proceed, true);
 });
 
 test("a general question to a mention still gets a general reply, unless general chat is off", () => {
@@ -46,12 +54,14 @@ test("a general question to a mention still gets a general reply, unless general
     kind: "general",
     reason: "addressed_general",
   });
+  // General chat off stops the model's chat answer, not the reply to someone who spoke to Orry by
+  // name: the short line still goes out.
   assert.deepEqual(
     plan("main", "addressed_general_request", {
       addressedHow: "mention",
       settings: { generalMentionChat: false },
     }),
-    { proceed: false, reason: "general_chat_off" },
+    { proceed: true, kind: "brief", reason: "general_chat_off" },
   );
 });
 
@@ -67,21 +77,24 @@ function silent(role: string, engagement: Record<string, unknown>, addressedHow 
   return result.proceed === false;
 }
 
-test("a DM that is not a question is silence, whatever the classifier called it", () => {
+test("a DM that is not a question gets one short line, whatever the classifier called it", () => {
+  // Addressed never means silence, and a DM is addressed by definition: "ok" or a thumbs-up sent
+  // to Orry comes back as one short human line instead of nothing.
   for (const [, intent] of NON_QUESTIONS) {
-    assert.equal(silent("dm", { intent, engage: true }, "dm"), true, intent);
-    assert.equal(silent("dm", { intent, engage: false }, "dm"), true, intent);
+    assert.equal(silent("dm", { intent, engage: true }, "dm"), false, intent);
+    assert.equal(silent("dm", { intent, engage: false }, "dm"), false, intent);
   }
-  assert.equal(silent("dm", { intent: null, engage: false }, "dm"), true);
+  assert.equal(silent("dm", { intent: null, engage: false }, "dm"), false);
 });
 
-test("an @-mention that is not a question is silence in main, organizer and help", () => {
+test("an @-mention that is not a question gets one short line in main, organizer and help", () => {
+  // Same rule by mention: the person typed at Orry, so it hears one short line, never silence.
   for (const role of ["main", "organizer", "help"]) {
     for (const [, intent] of NON_QUESTIONS) {
-      assert.equal(silent(role, { intent, engage: true }), true, `${role} ${intent}`);
-      assert.equal(silent(role, { intent, engage: false }), true, `${role} ${intent}`);
+      assert.equal(silent(role, { intent, engage: true }), false, `${role} ${intent}`);
+      assert.equal(silent(role, { intent, engage: false }), false, `${role} ${intent}`);
     }
-    assert.equal(silent(role, { intent: null, engage: false }), true, role);
+    assert.equal(silent(role, { intent: null, engage: false }), false, role);
   }
 });
 
@@ -100,12 +113,14 @@ test("a real question still answers by mention, in a DM, and as a thread reply",
   }
 });
 
-test("a classifier error is silence in main, in a thread and in a DM, and ambient", () => {
+test("a classifier error still answers an addressed message, and stays silent ambient", () => {
+  // Addressed never means silence, so an outage does not silence someone who typed at Orry; an
+  // ambient message nobody addressed to it still gets nothing.
   const engagement = { engage: false, intent: null, error: "timeout" };
-  assert.equal(silent("main", engagement, "mention"), true);
-  assert.equal(silent("main", engagement, "thread"), true);
-  assert.equal(silent("help", engagement, "mention"), true);
-  assert.equal(silent("dm", engagement, "dm"), true);
+  assert.equal(silent("main", engagement, "mention"), false);
+  assert.equal(silent("main", engagement, "thread"), false);
+  assert.equal(silent("help", engagement, "mention"), false);
+  assert.equal(silent("dm", engagement, "dm"), false);
   for (const role of ["main", "help"]) {
     assert.equal(planEngagement({ role, settings, addressed: false, engagement }).proceed, false, role);
   }
