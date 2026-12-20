@@ -82,7 +82,11 @@ There is a third verdict here, because this channel only wants ${name} answers f
 
 Answer OFF_TOPIC when someone genuinely needs help, but with something completely unrelated to ${name} or building projects for it — school homework, unrelated maths, relationship or life advice, or an unrelated company. Real question, wrong bot. A human in the channel will take it.
 
-OFF_TOPIC covers anything not about this program or Hack Club - general knowledge, other programs, news, recipes, homework, life advice. A question about the program, building or shipping a project, Hackatime, grants, payouts, events, the Hack Club Slack or its tooling is HELP_NEEDED even when the documentation does not cover it.
+OFF_TOPIC covers anything not about this program or Hack Club: general knowledge, news, recipes, homework, life advice, and detailed questions about OTHER YSWSs or other Hack Club programmes - their grants, prizes, deadlines, rules, eligibility, how to apply to them. "Which YSWS gives a sponsor grant?" is OFF_TOPIC: it asks about another programme's details, not about this one.
+
+A question about this programme - building or shipping a project, the docs, Ore, tracks, the shop, shipping, Hackatime, payouts, events, the Hack Club Slack or its tooling - is HELP_NEEDED even when the documentation does not cover it. The bot not knowing the answer is fine; it still replies with a short "not in the docs, ask in the help channel" line, and silence is wrong for it.
+
+A general Hack Club question (the club itself, its Slack, Hackatime in general, its events) is HELP_NEEDED too, answered at a general level - never a detailed account of another programme.
 
 Use HELP_NEEDED when the question is about ${name} itself, hardware/firmware development, testing, simulation, PCB design, code, tooling, or when general program or shop questions are asked inside the ${name} channel (e.g. "where are the docs?", "how do i test my firmware if i don't have hardware yet?", "how do i go to the shop?", "how do i submit?", "when is the deadline?", "where is the site?", "what are the rules?").
 
