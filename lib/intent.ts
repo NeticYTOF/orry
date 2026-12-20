@@ -302,7 +302,7 @@ function scopedFor(program: Program | null, addressed = false): boolean {
 }
 
 async function classifyIntent(
-  message: string,
+  rawMessage: string,
   program: Program | null = null,
   {
     userId = null,
@@ -316,7 +316,12 @@ async function classifyIntent(
 ): Promise<string | ContextResult | null> {
   if (!message || message.length < MIN_LENGTH) return null;
 
-  const scoped = scopedFor(program, addressed);
+  // A mention is how someone talks to the bot, not part of what they said. Strip the token before
+  // anything reads the text, so "@orry what are ores" is judged as "what are ores".
+  const message = String(rawMessage || "")
+    .replace(/<@[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();  const scoped = scopedFor(program, addressed);
   const recent = history || historyFor(userId, channel, message);
 
   try {
