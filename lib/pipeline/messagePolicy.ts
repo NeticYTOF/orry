@@ -49,6 +49,17 @@ interface FinalActionOptions {
 // better an unanswered question than a guess posted at someone.
 // Another programme's own details, named in a message: not this bot's to answer, even when someone
 // mentions it directly.
+// Deliberately dumb, and the reason it exists is that it must not depend on a provider: a message is
+// question shaped when it ends in a question mark or opens with a question word.
+function questionShaped(text: string) {
+  const t = String(text || "").replace(/<@[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+  if (!t) return false;
+  if (/\?$/.test(t)) return true;
+  return /^(?:what|whats|who|whos|when|whens|where|wheres|why|whys|how|hows|which|is|are|was|were|can|could|do|does|did|should|will|would|any)\b/i.test(
+    t,
+  );
+}
+
 function namesAnotherProgramme(text: string) {
   return /\b(?:ysws|pixl|necrotic|horizon|masked)\b/i.test(String(text || ""));
 }
@@ -125,6 +136,10 @@ function planEngagement({ role, settings, addressed = false, addressedHow = "men
     // The decision model decides relevance, so its program verdict proceeds and its chatter verdict
     // stays quiet. The hardcoded named-program-question test that used to decide this is gone.
     if (PROGRAM_INTENTS.has(e.intent ?? "")) return { proceed: true, kind: "program", reason: "ambient_program_question" };
+    // The classifier is a provider call and it does go down. When it does, a question in the channel
+    // still gets its retrieval attempt instead of silence: the shape test is the floor under the
+    // classifier, and the answer path declines honestly when the docs have nothing.
+    if (e.error && questionShaped(question)) return { proceed: true, kind: "program", reason: "classifier_unavailable_shape" };
     return { proceed: false, reason: "ambient_chatter" };
   }
 
