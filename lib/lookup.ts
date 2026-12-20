@@ -2479,6 +2479,11 @@ async function answerOrChat(
           });
   }
 
+  // The first answer, kept before the citation gate can throw it away. The gate returns null when a
+  // sentence does not verify, and that null is what made the retry below regenerate the whole
+  // answer: the voiced first call was dropped by our own check, not by the model.
+  const firstAnswer = result;
+
   if (!result?.source && !result?.unclear && result?.answer?.trim().toUpperCase() !== answer.UNCLEAR_MARKER) {
     const direct = dateFallback(question, contextPrompt, prog);
     if (direct) return await citeTimelineFallback(direct, passages, prog, question);
@@ -2523,13 +2528,19 @@ async function answerOrChat(
   // is what replaced a voiced answer with a flatter one.
   // The model ends a good answer with a trailing "UNRESOLVED: NONE" line, and HEDGE_RE matches the
   // word "unresolved", so the first call read as hedged and the retry replaced it.
-  const firstAnswerClean = String((result && result.answer) || "")
+  const firstAnswerClean = String((firstAnswer && firstAnswer.answer) || "")
     .replace(/UNRESOLVED:[\s\S]*$/i, "")
     .trim();
   const firstGrounded = Boolean(
-    result && result.source && String(result.source).trim().toUpperCase() !== "NONE" && firstAnswerClean && !HEDGE_RE.test(firstAnswerClean),
+    firstAnswer && firstAnswer.source && String(firstAnswer.source).trim().toUpperCase() !== "NONE" && firstAnswerClean && !HEDGE_RE.test(firstAnswerClean),
   );
-  if (!firstGrounded && passages.length) {
+  // If the first call grounded, it ships - with the same passage citations the retry would carry.
+  // The retry is for a first call that came back empty or hedged, not a second opinion.
+  if (firstGrounded && !result && firstAnswer) {
+    log.info("answer", `first_answer_kept question="${question}" source=${firstAnswer.source || "NONE"} answer_from=first`);
+    return withPassageCitations(firstAnswer, passages, prog);
+  }
+  if (!firstGrounded && (emptyReply || hedged) && passages.length) {
     const nudge = [
       contextPrompt || "",
       "The passages below were retrieved for this exact question. If one of them answers it, quote the sentence that does and give the answer from it in one or two sentences. Reply UNCLEAR only if none of the passages touches the question at all.",
