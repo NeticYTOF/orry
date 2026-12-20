@@ -2407,6 +2407,23 @@ async function answerOrChat(
   // An empty reply must not ship either: if the answer is missing or blank and this was
   // not a deliberate silence, the passage tier gets its chance.
   const emptyReply = !result || (!result.silent && !String(result.answer || "").trim());
+  // The answer model comes back UNCLEAR on a question the passages do answer about half the
+  // time. Ask it again with the same evidence, pointed at the question: the retry names the
+  // passages as the answer to this exact question instead of asking it to judge coverage.
+  if ((!result || !String(result.answer || "").trim() || HEDGE_RE.test(String(result.answer || ""))) && passages.length) {
+    const nudge = [
+      contextPrompt || "",
+      "The passages below were retrieved for this exact question. If one of them answers it, quote the sentence that does and give the answer from it in one or two sentences. Reply UNCLEAR only if none of the passages touches the question at all.",
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+    const again = await answer.getGroundedAnswer(question, corpus, nudge, prog, channel, { isPing, inHelpChannel });
+    if (again && String(again.answer || "").trim() && !HEDGE_RE.test(String(again.answer || ""))) {
+      log.info("answer", `retry_answered question="${question}"`);
+      result = again;
+    }
+  }
+
   const enumerationMiss = Boolean(
     result?.answer && enumeratingQuestion(question) && missesEnumeration(result.answer, passages),
   );
