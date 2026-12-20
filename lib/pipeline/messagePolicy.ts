@@ -167,6 +167,11 @@ function finalAction({
   namesProgram = true,
 }: FinalActionOptions): FinalAction {
   if (grounded) return "reply";
+  // A message the decision model called related to the program gets a line even when the docs do
+  // not cover it: a short "not in the docs, ask in the help channel" is the floor, and silence is
+  // only for chatter that is not about the program at all. "which ysws gives sponsor grant" going
+  // silent was this rule being broken by the ambient branch below.
+  if (!addressed && kind === "program") return "uncertain";
   if (!addressed) return "silence_ambient";
 
   if (kind === "general" && hasAnswer && !unclear) return "reply_chat";
