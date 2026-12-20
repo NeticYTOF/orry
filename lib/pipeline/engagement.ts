@@ -528,7 +528,17 @@ async function classify(options: ClassifyOptions) {
   // The bot's own name is not a program question. An identity question ("who are you") is
   // answered further down; anything else about the bot is not in the docs and stays quiet.
   if (namesTheBot(options.message) && !isIdentityQuestion(options.message)) {
-    return { engage: false, intent: "about_the_bot", error: null, source: "bot_scope" };
+    // "Orry, what is the difference between Bolts and Track XP?" is a program question with the
+    // bot's name in front of it. Only a message whose subject is the bot itself is out of scope.
+    const withoutName = String(options.message)
+      .toLowerCase()
+      .replace(new RegExp(`\\b(?:${BOT_NAMES.join("|")})\\b`, "g"), " ")
+      .replace(/^[\s,]+/, "")
+      .trim();
+    const stillTopical = looksTopical(withoutName, options.program, { role: options.role, error: null });
+    if (!stillTopical) {
+      return { engage: false, intent: "about_the_bot", error: null, source: "bot_scope" };
+    }
   }
   const decision = await classifyWithModels(options);
   const topical = () => looksTopical(options.message, options.program, { role: options.role, error: decision.error });
