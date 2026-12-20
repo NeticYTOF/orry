@@ -352,7 +352,11 @@ async function untaggedThreadTurn({ event, client }: HandlerArgs): Promise<strin
     parentUserId: event.parent_user_id || null,
   });
   if (crowd.othersPresent) return "humans_talking";
-  return crowd.orryIn ? "addressed" : "ambient";
+  // A reply is addressed to Orry only when it replies to Orry's own message, which is the thread's
+  // parent message. Orry merely being in a thread does not make a human's message to another human
+  // an address to it: that message stays silent (owner's rule, 12:25 IST).
+  const parentIsBot = Boolean(event.parent_user_id) && event.parent_user_id === String(config.slack.botUserId);
+  return parentIsBot ? "addressed" : "ambient";
 }
 
 function stayOutOfHumanThread({

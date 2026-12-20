@@ -1249,13 +1249,30 @@ if (/\b(rivet|orry|the mole)\b/i.test(trimmed) && engagement.isIdentityQuestion(
       placeholderTimer = null;
     }
     if (require("./llm").isProviderFailure(error)) {
-      log.warn("respond", "all answer providers failed; staying silent");
       trace.set({ answerMs: Date.now() - answerStartedAt });
       try {
         await streamer?.settle();
-      } finally {
-        await reply.discardPlaceholder(client, channel, placeholder());
+      } catch (settleError: unknown) {
+        log.debug("respond", `stream settlement failed after provider failure: ${messageOrValue(settleError)}`);
       }
+      // Await the placeholder before touching it: the thinking line is posted on a timer, so
+      // discarding first and letting the post land afterwards is how a thread ends up with a
+      // "_thinking..._" nobody ever replaces.
+      const thinkingTs = await placeholder();
+      if (isAddressed) {
+        // Addressed never means silence: a person who pinged a bot that cannot think gets the
+        // error line in the placeholder, not a dangling thinking line and not nothing.
+        await reply.finalize(client, channel, threadTs, Promise.resolve(thinkingTs), ERROR_FALLBACK, {
+          program: prog,
+          silencedBefore,
+        });
+        context.addToThread(threadTs, "assistant", ERROR_FALLBACK, null, channel);
+        db.recordMetric("error", Date.now() - startedAt, "provider_unavailable_reply", programId);
+        trace.finish({ finalAction: "error_reply", reason: "provider_unavailable" });
+        return true;
+      }
+      await reply.discardPlaceholder(client, channel, Promise.resolve(thinkingTs));
+      log.warn("respond", "all answer providers failed; staying silent");
       db.recordMetric("silent", Date.now() - startedAt, "provider_unavailable", programId);
       trace.finish({ finalAction: "silence", reason: "provider_unavailable" });
       return false;

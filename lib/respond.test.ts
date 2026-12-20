@@ -1712,7 +1712,7 @@ test("answer generation throwing gives an addressed question an honest decline a
   });
 });
 
-test("provider outage stays silent instead of posting a fallback reply", async () => {
+test("provider outage answers an addressed message with the error line, not a dangling thinking line", async () => {
   const client = richClient();
   const originalLookup = lookup.answerOrChat;
   lookup.answerOrChat = async () => {
@@ -1727,8 +1727,13 @@ test("provider outage stays silent instead of posting a fallback reply", async (
       question: "orry what is this ysws?",
       mode: respond.ALWAYS,
     });
-    assert.equal(handled, false);
-    assert.deepEqual(client.posts, []);
+    // Addressed never means silence: a person who pinged a bot that cannot think gets the error
+    // line in the placeholder rather than a "_thinking..._" left hanging or nothing at all.
+    assert.equal(handled, true);
+    assert.ok(
+      client.posts.some((post: { text?: string }) => /having trouble thinking/.test(post.text || "")),
+      "the error line replaces the placeholder",
+    );
   } finally {
     lookup.answerOrChat = originalLookup;
   }

@@ -1379,7 +1379,7 @@ test("!sum and !teach from a helper still run in a taken-over help thread", asyn
   assert.equal(taught?.answer, "august 18");
 });
 
-test("untagged thread message: addressed while it is just Orry and the asker; silent once another human joins", async () => {
+test("untagged thread message: a reply to the asker's message is ambient even when Orry is in the thread", async () => {
   const FAQ_CHANNEL = "C0FAQTZ";
   const savedFaq = config.slack.faqChannels;
   const savedRespond = respond.respond;
@@ -1410,10 +1410,13 @@ test("untagged thread message: addressed while it is just Orry and the asker; si
     config.slack.botUserId = savedBot;
     respond.respond = savedRespond;
   }
+  // Owner's rule, 12:25 IST: addressed means a mention by name, a reply to Orry's own message, or a
+  // DM. This thread's parent message is the asker's, so Orry being in the thread does not make a
+  // reply to the asker an address to Orry: ambient, one pass through respond, and silence beyond it.
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].addressed, true);
-  assert.equal(calls[0].addressedHow, "thread");
-  assert.equal(calls[0].mode, respond.ALWAYS);
+  assert.equal(calls[0].addressed, false);
+  assert.equal(calls[0].addressedHow, undefined);
+  assert.equal(calls[0].mode, respond.HELP_ONLY);
   assert.match(
     context.getThreadContext("crowd-thread") || "",
     /what else can i try/,
