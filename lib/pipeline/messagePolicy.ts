@@ -47,9 +47,15 @@ interface FinalActionOptions {
 // Why an addressed message (mention, thread reply, DM) gets no reply, or null
 // when the classifier called it a question. A classifier error is silence too:
 // better an unanswered question than a guess posted at someone.
-function addressedSilence(e: EngagementResult): string | null {
+function addressedSilence(e: EngagementResult, text = ""): string | null {
   if (e.error) return "classifier_error";
   const intent = e.intent ?? "";
+  // An addressed question is answered even when the classifier files it as chatter about the bot:
+  // "who made you?", "you in school?" and "helo?" are all questions with a question mark, and
+  // silence on them reads as a dead bot. Ambient banter is not addressed and never reaches here.
+  if (aliveCheck(text) && (intent === "addressed_smalltalk" || intent === "human_conversation" || intent === "")) {
+    return null;
+  }
   if (NOT_A_QUESTION.has(intent)) return "chatter";
   if (!e.engage) return "not_a_question";
   return null;
@@ -85,7 +91,7 @@ function planEngagement({ role, settings, addressed = false, addressedHow = "men
   // Orry answers questions and nothing else. Wherever the gate cannot tell
   // (classifier error), or the message is not a question, it says nothing.
   if (role === "dm") {
-    const silent = addressedSilence(e);
+    const silent = addressedSilence(e, question);
     if (silent) return { proceed: false, reason: `dm_${silent}` };
     return { proceed: true, kind: CHAT_INTENTS.has(e.intent ?? "") ? "general" : "program", reason: "dm" };
   }
@@ -96,7 +102,7 @@ function planEngagement({ role, settings, addressed = false, addressedHow = "men
   if (role === "main" || role === "organizer") {
     if (addressed) {
       if (settings.mentionReplies === false) return { proceed: false, reason: "mention_replies_off" };
-      const silent = addressedSilence(e);
+      const silent = addressedSilence(e, question);
       if (silent === "chatter" && aliveCheck(question)) return { proceed: true, kind: "general", reason: "addressed_alive_check" };
       if (silent) return { proceed: false, reason: silent === "chatter" ? `${addressedHow}_chatter` : silent };
       if (CHAT_INTENTS.has(e.intent ?? "") && settings.generalMentionChat === false) {
@@ -116,7 +122,7 @@ function planEngagement({ role, settings, addressed = false, addressedHow = "men
   }
 
   if (addressed) {
-    const silent = addressedSilence(e);
+    const silent = addressedSilence(e, question);
     if (silent === "chatter" && aliveCheck(question)) return { proceed: true, kind: "general", support: false, reason: "addressed_alive_check" };
     if (silent) return { proceed: false, reason: silent === "chatter" ? `${addressedHow}_chatter` : silent };
     if (CHAT_INTENTS.has(e.intent ?? ""))
