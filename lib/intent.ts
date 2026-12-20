@@ -123,6 +123,7 @@ Answer HELP_NEEDED when:
 - they were just given help and are asking a follow-up ("where do i put that API key")
 
 Answer CASUAL_CHAT when:
+- asking a person to DO something for them - "add me to the org", "invite me", "approve my project", "merge this", "give me access", "send me the link" - is CASUAL_CHAT even when the thing is part of this programme: the bot cannot do it, and it is a request to a human, not a question. A question about how to do it themselves ("how do i join the org?") is HELP_NEEDED
 - speaking to or addressing someone else by name or mention (e.g. "ricky i see another bug", "orpheus check this out", "hey @bob") — a request aimed at one person stays CASUAL_CHAT even when it mentions code, a PR or a review ("hey @sam can you review my pr")
 - asking about a different program, or a general how-to that is not about ${name} (e.g. "how do i submit my pixl project", "how do i reset my github password")
 - venting, complaining, expressing frustration, or cursing about external apps, third-party download timeouts, OS quirks, or internet speed without asking for help with their project (e.g. "went to download taut but the linux download is timing out", "slack is lagging so bad", "my wifi is dead", "arch is driving me crazy")
