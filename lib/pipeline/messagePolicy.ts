@@ -53,7 +53,13 @@ function addressedSilence(e: EngagementResult, text = ""): string | null {
   // An addressed question is answered even when the classifier files it as chatter about the bot:
   // "who made you?", "you in school?" and "helo?" are all questions with a question mark, and
   // silence on them reads as a dead bot. Ambient banter is not addressed and never reaches here.
-  if (aliveCheck(text) && (intent === "addressed_smalltalk" || intent === "human_conversation" || intent === "")) {
+  if (
+    aliveCheck(text) &&
+    (intent === "addressed_smalltalk" ||
+      intent === "human_conversation" ||
+      intent === "about_the_bot" ||
+      intent === "")
+  ) {
     return null;
   }
   if (NOT_A_QUESTION.has(intent)) return "chatter";
