@@ -1300,8 +1300,9 @@ async function lookupAnswer(
   // The FAQ heading shortcut is gone: the question goes to the model with the passages and the
   // model says what the docs say. Hardcoded matching answered some phrasings and refused others
   // from the same corpus ("what is this ysws" vs "what is a ysws").
-  let result = exactFaqAnswer(question, passages);
-  if (!result) result = exactDocLinkAnswer(question, passages, prog);
+  // No hardcoded producer answers before the model. A question the decision model called ours
+  // goes to the answer model with the passages, and the answer model produces the answer.
+  let result: any = null;
   if (!result) result = await answer.getGroundedAnswer(question, corpus, contextPrompt, prog, channel, { isPing });
   if (result) {
     if (!result.direct) result = await applyPassageCitations(result, passages, prog, question);
@@ -2335,8 +2336,9 @@ async function answerOrChat(
   // The FAQ heading shortcut is gone: the question goes to the model with the passages and the
   // model says what the docs say. Hardcoded matching answered some phrasings and refused others
   // from the same corpus ("what is this ysws" vs "what is a ysws").
-  let result = exactFaqAnswer(question, passages);
-  if (!result) result = exactDocLinkAnswer(question, passages, prog);
+  // No hardcoded producer answers before the model. A question the decision model called ours
+  // goes to the answer model with the passages, and the answer model produces the answer.
+  let result: any = null;
   if (!result) {
     result =
       onText && passages.length === 0

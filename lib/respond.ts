@@ -1219,15 +1219,9 @@ if (/\b(rivet|orry|the mole)\b/i.test(trimmed) && engagement.isIdentityQuestion(
       }
     : null;
 
-  // Stay out of questions about other programs entirely: answering them from this program's
-  // docs is how a rules table became an answer to "what are some other ysws". Addressed or not,
-  // there is nothing here to say.
-  if (lookup.asksAboutOtherPrograms(question)) {
-    await reply.discardPlaceholder(client, channel, placeholder());
-    db.recordMetric("silent", Date.now() - startedAt, "other_program", programId);
-    trace.finish({ finalAction: "silence", reason: "other_program" });
-    return true;
-  }
+  // The other-program scope test used to end the turn here. Relevance is the decision model's
+  // call now, and a hardcoded test that ended a turn is exactly what the owner ordered out: a
+  // question the decision model called ours reaches the answer model with the passages.
 
   let result: AnswerResult | null = null;
   const answerStartedAt = Date.now();
@@ -1373,8 +1367,11 @@ if (/\b(rivet|orry|the mole)\b/i.test(trimmed) && engagement.isIdentityQuestion(
     // are indistinguishable from banter by any signal this layer has. The cost is accepted:
     // an off-topic question addressed to the bot may now get a cannot-confirm instead of
     // nothing.
-    topical: !clearlyNotProgram(question),
-    namesProgram: lookup.namesProgram(question),
+    // Relevance is the decision model's call. These two used to let a hardcoded vocabulary test
+    // decide that a real program question could not be answered, which is how "what is a ysws"
+    // was refused before the model ever saw it.
+    topical: true,
+    namesProgram: true,
     unclear: cannotTell,
     noEscalate: plan.noEscalate === true,
     requireGrounded: Boolean(requireGrounded),
