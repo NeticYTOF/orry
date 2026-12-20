@@ -1353,8 +1353,13 @@ async function respond({
 
   // A pinned CLARIFY rule is main-channel only. A specific "X or Y" choice in a grounded answer
   // is asked in help channels too. The one-follow-up cap is pendingQuestion, which covers both.
+  // A question about the bot itself is never clarified: "who build rivet?" asked about Orry, and
+  // answering "the metal fastener or the Rivet dev tool?" tells the room it does not know its own
+  // name. The identity answer wins over the clarifier.
   const ruleClarification =
-    !pendingQuestion && !inHelpChannel && !grounded ? programClarification(prog, trimmed) : null;
+    !pendingQuestion && !inHelpChannel && !grounded && !engagement.isIdentityQuestion(trimmed)
+      ? programClarification(prog, trimmed)
+      : null;
   const specificClarification =
     isGroundedAnswer(result, prog) && isSpecificClarification(result.answer) ? result.answer.trim() : null;
   const clarification = ruleClarification || specificClarification;
