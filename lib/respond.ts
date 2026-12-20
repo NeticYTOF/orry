@@ -926,7 +926,7 @@ async function respond({
     ? { allowed: true, reason: "reserved" }
     : explicitDm
       ? rateLimit.check({ userId, scope: channel }, { dm: true })
-      : rateLimit.check(userId);
+      : rateLimit.check({ userId, scope: channel });
   if (!limit.allowed) {
     // A rate limit is a stall, not an answer. Posting a "slow down" notice as the reply is how
     // "helo" and "what gets me ore?" both shipped the catch-up line: retry once, then stay quiet.
@@ -934,7 +934,7 @@ async function respond({
     await new Promise((resolve) => setTimeout(resolve, Math.min(Math.max(limit.retryInMs || 500, 250), 2000)));
     const retry = explicitDm
       ? rateLimit.check({ userId, scope: channel }, { dm: true })
-      : rateLimit.check(userId);
+      : rateLimit.check({ userId, scope: channel });
     if (!retry.allowed) {
       db.recordMetric("silent", 0, "rate_limited", programId);
       trace.finish({ finalAction: "silence", reason: "rate_limited" });

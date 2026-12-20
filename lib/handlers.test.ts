@@ -979,7 +979,7 @@ test("normal DM passes explicit identity and is reserved by the DM limiter", asy
   assert.equal(calls[0].scope, "D0LIMIT");
 });
 
-test("DM image is rate limited before vision and emits a metric", async () => {
+test("DM image is rate limited before vision, emits a metric and posts no notice because a stall is not a message", async () => {
   const savedCheck = rateLimit.check;
   const savedVision = vision.analyzeImage;
   const savedMetric = db.recordMetric;
@@ -1007,12 +1007,13 @@ test("DM image is rate limited before vision and emits a metric", async () => {
     db.recordMetric = savedMetric;
   }
   assert.equal(visionCalled, false);
-  assert.equal(posted.length, 1);
-  assert.match(posted[0].text, /slow down/);
+  // A rate limit is a stall, not a message: the slow-down notice was deleted, so a limited DM
+  // gets nothing at all rather than a notice (2026-12-20).
+  assert.equal(posted.length, 0);
   assert.deepEqual(metrics[0], ["rate_limited", null, "limit", null]);
 });
 
-test("DM teach and sum are rate limited before their model paths", async () => {
+test("DM teach and sum are rate limited before their model paths and post no notice because a stall is not a message", async () => {
   const savedCheck = rateLimit.check;
   const savedTeach = teachThread.summarizeThread;
   const savedSum = sumThread.summarizeThreadForHelper;
@@ -1065,11 +1066,12 @@ test("DM teach and sum are rate limited before their model paths", async () => {
   }
   assert.equal(teachCalled, false);
   assert.equal(sumCalled, false);
-  assert.equal(posted.length, 2);
-  assert.ok(posted.every((post: any) => /slow down/.test(post.text)));
+  // A rate limit is a stall, not a message: the slow-down notice was deleted, so neither
+  // command gets a notice (2026-12-20).
+  assert.equal(posted.length, 0);
 });
 
-test("DMs without a user identity fail closed without calling respond", async () => {
+test("DMs without a user identity fail closed without calling respond and post no notice because a stall is not a message", async () => {
   const savedRespond = respond.respond;
   const calls: any[] = [];
   const posted: any[] = [];
@@ -1083,8 +1085,9 @@ test("DMs without a user identity fail closed without calling respond", async ()
     respond.respond = savedRespond;
   }
   assert.equal(calls.length, 0);
-  assert.equal(posted.length, 1);
-  assert.match(posted[0].text, /slow down/);
+  // A rate limit is a stall, not a message: the slow-down notice was deleted, so a DM with no
+  // identity gets nothing (2026-12-20).
+  assert.equal(posted.length, 0);
 });
 
 test("handleTeachRequest lets a program roster helper teach", async () => {

@@ -1,7 +1,9 @@
 import db = require("./db");
 
 const WINDOW_MS = 60 * 1000;
-const MAX_PER_WINDOW = Number(process.env.ORRY_RATE_LIMIT_MAX ?? process.env.RIVET_RATE_LIMIT_MAX) || 8;
+// Per user per channel, and generous: one person asking a dozen questions in a busy thread is
+// normal traffic, not abuse. The limit exists to stop a loop, not a conversation.
+const MAX_PER_WINDOW = Number(process.env.ORRY_RATE_LIMIT_MAX ?? process.env.RIVET_RATE_LIMIT_MAX) || 15;
 
 interface RateLimitIdentity {
   userId?: string | null;

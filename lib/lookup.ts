@@ -2585,19 +2585,32 @@ async function answerOrChat(
   // Answer the ask. A question that names a thing ("the pfp", "joining the org") is answered only
   // by an answer that mentions it; the roster answering "like after the loadout pfp?" and "Tell us
   // what you're after" answering the pfp question are both failures, not near misses.
-  if (result?.answer && result.direct !== true) {
-    const named = questionTokens(question).filter(
-      (token: string) => !SUBJECT_FILLER.has(token) && !QUESTION_WORD_SET.has(token) && token.length > 2,
-    );
-    if (named.length) {
+  if (result?.answer && result.direct !== true && process.env.ORRY_NO_ASK !== "1") {
+    const subject = askSubjectTokens(question, prog?.name || null, programId || null);
+    if (subject.length) {
       const answerTokens = retrieve.tokenize(String(result.answer).toLowerCase()) as string[];
-      const addressed = named.some((token: string) => answerTokens.some((t: string) => tokensOverlap(t, token)));
-      if (!addressed) {
+      const sharesStem = (a: string, b: string) => {
+        const width = Math.min(4, a.length, b.length);
+        return width >= 3 && a.slice(0, width) === b.slice(0, width);
+      };
+      const addressed = subject.some((token: string) =>
+        answerTokens.some((t: string) => tokensOverlap(t, token) || sharesStem(t, token)),
+      );
+      // A short answer that shares nothing with what was asked is the non-sequitur case: the
+      // roster answering a question about a pfp, "As many as you like." answering "like whole
+      // project?". A long answer is not silenced by this test alone, because it can answer in
+      // words the question did not use.
+      const askedTokens = questionTokens(question);
+      const sharesAny = answerTokens.some((t: string) =>
+        askedTokens.some((q: string) => tokensOverlap(t, q) || sharesStem(t, q)),
+      );
+      if (!addressed && !sharesAny && answerTokens.length <= 25) {
         log.info(
           "answer",
-          `answer_does_not_address_the_ask question="${question}" named="${named.join(",")}" answer="${String(result.answer).slice(0, 120)}"`,
+          `answer_does_not_address_the_ask question="${question}" subject="${subject.join(",")}" answer="${String(result.answer).slice(0, 120)}"`,
         );
-        result = { source: null, answer: "", unclear: true };
+        // Silence, not an adjacent answer: the roster is not an answer to a question about a pfp.
+        result = { source: null, answer: "", unclear: true, silent: true };
       }
     }
   }
@@ -2633,6 +2646,28 @@ async function answerOrChat(
     !(enumeratingQuestion(question) && !enumerationOnly);
   if (cacheable) cache.put(question, result, cacheScope(prog));
   return result;
+}
+
+// The words a question is actually about, with the program's own name and vocabulary taken out.
+// "like after the loadout pfp?" is a question about a pfp, not about Loadout, so an answer that
+// only mentions Loadout does not address it.
+const PROGRAM_ASK_WORDS = new Set(["program", "programs", "ysws", "event", "events"]);
+
+function askSubjectTokens(question: string, programName: string | null, programId: string | null): string[] {
+  const programTokens = new Set<string>();
+  for (const source of [programName, programId]) {
+    if (!source) continue;
+    for (const token of retrieve.tokenize(String(source).toLowerCase()) as string[]) programTokens.add(token);
+  }
+  return questionTokens(question).filter(
+    (token: string) =>
+      !SUBJECT_FILLER.has(token) &&
+      !QUESTION_WORD_SET.has(token) &&
+      token.length > 2 &&
+      !PROGRAM_ASK_WORDS.has(token) &&
+      !programTokens.has(token) &&
+      ![...programTokens].some((word) => tokensOverlap(token, word)),
+  );
 }
 
 async function webFallback({
@@ -2714,4 +2749,5 @@ export = {
   isAuthoritativeOnlyTopic,
   numericClaimsGrounded,
   exactFaqAnswer,
+  askSubjectTokens,
 };

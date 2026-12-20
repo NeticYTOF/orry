@@ -125,7 +125,10 @@ test("the fallback for an unknown addressed question names its topic without the
     { id: "loadout", name: "Loadout" },
     { question: "how do I reset my account password?" },
   );
-  assert.match(text, /I don't have how to reset your account password/);
+  // The refusal never interpolates the asker's own words (owner's rule, 2026-12-19): one plain
+  // line, plus where to ask, and the topic words are gone by design.
+  assert.match(text, /^I don't have that one\./);
+  assert.doesNotMatch(text, /reset your account password/);
   assert.doesNotMatch(text, /Loadout docs|couldn't verify|docs|Loadout/i);
   assert.doesNotMatch(text, /helper/i);
 });
@@ -1230,9 +1233,10 @@ test("help channel answers an unclear question with the uncertainty text and fil
       assert.equal(replied, true);
       const said = client.posts.map((p: SlackPost) => p.text || "").join(" ");
       assert.match(said, /can't verify the prize amount yet/);
-      // The owner asked for refusals to be one plain line plus where to ask, not a hedge plus a
-      // doc link, so the link is gone and the where-to-ask line is asserted instead.
-      assert.match(said, /Ask in the help channel/);
+      // In a help channel the person is already where they would be sent, so the where-to-ask
+      // line is not appended and the model's own uncertainty line is the whole refusal
+      // (owner's rule, 2026-12-19: one line, never a second where-to-ask).
+      assert.doesNotMatch(said, /Ask in the help channel/);
       assert.doesNotMatch(said, /flagged it for a helper/);
       assert.equal(
         db.getTicketByThreadTs("t-help-unclear"),
@@ -1631,7 +1635,7 @@ test("a support question in an active help channel gets the answer and files no 
   });
 });
 
-test("rate limiting posts limit message but does not create tickets or leave stuck placeholders", async () => {
+test("rate limiting posts no notice, creates no tickets and leaves no stuck placeholders because a stall is not a message", async () => {
   const db = require("./db");
   const rateLimit = require("./rateLimit");
   const client = fakeClient();
@@ -1654,7 +1658,10 @@ test("rate limiting posts limit message but does not create tickets or leave stu
   assert.equal(replied, false);
   const ticket = db.getTicketByThreadTs(threadTs);
   assert.equal(ticket, null, "rate limiting must not open tickets");
-  assert.match(client.calls.posts.join(" "), /slow down a sec/);
+  // A rate limit is a stall, not a message: the slow-down notice was deleted, so the room hears
+  // nothing at all rather than "slow down a sec" (2026-12-20).
+  assert.doesNotMatch(client.calls.posts.join(" "), /slow down/);
+  assert.deepEqual(client.calls.posts, [], "no notice posted");
   assert.deepEqual(
     client.calls.posts.filter((t: string) => t === "_thinking..._"),
     [],
@@ -1688,7 +1695,9 @@ test("answer generation throwing gives an addressed question an honest decline a
 
       assert.equal(db.getTicketByThreadTs(threadTs), null, "a failed answer files no ticket");
       const said = client.posts.map((p: SlackPost) => p.text || "").join(" ");
-      assert.match(said, /I don't have your pcb won't power on/, "an addressed question still gets an honest decline");
+      // The honest decline is the plain line, without the asker's words quoted back (2026-12-19).
+  assert.match(said, /I don't have that one/, "an addressed question still gets an honest decline");
+  assert.doesNotMatch(said, /pcb won't power on/);
       assert.doesNotMatch(said, /Someone will be here to help you soon/);
     } finally {
       answer.getAnswerOrChatStream = originalStream;
