@@ -661,7 +661,7 @@ function uncertaintyText(
   const opener = modelLine
     ? modelLine
     : isGreetingOnly(question)
-      ? pickVariant(question, GREETING_LINES)
+      ? GREETING_LINES[pickVariant(question, GREETING_LINES.length)]()
     : personalLore
       ? "I don't know that part of my story, and I won't invent it."
       : general
@@ -920,7 +920,7 @@ async function respond({
     // A greeting addressed to Orry is the one message silence makes worse: it is a ping, and a
     // dead-looking bot is what it is testing for. One short human line, decided here.
     if (isAddressed && isGreetingOnly(trimmed)) {
-      const line = pickVariant(trimmed, GREETING_LINES);
+      const line = GREETING_LINES[pickVariant(trimmed, GREETING_LINES.length)]();
       await publishReply({
         silencedBefore,
         client,
@@ -1434,7 +1434,7 @@ async function respond({
     // A greeting reaches this branch (addressed_smalltalk -> addressed_general -> uncertain) and
     // used to fall into the silent case, so a ping got nothing. One short human line, here.
     if (isGreetingOnly(trimmed)) {
-      const line = pickVariant(trimmed, GREETING_LINES);
+      const line = GREETING_LINES[pickVariant(trimmed, GREETING_LINES.length)]();
       await publishReply({
         silencedBefore,
         client,
