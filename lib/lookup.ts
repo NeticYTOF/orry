@@ -1297,17 +1297,9 @@ async function lookupAnswer(
     }
   }
   const corpus = evidencePrompt(passages);
-  // A FAQ heading that matches the question answers it verbatim, before the model or the sentence
-  // chooser run at all: a one-line docs answer has to come back the same every time.
-  const faqDirect = faqHeadingAnswer(question, passages, programId);
-  if (faqDirect) {
-    const grounded = applyGroundingBoundary(withPassageCitations(faqDirect, passages, prog), prog, question, corpus);
-    if (grounded) {
-      log.info("answer", `faq_heading_answer source=${grounded.source || "NONE"} question="${question}"`);
-      if (!contextPrompt) cache.put(question, grounded, cacheScope(prog));
-      return grounded;
-    }
-  }
+  // The FAQ heading shortcut is gone: the question goes to the model with the passages and the
+  // model says what the docs say. Hardcoded matching answered some phrasings and refused others
+  // from the same corpus ("what is this ysws" vs "what is a ysws").
   let result = exactFaqAnswer(question, passages);
   if (!result) result = exactDocLinkAnswer(question, passages, prog);
   if (!result) result = await answer.getGroundedAnswer(question, corpus, contextPrompt, prog, channel, { isPing });
@@ -1366,36 +1358,9 @@ async function lookupAnswer(
           : timeMiss
             ? "a reply that never said when"
             : "no reply";
-  if (
-    (enumerationOnly || yesNoOnly || emptyReply || hedged || enumerationMiss || pointerOnly || factMiss || timeMiss) &&
-    passages.length
-  ) {
-    const direct = enumeratingQuestion(question)
-      ? enumerationAnswer(question, passages)
-      : directPassageAnswer(question, passages);
-    if (direct) {
-      const grounded = applyGroundingBoundary(withPassageCitations(direct, passages, prog), prog, question, corpus);
-      if (grounded) {
-        log.info("answer", `direct_passage_answer replaced ${why} source=${direct.source || "NONE"} question="${question}"`);
-        result = grounded;
-      } else {
-        log.info("answer", "direct_passage_answer was rejected by the grounding boundary");
-      }
-    } else {
-      const body = bodyMatchAnswer(question, passages);
-      if (body) {
-        const grounded = applyGroundingBoundary(withPassageCitations(body, passages, prog), prog, question, corpus);
-        if (grounded) {
-          log.info("answer", `body_match replaced ${hedged ? "a hedged reply" : "no reply"} source=${body.source || "NONE"} question="${question}"`);
-          result = grounded;
-        } else {
-          log.info("answer", "body_match rejected by the grounding boundary");
-        }
-      } else {
-        log.info("answer", `direct_passage_answer no heading match question="${question}"`);
-      }
-    }
-  }
+  // No hardcoded sentence chooser answers or refuses in the model's place. When the model comes
+  // back empty or hedged, the answer stays empty and the caller says it does not know.
+  if (!result) log.info("answer", `model gave ${why} question="${question}"`);
   if (result) {
     if (!contextPrompt && !result.citationEvidence) cache.put(question, result, cacheScope(prog));
     return result;
@@ -2367,17 +2332,9 @@ async function answerOrChat(
     }
   }
   const corpus = evidencePrompt(passages);
-  // A FAQ heading that matches the question answers it verbatim, before the model or the sentence
-  // chooser run at all: a one-line docs answer has to come back the same every time.
-  const faqDirect = faqHeadingAnswer(question, passages, programId);
-  if (faqDirect) {
-    const grounded = applyGroundingBoundary(withPassageCitations(faqDirect, passages, prog), prog, question, corpus);
-    if (grounded) {
-      log.info("answer", `faq_heading_answer source=${grounded.source || "NONE"} question="${question}"`);
-      if (!contextPrompt) cache.put(question, grounded, cacheScope(prog));
-      return grounded;
-    }
-  }
+  // The FAQ heading shortcut is gone: the question goes to the model with the passages and the
+  // model says what the docs say. Hardcoded matching answered some phrasings and refused others
+  // from the same corpus ("what is this ysws" vs "what is a ysws").
   let result = exactFaqAnswer(question, passages);
   if (!result) result = exactDocLinkAnswer(question, passages, prog);
   if (!result) {
