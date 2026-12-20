@@ -467,6 +467,7 @@ function extractReplyFields(text: string, program: ProgramRef): ReplyFields | nu
     .replace(/\n\s*ANSWER:\s*/gi, "\n")
     .trim();
 
+  log.info("answer", `model_answer source="${String(sourceMatch?.[1] || "").slice(0, 60)}" text="${rawAnswer.replace(/\s+/g, " ").slice(0, 260)}"`);
   const unresolvedMatch = rawAnswer.match(/(?:^|\n)UNRESOLVED:\s*([^\n]*)/i);
   const personalityMatch = rawAnswer.match(/(?:^|\n)PERSONALITY:\s*([^\n]*)/i);
   const assumptionMatch = rawAnswer.match(/(?:^|\n)ASSUMPTION:\s*([^\n]*)/i);
