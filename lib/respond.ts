@@ -1014,6 +1014,12 @@ async function respond({
 
   const REFERENTIAL_QUERY = /^(?:\^+|above|see above|this|what about (?:this|that)|answer this|look above)\s*$/i;
   let effectiveQuestion = pendingQuestion ? `${pendingQuestion}\nClarification: ${trimmed}` : trimmed;
+// "who build rivet?" is "who made you?" with the bot's own repo name in it, and asking the model
+// the literal question got "the metal fastener or the Rivet dev tool?". Normalising the ask is
+// what makes the identity answer fire, rather than teaching the model a name it keeps forgetting.
+if (/\b(rivet|orry|the mole)\b/i.test(trimmed) && engagement.isIdentityQuestion(trimmed)) {
+  effectiveQuestion = "who made you?";
+}
   if (REFERENTIAL_QUERY.test(trimmed) && threadTs) {
     const messages = context.getThreadMessages(threadTs);
     for (let i = messages.length - 1; i >= 0; i -= 1) {

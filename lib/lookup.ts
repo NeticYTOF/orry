@@ -1157,6 +1157,21 @@ function withoutBotName(text: string) {
   return retrieve.tokenize(stripped).length > 0 ? stripped : text;
 }
 
+// An acronym the docs expand on one page and define on another. "what is this ysws" retrieved the
+// definition page, which never spells it out, so the expansion is added to the query itself.
+const ACRONYM_EXPANSIONS: Record<string, string> = {
+  ysws: "You Ship, We Ship",
+  hcai: "Hack Club AI",
+};
+
+function acronymExpansion(question: string): string {
+  const found: string[] = [];
+  for (const [acronym, expansion] of Object.entries(ACRONYM_EXPANSIONS)) {
+    if (new RegExp(`\\b${acronym}\\b`, "i").test(String(question || ""))) found.push(expansion);
+  }
+  return found.join(" ");
+}
+
 function retrievalQuery(question: string, contextPrompt = "", prog: ProgramLike | string | null = null) {
   let q = withoutBotName((question || "").trim());
   // The docs answer a rejection in their own words ("if we return a submission for fixes,
@@ -1171,6 +1186,10 @@ function retrievalQuery(question: string, contextPrompt = "", prog: ProgramLike 
   if (/\bspend\b[^?]{0,24}\bore\b|\bore\b[^?]{0,24}\bspend\b/i.test(q)) {
     q = `${q} buy gear prizes shop`;
   }
+  // An acronym defined on one page and expanded on another: ask with the expansion so the page
+  // that spells it out is retrieved too.
+  const expansion = acronymExpansion(q);
+  if (expansion) q = `${q} ${expansion}`;
   const howMany = q.match(/\bhow many\s+([a-z][a-z ]{2,30}?)\s+(?:are|is)\s+(?:there|in)\b/i);
   if (howMany) q = `what are the ${howMany[1].trim()}`;
   if (!contextPrompt || !contextPrompt.trim()) return q;
