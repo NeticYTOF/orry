@@ -1243,6 +1243,48 @@ async function lookupAnswer(
   channel: string | null = null,
   { isPing = false, skipCache = false }: Pick<AnswerOptions, "isPing" | "skipCache"> = {},
 ) {
+  if (!splittingAsks) {
+    const asks = splitAsks(question);
+    if (asks.length > 1) {
+      log.info("answer", `multi_question_split parts=${asks.length} question="${String(question).slice(0, 140)}"`);
+      splittingAsks = true;
+      const answered: AnswerResult[] = [];
+      try {
+        for (const ask of asks) {
+          const part = await answerOrChat(ask, contextPrompt, {
+            inHelpChannel,
+            program: prog,
+            channel,
+            allowWebSearch,
+            isPing,
+            skipCache,
+            previousQuestion,
+            answerMode,
+          });
+          const text = String((part && part.answer) || "").trim();
+          if (!part || !text || (part as { silent?: boolean }).silent) continue;
+          if (HEDGE_RE.test(text)) continue;
+          // A part the bot cannot answer gets the help-channel line, which belongs in a reply of
+          // its own and reads as a dodge in the middle of answers to the parts it did have.
+          if (/^I don't have that one\b/i.test(text)) continue;
+          answered.push(part as AnswerResult);
+        }
+      } finally {
+        splittingAsks = false;
+      }
+      if (answered.length === 1) return answered[0];
+      if (answered.length > 1) {
+        log.info("answer", `multi_question_answered parts=${answered.length}`);
+        return {
+          source: answered[0].source,
+          answer: answered.map((part) => String(part.answer).trim()).join("\n\n"),
+          direct: true,
+          passageCitations: answered.flatMap((part: AnswerResult) => part.passageCitations || []),
+          citationEvidence: answered.flatMap((part: AnswerResult) => part.citationEvidence || []),
+        } as AnswerResult;
+      }
+    }
+  }
   question = canonicalFaqQuestion(question, prog);
   const programId = idOf(prog);
   const hit = cacheHit(question, contextPrompt, cacheScope(prog), skipCache);
@@ -2231,6 +2273,33 @@ function namesProgram(text: string) {
   return asksAboutOtherPrograms(t);
 }
 
+// A message carrying several questions was answered only for whichever one the canonical-FAQ
+// matcher happened to catch: "what is loadout what is special about it explain tracks and
+// toolbelts" got the tracks line and nothing else. Split the asks, answer each in order, and
+// post them together.
+const ASK_STARTER_RE = /^(?:what|whats|who|when|where|why|how|which|can|could|do|does|did|is|are|will|would|should|explain|tell|list|show|give)$/i;
+const FILLER_PART_RE = /^(?:and|so|also|but|ok|okay|tell me|tell us|please|thanks)$/i;
+function splitAsks(text: string): string[] {
+  const raw = String(text || "").trim();
+  if (!raw || raw.length > 400 || /https?:\/\//i.test(raw)) return [raw];
+  const words = raw.split(/\s+/);
+  const parts: string[] = [];
+  let current: string[] = [];
+  for (const word of words) {
+    const bare = word.replace(/[?!.,;:]+$/g, "");
+    if (ASK_STARTER_RE.test(bare) && current.length >= 3) {
+      parts.push(current.join(" "));
+      current = [];
+    }
+    current.push(word);
+  }
+  if (current.length) parts.push(current.join(" "));
+  const kept = parts
+    .map((part) => part.replace(/[?!.,;:]+$/g, "").trim())
+    .filter((part) => part.split(/\s+/).length >= 2 && !FILLER_PART_RE.test(part));
+  return kept.length >= 2 ? kept.slice(0, 4) : [raw];
+}
+let splittingAsks = false;
 async function answerOrChat(
   question: string,
   contextPrompt = "",
@@ -2246,6 +2315,48 @@ async function answerOrChat(
     answerMode = "program",
   }: AnswerOptions = {},
 ) {
+  if (!splittingAsks) {
+    const asks = splitAsks(question);
+    if (asks.length > 1) {
+      log.info("answer", `multi_question_split parts=${asks.length} question="${String(question).slice(0, 140)}"`);
+      splittingAsks = true;
+      const answered: AnswerResult[] = [];
+      try {
+        for (const ask of asks) {
+          const part = await answerOrChat(ask, contextPrompt, {
+            inHelpChannel,
+            program: prog,
+            channel,
+            allowWebSearch,
+            isPing,
+            skipCache,
+            previousQuestion,
+            answerMode,
+          });
+          const text = String((part && part.answer) || "").trim();
+          if (!part || !text || (part as { silent?: boolean }).silent) continue;
+          if (HEDGE_RE.test(text)) continue;
+          // A part the bot cannot answer gets the help-channel line, which belongs in a reply of
+          // its own and reads as a dodge in the middle of answers to the parts it did have.
+          if (/^I don't have that one\b/i.test(text)) continue;
+          answered.push(part as AnswerResult);
+        }
+      } finally {
+        splittingAsks = false;
+      }
+      if (answered.length === 1) return answered[0];
+      if (answered.length > 1) {
+        log.info("answer", `multi_question_answered parts=${answered.length}`);
+        return {
+          source: answered[0].source,
+          answer: answered.map((part) => String(part.answer).trim()).join("\n\n"),
+          direct: true,
+          passageCitations: answered.flatMap((part: AnswerResult) => part.passageCitations || []),
+          citationEvidence: answered.flatMap((part: AnswerResult) => part.citationEvidence || []),
+        } as AnswerResult;
+      }
+    }
+  }
   question = canonicalFaqQuestion(question, prog);
   const programId = idOf(prog);
   // An enumeration is answered from the passage tier every time, so it is never served
@@ -2410,8 +2521,13 @@ async function answerOrChat(
   // The retry is not a second opinion. If the first call already grounded an answer, that is the one
   // that ships: the retry is for the case the first one came back empty or hedged, and letting it win
   // is what replaced a voiced answer with a flatter one.
+  // The model ends a good answer with a trailing "UNRESOLVED: NONE" line, and HEDGE_RE matches the
+  // word "unresolved", so the first call read as hedged and the retry replaced it.
+  const firstAnswerClean = String((result && result.answer) || "")
+    .replace(/UNRESOLVED:[\s\S]*$/i, "")
+    .trim();
   const firstGrounded = Boolean(
-    result && result.source && String(result.source).trim().toUpperCase() !== "NONE" && String(result.answer || "").trim() && !HEDGE_RE.test(String(result.answer || "")),
+    result && result.source && String(result.source).trim().toUpperCase() !== "NONE" && firstAnswerClean && !HEDGE_RE.test(firstAnswerClean),
   );
   if (!firstGrounded && passages.length) {
     const nudge = [
