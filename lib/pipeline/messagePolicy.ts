@@ -171,8 +171,12 @@ function finalAction({
   // not cover it: a short "not in the docs, ask in the help channel" is the floor, and silence is
   // only for chatter that is not about the program at all. "which ysws gives sponsor grant" going
   // silent was this rule being broken by the ambient branch below.
-  if (!addressed && kind === "program") return "uncertain";
-  if (!addressed) return "silence_ambient";
+  // Relevance decides, addressed or not: a related question gets a line even when the docs do not
+  // cover it, and an unrelated one is silence however it was aimed. The old "addressed is never
+  // silence / ambient is silence" pair is gone, because nobody aimed at the bot in the ambient
+  // cases either and they still wanted the answer.
+  if (kind !== "program" && role !== "dm") return "silence_ambient";
+  if (!addressed) return "uncertain";
 
   if (kind === "general" && hasAnswer && !unclear) return "reply_chat";
 
