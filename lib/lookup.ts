@@ -1940,12 +1940,12 @@ const ANSWER_POLARITY_RE =
   /\b(?:yes|no|never|always|not|n't|stay|stays|remain|remains|reset|resets|carry over|carries over|continue|continues|forever|keeps?|lasts?)\b/i;
 
 function answerSentenceFor(
-  // Disabled: the answer model answers from the retrieved passages now, and a hardcoded producer
-  // here answered or refused in its place. Kept as the reference for the tests that pinned its behaviour.
-  return null;
   question: string,
   passages: Array<{ source?: string; heading?: string | null; text?: string }>,
 ): AnswerResult | null {
+  // Disabled: the answer model answers from the retrieved passages now, and a hardcoded producer
+  // here answered in its place. Kept as the reference for the tests that pinned its behaviour.
+  return null;
   const subject = subjectOf(question);
   const yesNo = yesNoQuestion(question);
   let best: { source: string | null; answer: string; score: number } | null = null;
