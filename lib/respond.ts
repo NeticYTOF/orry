@@ -1431,6 +1431,25 @@ async function respond({
   }
 
   if (action === "uncertain") {
+    // A greeting reaches this branch (addressed_smalltalk -> addressed_general -> uncertain) and
+    // used to fall into the silent case, so a ping got nothing. One short human line, here.
+    if (isGreetingOnly(trimmed)) {
+      const line = pickVariant(trimmed, GREETING_LINES);
+      await publishReply({
+        silencedBefore,
+        client,
+        channel,
+        threadTs,
+        placeholder: placeholder(),
+        text: reply.withReplySignature(line, prog),
+        program: prog,
+      });
+      context.addToThread(threadTs, "assistant", line, null, channel);
+      context.updateUserHistory(userId, trimmed, false);
+      db.recordMetric("fallback", Date.now() - startedAt, "greeting", programId);
+      trace.finish({ finalAction: "reply_chat", reason: "greeting" });
+      return true;
+    }
     if (result?.silent) {
       await reply.discardPlaceholder(client, channel, placeholder());
       db.recordMetric("silent", Date.now() - startedAt, "subjectless", programId);
