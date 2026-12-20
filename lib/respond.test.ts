@@ -810,7 +810,10 @@ test("addressed is passed to the gate so a direct ask escapes the scope", async 
       channel: "C-scope",
       threadTs: "t-addressed",
       userId: "U-addressed",
-      question: "orry how do i center a div",
+      // The message does not name the bot: a bot-name plus an off-topic ask is short-circuited by
+      // the bot_scope pre-check in engagement.classify before any classifier runs, so a message
+      // that names Orry cannot observe the flag this test is about.
+      question: "how do i center a div",
       mode: respond.HELP_ONLY,
       addressed: true,
     });
