@@ -917,6 +917,24 @@ async function respond({
     engagement: { engage: true, intent: "support_question" },
   });
   if (!early.proceed && early.reason !== "ambient_chatter" && early.reason !== "help_chatter") {
+    // A greeting addressed to Orry is the one message silence makes worse: it is a ping, and a
+    // dead-looking bot is what it is testing for. One short human line, decided here.
+    if (isAddressed && isGreetingOnly(trimmed)) {
+      const line = pickVariant(trimmed, GREETING_LINES);
+      await publishReply({
+        silencedBefore,
+        client,
+        channel,
+        threadTs,
+        placeholder: placeholder(),
+        text: reply.withReplySignature(line, prog),
+        program: prog,
+      });
+      context.addToThread(threadTs, "assistant", line, null, channel);
+      db.recordMetric("fallback", Date.now() - startedAt, "greeting", programId);
+      trace.finish({ finalAction: "reply_chat", reason: "greeting" });
+      return true;
+    }
     trace.finish({ finalAction: "silence", reason: early.reason });
     db.recordMetric("silent", 0, early.reason, programId);
     return false;
@@ -1243,6 +1261,18 @@ async function respond({
 
   if (result?.answer) {
     result.answer = reply.stripReasoning ? reply.stripReasoning(result.answer) : result.answer;
+    // A passage line can keep its speaker label ("A: He's popular, good-looking..."). That is a
+    // parse artefact, never an answer, and it must not survive on the direct-answer path that the
+    // clarity pass skips.
+    const sentences = String(result.answer).split(/(?<=[.!?])\s+/);
+    const unlabelled = sentences.filter(
+      (sentence: string) => !/^(?:A|Q|Orry|User|Assistant|Bot|Me|Them)\s*:\s*/i.test(sentence.trim()),
+    );
+    if (unlabelled.length !== sentences.length) {
+      log.info("answer", `speaker_label_stripped question="${trimmed}" from="${String(result.answer).slice(0, 120)}"`);
+      result.answer = unlabelled.join(" ");
+      if (!result.answer.trim()) result = { source: null, answer: "", unclear: true };
+    }
   }
 
   // Clarity pass: one fact once, no restating the ask, two sentences at most. A deterministic
