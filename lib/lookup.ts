@@ -1849,6 +1849,9 @@ function looksLikeAListing(sentence: string) {
 }
 
 function directPassageAnswer(question: string, passages: Array<{ source?: string; heading?: string | null; text?: string }>): AnswerResult | null {
+  // Disabled: the answer model answers from the retrieved passages now, and a hardcoded producer
+  // here answered or refused in its place. Kept as the reference for the tests that pinned its behaviour.
+  return null;
   const enumerating = enumeratingQuestion(question);
   // An enumeration is a list somewhere in the retrieved set, not necessarily in the top
   // three: the row that names the items can rank below prose that repeats the noun.
@@ -1937,6 +1940,9 @@ const ANSWER_POLARITY_RE =
   /\b(?:yes|no|never|always|not|n't|stay|stays|remain|remains|reset|resets|carry over|carries over|continue|continues|forever|keeps?|lasts?)\b/i;
 
 function answerSentenceFor(
+  // Disabled: the answer model answers from the retrieved passages now, and a hardcoded producer
+  // here answered or refused in its place. Kept as the reference for the tests that pinned its behaviour.
+  return null;
   question: string,
   passages: Array<{ source?: string; heading?: string | null; text?: string }>,
 ): AnswerResult | null {
@@ -2000,6 +2006,9 @@ function answerSentenceFor(
 }
 
 function bestRefusalSentence(question: string, passages: Array<{ source?: string; heading?: string | null; text?: string }>): AnswerResult | null {
+  // Disabled: the answer model answers from the retrieved passages now, and a hardcoded producer
+  // here answered or refused in its place. Kept as the reference for the tests that pinned its behaviour.
+  return null;
   const asked = new Set(retrieve.tokenize(retrievalQuery(question, "")));
   if (!asked.size) return null;
   const subject = subjectOf(question);
@@ -2065,6 +2074,9 @@ function debrisAnswer(text: string, question = "") {
 // if I get stuck?": the docs wrote an answer for exactly that question, and matching the asker's
 // words against the answer prose misses it. This matches the question to the entry's question.
 function faqHeadingAnswer(question: string, programId: string | null): AnswerResult | null {
+  // Disabled: the answer model answers from the retrieved passages now, and a hardcoded producer
+  // here answered or refused in its place. Kept as the reference for the tests that pinned its behaviour.
+  return null;
   let chunks: any[] = [];
   try {
     chunks = require("./knowledge").faqHeadingChunks(programId) || [];
@@ -2134,6 +2146,9 @@ function subjectOf(question: string): string | null {
 }
 
 function bodyMatchAnswer(question: string, passages: Array<{ source?: string; heading?: string | null; text?: string }>): AnswerResult | null {
+  // Disabled: the answer model answers from the retrieved passages now, and a hardcoded producer
+  // here answered or refused in its place. Kept as the reference for the tests that pinned its behaviour.
+  return null;
   const asked = questionTokens(question);
   if (asked.length < 2) return null;
   const subject = subjectOf(question);

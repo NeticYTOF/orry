@@ -92,6 +92,10 @@ Use HELP_NEEDED when the question is about ${name} itself, hardware/firmware dev
 
 Short factual questions about the program's terms and systems are still HELP_NEEDED, even without an explicit request for help (e.g. "what are the tracks?", "what are Bolts?", "what's a YSWS?").
 
+A question about when this programme starts, opens, closes or its deadline is HELP_NEEDED even though it is phrased as a plain "when is X" line: "when is loadout starting", "when does loadout open", "when is the deadline" are all about this programme.
+
+A question about another programme's own details is OFF_TOPIC: "which ysws gives a sponsor grant", "what does pixl pay", "when does shipship end", "how do i apply to another ysws". They ask about another programme, not this one.
+
 If the message is about building, shipping or the program's own systems but you cannot tell how to answer it, answer HELP_NEEDED. Answer OFF_TOPIC only when it is clearly about something else.`
     : "";
 
