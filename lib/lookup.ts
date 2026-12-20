@@ -2422,7 +2422,9 @@ async function answerOrChat(
       // written for the hardcoded passage tier and was throwing this answer away, which is why the
       // floor line went out on questions the docs answer.
       log.info("answer", `retry_answered question="${question}" source=${again.source || "NONE"}`);
-      return again;
+      // Carry the citations the normal path carries: isGroundedAnswer validates them, and without
+      // them a sourced model answer reads as ungrounded and the floor line ships instead.
+      return withPassageCitations(again, passages, prog);
     }
   }
 
