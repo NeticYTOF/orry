@@ -110,12 +110,11 @@ function planEngagement({ role, settings, addressed = false, addressedHow = "men
       }
       return { proceed: true, kind: "program", reason: "addressed_program" };
     }
-    if (settings.ambientProgramReplies === false) return { proceed: false, reason: "ambient_off" };
-    if (namedProgramQuestion(question)) return { proceed: true, kind: "program", reason: "ambient_named_program_question" };
-    if (e.error) return { proceed: false, reason: "classifier_error_silent" };
-    if (e.engage && PROGRAM_INTENTS.has(e.intent ?? ""))
-      return { proceed: true, kind: "program", reason: "ambient_program_question" };
-    return { proceed: false, reason: "ambient_chatter" };
+    // Ambient is silence, always. Nobody spoke to Orry, so there is nothing to answer, whatever the
+    // message is about and whatever the classifier thinks of it. The named-program-question and
+    // engaged-intent paths that used to sit here are what put full answers into channels where
+    // nobody asked.
+    return { proceed: false, reason: "ambient_silence" };
   }
 
   if (addressed) {
@@ -126,6 +125,8 @@ function planEngagement({ role, settings, addressed = false, addressedHow = "men
       return { proceed: true, kind: "general", support: false, reason: "addressed_general" };
     return { proceed: true, kind: "program", support: true, reason: "addressed_support" };
   }
+  // A help channel is where people ask without addressing anyone, so an ambient program question
+  // there still gets its answer; the silence rule is for channels where people talk to each other.
   if (namedProgramQuestion(question)) return { proceed: true, kind: "program", support: true, reason: "ambient_named_program_question" };
   if (e.error) return { proceed: false, reason: "classifier_error_silent" };
   if (e.engage && PROGRAM_INTENTS.has(e.intent ?? ""))
@@ -166,7 +167,7 @@ function finalAction({
   namesProgram = true,
 }: FinalActionOptions): FinalAction {
   if (grounded) return "reply";
-  if (noEscalate && !addressed) return "silence";
+  if (!addressed) return "silence_ambient";
 
   if (kind === "general" && hasAnswer && !unclear) return "reply_chat";
 
