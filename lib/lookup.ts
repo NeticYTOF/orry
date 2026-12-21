@@ -1204,6 +1204,12 @@ function retrievalQuery(question: string, contextPrompt = "", prog: ProgramLike 
   if (/\bspend\b[^?]{0,24}\bore\b|\bore\b[^?]{0,24}\bspend\b/i.test(q)) {
     q = `${q} buy gear prizes shop`;
   }
+  // "how do i submit my project" retrieved 51 passages and none of them from the page that answers
+  // it, because that page is headed "Submitting your ship" and never uses the words in the
+  // question. Ask the way the page is written.
+  if (/\bsubmit\w*|\bsubmission\w*|\bresubmit\w*|\bsend (?:it|my project|the project) in\b/i.test(q)) {
+    q = `${q} submitting your ship what to send with a ship reviewers`;
+  }
   // "we can work till we are 19 or 18?" asks the age rule in words the docs never use: the page
   // that answers it is headed "Who can join?" and says high-school students aged 13 to 18. Without
   // the words the page is written in, retrieval came back with a Hack Club testimonial that
