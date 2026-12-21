@@ -1070,6 +1070,7 @@ if (/\b(rivet|orry|the mole)\b/i.test(trimmed) && engagement.isIdentityQuestion(
     addressed: isAddressed,
     addressedHow,
     question: trimmed,
+    threadText: String(threadContext || ""),
     engagement: engaged,
   });
   if (!plan.proceed) {

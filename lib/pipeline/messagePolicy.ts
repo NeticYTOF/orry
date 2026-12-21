@@ -24,6 +24,9 @@ interface PlanOptions {
   role: ChannelRole;
   settings?: EngagementSettings | null;
   question?: string;
+  // The thread the message belongs to, when there is one: a follow-up can carry its subject
+  // there instead of in its own words.
+  threadText?: string;
   addressed?: boolean;
   addressedHow?: string;
   engagement?: EngagementResult | null;
@@ -58,6 +61,16 @@ function questionShaped(text: string) {
   return /^(?:what|whats|who|whos|when|whens|where|wheres|why|whys|how|hows|which|is|are|was|were|can|could|do|does|did|should|will|would|any)\b/i.test(
     t,
   );
+}
+
+// The nouns this program owns. A question only reaches the answer path when one of them is in the
+// words, because question shape alone is not a Loadout question: "why are we sleeping", "who else
+// is up" and "why is it so quiet" are all questions with no subject, and being posted in the
+// Loadout channel does not give them one.
+const PROGRAM_SUBJECT =
+  /\b(?:loadout|orry|ysws|hack\s*club|ores?|xp|toolbelts?|tracks?|levels?|lv\.?\s?\d+|prizes?|gear|shop|catalog|discounts?|ship(?:ping|ped|s)?|submissions?|submit(?:ting)?|projects?|hours?|reviews?|reviewers?|drafts?|deadlines?|eligib\w*|applications?|themes?|research\s+mode|bount(?:y|ies)|orgs?|organi[sz]ers?|jerry|fazin|netic|kernel|hardware|compute|systems)\b/i;
+function programSubject(text: string) {
+  return PROGRAM_SUBJECT.test(String(text || ""));
 }
 
 function namesAnotherProgramme(text: string) {
@@ -96,7 +109,15 @@ function namedProgramQuestion(text: string) {
   const t = String(text || "");
   return /\?/.test(t) && /\bloadout\b/i.test(t);
 }
-function planEngagement({ role, settings, addressed = false, addressedHow = "mention", engagement, question = "" }: PlanOptions) {
+function planEngagement({
+  role,
+  settings,
+  addressed = false,
+  addressedHow = "mention",
+  engagement,
+  question = "",
+  threadText = "",
+}: PlanOptions) {
   const e = engagement || {};
   if (role === "none") return { proceed: false, reason: "unclaimed_channel" };
 
@@ -139,7 +160,12 @@ function planEngagement({ role, settings, addressed = false, addressedHow = "men
     // The classifier is a provider call and it does go down. When it does, a question in the channel
     // still gets its retrieval attempt instead of silence: the shape test is the floor under the
     // classifier, and the answer path declines honestly when the docs have nothing.
-    if (e.error && questionShaped(question)) return { proceed: true, kind: "program", reason: "classifier_unavailable_shape" };
+    // The provider being down used to make question shape the whole test, and "why we sleeping??"
+    // was answered with the program's status. Shape is the floor, not the decision: the message,
+    // or the thread it belongs to, has to name something this program is about.
+    if (e.error && questionShaped(question) && (programSubject(question) || programSubject(threadText)))
+      return { proceed: true, kind: "program", reason: "classifier_unavailable_subject" };
+    if (e.error && questionShaped(question)) return { proceed: false, reason: "ambient_question_no_subject" };
     return { proceed: false, reason: "ambient_chatter" };
   }
 
