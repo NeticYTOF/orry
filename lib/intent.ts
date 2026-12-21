@@ -314,14 +314,17 @@ async function classifyIntent(
     returnContext = false,
   }: IntentOptions = {},
 ): Promise<string | ContextResult | null> {
-  if (!message || message.length < MIN_LENGTH) return null;
 
   // A mention is how someone talks to the bot, not part of what they said. Strip the token before
   // anything reads the text, so "@orry what are ores" is judged as "what are ores".
   const message = String(rawMessage || "")
     .replace(/<@[^>]+>/g, " ")
     .replace(/\s+/g, " ")
-    .trim();  const scoped = scopedFor(program, addressed);
+    .trim();  // The length check has to read the stripped text: it used to sit above the const, so every
+// classification threw "Cannot access 'message' before initialization" and the caller got a null
+// verdict, which dropped the whole channel onto the shape floor.
+  if (!message || message.length < MIN_LENGTH) return null;
+  const scoped = scopedFor(program, addressed);
   const recent = history || historyFor(userId, channel, message);
 
   try {
