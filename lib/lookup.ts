@@ -2277,7 +2277,12 @@ function namesProgram(text: string) {
 // matcher happened to catch: "what is loadout what is special about it explain tracks and
 // toolbelts" got the tracks line and nothing else. Split the asks, answer each in order, and
 // post them together.
-const ASK_STARTER_RE = /^(?:what|whats|who|when|where|why|how|which|can|could|do|does|did|is|are|will|would|should|explain|tell|list|show|give)$/i;
+// A question word opens a new ask anywhere; an auxiliary verb only opens one after a conjunction or
+// the end of a sentence. Without that split, "we can work till we are 19 or 18?" became two asks -
+// "we can work till we" and "are 19 or 18" - and the real question was never answered.
+const ASK_WORD_RE = /^(?:what|whats|who|whos|when|whens|where|wheres|why|whys|how|hows|which|explain|tell|list|show|give)$/i;
+const ASK_AUX_RE = /^(?:can|could|do|does|did|is|are|was|were|will|would|should|any)$/i;
+const ASK_CONNECTOR = new Set(["and", "also", "so", "then", "plus", "or", "but", "&"]);
 const FILLER_PART_RE = /^(?:and|so|also|but|ok|okay|tell me|tell us|please|thanks)$/i;
 function splitAsks(text: string): string[] {
   const raw = String(text || "").trim();
@@ -2285,9 +2290,14 @@ function splitAsks(text: string): string[] {
   const words = raw.split(/\s+/);
   const parts: string[] = [];
   let current: string[] = [];
-  for (const word of words) {
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i];
     const bare = word.replace(/[?!.,;:]+$/g, "");
-    if (ASK_STARTER_RE.test(bare) && current.length >= 3) {
+    const previousWord = i > 0 ? words[i - 1] : "";
+    const previous = previousWord.replace(/[?!.,;:]+$/g, "").toLowerCase();
+    const opensAsk =
+      ASK_WORD_RE.test(bare) || (ASK_AUX_RE.test(bare) && (ASK_CONNECTOR.has(previous) || /[?!]$/.test(previousWord)));
+    if (opensAsk && current.length >= 3) {
       parts.push(current.join(" "));
       current = [];
     }
