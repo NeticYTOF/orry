@@ -1371,7 +1371,13 @@ if (/\b(rivet|orry|the mole)\b/i.test(trimmed) && engagement.isIdentityQuestion(
     // Relevance is the decision model's call. These two used to let a hardcoded vocabulary test
     // decide that a real program question could not be answered, which is how "what is a ysws"
     // was refused before the model ever saw it.
-    topical: true,
+    // Topical means the words name something the program owns, in the message or the thread it
+    // belongs to - or the answer grounded, which is its own proof the question was ours. This was
+    // hardcoded true, so every topical guard downstream was decorative.
+    topical:
+      grounded ||
+      messagePolicy.programSubject(trimmed) ||
+      messagePolicy.programSubject(String(threadContext || "")),
     namesProgram: true,
     unclear: cannotTell,
     noEscalate: plan.noEscalate === true,

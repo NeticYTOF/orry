@@ -228,6 +228,11 @@ function finalAction({
   // silence / ambient is silence" pair is gone, because nobody aimed at the bot in the ambient
   // cases either and they still wanted the answer.
   if (kind !== "program" && role !== "dm") return "silence_ambient";
+  // An ambient message that names nothing the program owns is not the program's question, however
+  // the classifier read it: "is it overkill to make a torrent engine for a streaming service?" was
+  // called a support question because the classifier is scoped to this channel, and the channel is
+  // not a subject. Silence is the answer to a general question in a program channel.
+  if (!addressed && !topical) return "silence_ambient";
   if (!addressed) return "uncertain";
 
   if (kind === "general" && hasAnswer && !unclear) return "reply_chat";
@@ -259,4 +264,4 @@ function finalAction({
   return "silence";
 }
 
-export = { planEngagement, finalAction };
+export = { planEngagement, finalAction, programSubject };
