@@ -1204,6 +1204,17 @@ function retrievalQuery(question: string, contextPrompt = "", prog: ProgramLike 
   if (/\bspend\b[^?]{0,24}\bore\b|\bore\b[^?]{0,24}\bspend\b/i.test(q)) {
     q = `${q} buy gear prizes shop`;
   }
+  // "we can work till we are 19 or 18?" asks the age rule in words the docs never use: the page
+  // that answers it is headed "Who can join?" and says high-school students aged 13 to 18. Without
+  // the words the page is written in, retrieval came back with a Hack Club testimonial that
+  // happened to contain "(18)".
+  if (
+    /\b(?:how old|what age|age limit|too old|old enough|eligible|eligibility)\b/i.test(q) ||
+    /\btill\b[^?]{0,24}\b(?:1[0-9]|2[0-9])\b/i.test(q) ||
+    /\b1[0-9]\b\s*(?:or|and)\s*\b1[0-9]\b/i.test(q)
+  ) {
+    q = `${q} who can join age range 13 to 18 high school students`;
+  }
   // An acronym defined on one page and expanded on another: ask with the expansion so the page
   // that spells it out is retrieved too.
   const expansion = acronymExpansion(q);
