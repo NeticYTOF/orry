@@ -139,7 +139,12 @@ function planEngagement({
       // Someone typed at the bot on purpose. That is a reply whatever the content was, with one
       // exception: another programme's details are not this bot's business even when it is pinged.
       if (addressedHow === "mention" && !(e.intent === "unrelated_chatter" && namesAnotherProgramme(question))) {
-        if (CHAT_INTENTS.has(e.intent ?? "")) return { proceed: true, kind: "brief", reason: "mention_reply" };
+        // A mention that names something the program owns is a program question the classifier
+        // misread as chat, not a chat reply: "@orry what are toolbelts" got "no idea on that one,
+        // sorry - that is outside what i know" because the brief path answered before the docs
+        // were ever consulted.
+        if (CHAT_INTENTS.has(e.intent ?? "") && !programSubject(question))
+          return { proceed: true, kind: "brief", reason: "mention_reply" };
       }
       if (silent === "chatter" && aliveCheck(question)) return { proceed: true, kind: "general", reason: "addressed_alive_check" };
       if (silent) return { proceed: false, reason: silent === "chatter" ? `${addressedHow}_chatter` : silent };
