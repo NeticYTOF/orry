@@ -517,6 +517,8 @@ function hasResolvableSubject(text: string, program: unknown, threadContext?: st
     .some((l) => new RegExp(`\\b${termPattern(l)}\\b`).test(t));
 }
 
+const FRAGMENT_SUBJECT =
+  /\b(?:loadout|orry|ysws|hack\s*club|ores?|xp|toolbelts?|tracks?|levels?|lv\.?\s?\d+|prizes?|gear|shop|catalog|discounts?|ship(?:ping|ped|s)?|submissions?|submit(?:ting)?|projects?|hours?|reviews?|reviewers?|drafts?|deadlines?|eligib\w*|applications?|themes?|research\s+mode|bount(?:y|ies)|orgs?|organi[sz]ers?|jerry|fazin|netic|kernel|hardware|compute|systems)\b/i;
 async function classify(options: ClassifyOptions) {
   // Scope before classification: a message that names another configured
   // program is not this program's question, whatever vocabulary it borrows.
@@ -567,7 +569,17 @@ async function classify(options: ClassifyOptions) {
     .trim()
     .split(/\s+/)
     .filter(Boolean);
-  if (!decision.engage && !decision.error && words.length <= 6 && looksLikeQuestion(options.message) && topical()) {
+  // A rescued fragment has to name something the program owns. The loose topical test called "does
+  // anyone actually read this channel" ours because it is six words and a question, and it went out
+  // as a support ticket.
+  if (
+    !decision.engage &&
+    !decision.error &&
+    words.length <= 6 &&
+    looksLikeQuestion(options.message) &&
+    topical() &&
+    FRAGMENT_SUBJECT.test(String(options.message || ""))
+  ) {
     return { engage: true, intent: "support_question", error: null, source: "fragment_rescue" };
   }
   // "how does the toolbelt work?" is a question about the program, but the classifier
