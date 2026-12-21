@@ -145,6 +145,10 @@ function planEngagement({
         // were ever consulted.
         if (CHAT_INTENTS.has(e.intent ?? "") && !programSubject(question))
           return { proceed: true, kind: "brief", reason: "mention_reply" };
+        // A mention that does name the program goes down the program path. Left to fall through it
+        // was read as general chat and silenced: "@orry which ysws gives sponsor grant" got no reply
+        // at all, which is the one thing a mention must never get.
+        if (programSubject(question)) return { proceed: true, kind: "program", reason: "mention_program_question" };
       }
       if (silent === "chatter" && aliveCheck(question)) return { proceed: true, kind: "general", reason: "addressed_alive_check" };
       if (silent) return { proceed: false, reason: silent === "chatter" ? `${addressedHow}_chatter` : silent };
