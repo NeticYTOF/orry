@@ -1204,6 +1204,16 @@ function retrievalQuery(question: string, contextPrompt = "", prog: ProgramLike 
   if (/\bspend\b[^?]{0,24}\bore\b|\bore\b[^?]{0,24}\bspend\b/i.test(q)) {
     q = `${q} buy gear prizes shop`;
   }
+  // "can i do ads asw" asks whether a thing counts as a project, in words the docs never use: the
+  // answer is headed "What counts as a project?" and says "something technical you built yourself".
+  if (/\basw\b|\bas a (?:project|ship)\b|\bcounts? as\b|\bcan i (?:do|use|build|make)\b[^?]{0,30}\bas\b/i.test(q)) {
+    q = `${q} what counts as a project something technical you built yourself`;
+  }
+  // "how can i win" has no answer as asked, because nothing here is won: Ore is earned and spent on
+  // prizes. Ask the way the prizes pages are written.
+  if (/\bwin\b|\bwinning\b/i.test(q)) {
+    q = `${q} prizes ore approved hours shop earn`;
+  }
   // "how do i submit my project" retrieved 51 passages and none of them from the page that answers
   // it, because that page is headed "Submitting your ship" and never uses the words in the
   // question. Ask the way the page is written.
