@@ -10,6 +10,11 @@
     "supportActive": true,
     "sources": [
       {
+        "name": "Loadout team",
+        "type": "markdown",
+        "url": "file://loadout/corpus/09-people.md"
+      },
+      {
         "name": "Loadout site",
         "type": "url",
         "url": "https://loadout.dino.icu/"
