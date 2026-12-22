@@ -15,7 +15,7 @@ const ANSWERS: CanonicalAnswer[] = [
   {
     // "what is loadout?", "what's loadout?"
     // The model's answer led with the two Loadout nouns instead of what the program is.
-    ask: /\bwhat(?:'s|s| is) (?:the )?loadout\b|\bwhat is this program\b/i,
+    ask: /\bwhat(?:'s|s| is) (?:the )?loadout\b|\bwhat(?:'s|s| is) the (?:point|goal|aim) of (?:loadout|this|the program)\b|\bwhat is this program\b/i,
     answer:
       "Loadout is a Hack Club YSWS, a You Ship We Ship program for technical builders. You build in four tracks (Tools, Systems, Compute, Hardware), level each track up to LV.20, and earn permanent discounts on gear in that track.",
     doc: 'FAQ: "A technical builder YSWS, a Hack Club You Ship, We Ship program. You build in four tracks (Tools, Systems, Compute, Hardware), level each track up to LV.20, and earn permanent discounts on gear in that track."',
