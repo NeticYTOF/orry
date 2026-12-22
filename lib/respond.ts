@@ -621,9 +621,9 @@ function fallbackOpener(question: string) {
 const GREETING_ONLY =
   /^(?:hi|hey|hello|helo|hallo|yo|sup|hiya|heya|moin|gm|gn|good (?:morning|afternoon|evening)|thanks|thank you|ty|cheers|you good|u good|how are you|how's it going|whats up|what's up|wassup)[\s!.?,]*$/i;
 const GREETING_LINES = [
-  () => "Moin. I'm around if you need something about the program.",
-  () => "Hey. Ask me anything about the program and I'll dig.",
-  () => "Hallo. I'm here if you need something.",
+  () => "Moin. The mole is down the shaft - ask me about the program and I'll dig.",
+  () => "Glück auf. Ask me anything about the program and I'll dig it out.",
+  () => "Hallo. I'm in the tunnel if you need something - ask away.",
 ];
 
 function isGreetingOnly(question: string): boolean {
