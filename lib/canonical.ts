@@ -28,6 +28,22 @@ const ANSWERS: CanonicalAnswer[] = [
     source: "Loadout docs",
   },
   {
+    // "how much is shipping to india?", "do you deliver to my country?"
+    // 05-eligibility.md is explicit: delivery countries are not confirmed, do not state them as
+    // fact. The old answer invented "you can choose a delivery region" and a tax position.
+    ask: /\b(?:shipping|ship (?:it )?to|delivery|deliver(?:ed)? to|postage|customs)\b/i,
+    answer: "Prize delivery countries are not confirmed yet. When they are, the team will share them, so RSVP for updates.",
+    doc: 'Eligibility, Unconfirmed: "Prize delivery countries, participation numbers, sponsors, dates, funding, live shop stock, and final prices are not confirmed. Do not state any of these as fact. If a builder asks, say it is not confirmed yet and point them at the RSVP rather than inventing a number."',
+    source: "Loadout docs",
+  },
+  {
+    // "what happens if my project gets rejected?", "can i resubmit?"
+    ask: /\b(?:project (?:gets |got )?rejected|gets rejected|rejected|sent back|resubmit|ship it again)\b/i,
+    answer:
+      "The team sends it back with a short written reason, and you ship an updated version once it has new work and at least five new approved hours. Hours already paid do not earn again.",
+    doc: 'Review: "the team checks that the project fits and that the claimed work and hours can be verified, then accepts it or sends it back with a short written reason." Resubmitting: "You can ship an updated version once it has new work and at least five new approved hours. Hours already paid do not earn again."',
+    source: "Loadout docs",
+  },  {
     // "how do i submit a project?", "how do i ship it?"
     ask: /\bhow (?:do|can) i (?:submit|ship|hand in)\b|\bhow to (?:submit|ship)\b|\bwhere do i submit\b/i,
     answer:
