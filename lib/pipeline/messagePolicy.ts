@@ -63,7 +63,7 @@ function questionShaped(text: string) {
   ))
     return true;
   return (
-    /\b(?:how|what|where|when|why|who|which)\s+(?:do|does|did|is|are|was|were|can|could|should|would|will)\b/i.test(t) ||
+    /\b(?:how|what|where|when|why|who|which)\s+(?:do|does|did|can|could|should|would|will)\s+(?:i|we|you|they)\b/i.test(t) ||
     /\b(?:can|could|should|do|does|did|is|are|will|would)\s+(?:i|we|you)\b/i.test(t)
   );
 }
