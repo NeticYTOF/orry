@@ -90,7 +90,7 @@ A general Hack Club question (the club itself, its Slack, Hackatime in general, 
 
 Use HELP_NEEDED when the question is about ${name} itself, hardware/firmware development, testing, simulation, PCB design, code, tooling, or when general program or shop questions are asked inside the ${name} channel (e.g. "where are the docs?", "how do i test my firmware if i don't have hardware yet?", "how do i go to the shop?", "how do i submit?", "when is the deadline?", "where is the site?", "what are the rules?").
 
-Short factual questions about the program's terms and systems are still HELP_NEEDED, even without an explicit request for help (e.g. "what are the tracks?", "what are Bolts?", "what's a YSWS?").
+Short factual questions about the program's terms and systems are still HELP_NEEDED, even without an explicit request for help (e.g. "what are the tracks?", "what is Ore?", "what's a YSWS?").
 
 Nobody has to address the bot for a question to count: a question about this programme in the channel is HELP_NEEDED whether or not it mentions the bot by name, and whether or not it is aimed at anyone.
 

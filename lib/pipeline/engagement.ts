@@ -530,7 +530,7 @@ async function classify(options: ClassifyOptions) {
   // The bot's own name is not a program question. An identity question ("who are you") is
   // answered further down; anything else about the bot is not in the docs and stays quiet.
   if (namesTheBot(options.message) && !isIdentityQuestion(options.message)) {
-    // "Orry, what is the difference between Bolts and Track XP?" is a program question with the
+    // "Orry, what is the difference between Ore and Track XP?" is a program question with the
     // bot's name in front of it. Only a message whose subject is the bot itself is out of scope.
     const withoutName = String(options.message)
       .toLowerCase()

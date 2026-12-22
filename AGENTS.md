@@ -136,14 +136,14 @@ Full verification before any commit: `typecheck` + `format:check` + `test`
 
 ## Loadout canon (the bot's ground truth)
 
-The `jeremy341/loadout` repo is canonical. Currency is **Bolts** (global,
-spendable); Track XP is separate, non-spendable, permanent. Four tracks:
-**Tools, Systems, Compute, Hardware** — 15 lifetime levels each.
-**Research Mode is a modifier, not a track.** Requisitions at
-LV.3/6/9/12/15. Custom Order tiers FIELD LV.4, POWER LV.8, ROOT LV.12,
-BARE METAL LV.15. AI cap 40%. Quality: Originality / Technical Depth /
-Execution / Documentation. Jerry leads; Fazin/Wind and Netic co-organize;
-**Netic built Orry**. Program repo `jeremy341/loadout`, bot repo
+The `jeremy341/loadout` repo is canonical. Currency is **Ore** (global,
+spendable, 10 per approved hour, no multiplier); Track XP is separate,
+non-spendable, permanent. Four tracks: **Tools, Systems, Compute,
+Hardware** — 20 lifetime levels each, one track per project. **Research Mode
+is a modifier, not a track.** Field Requisitions at LV.5/8/11/15/18/20.
+Custom Orders are not open and have no tiers. No AI percentage limit. Ages
+13–18. Review: Originality / Technical Depth / Execution / Documentation.
+Jerry leads; Fazin/Wind, Netic and Kernel co-organize; **Netic built Orry**. Program repo `jeremy341/loadout`, bot repo
 `NeticYTOF/orry`. Write `Loadout`, `Hack Club`, `YSWS` — never
 `LOADOUT`/`Cores`/`yswe`/`YSWSes`. An earlier 5-track/Cores draft is
 superseded; `lib/loadoutProgram.test.ts` fails the build if it returns.

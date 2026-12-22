@@ -193,7 +193,7 @@ const NUMBER_WORDS: Record<string, number> = {
   twenty: 20,
 };
 const NUMBER_WORD_ALTERNATION = Object.keys(NUMBER_WORDS).join("|");
-const NUMERIC_UNIT = "(?:percent|px|pixels?|hours?|hrs?|days?|weeks?|months?|dollars?|points?|bolts?|xp)";
+const NUMERIC_UNIT = "(?:percent|px|pixels?|hours?|hrs?|days?|weeks?|months?|dollars?|points?|ore|bolts?|xp)";
 const NUMERIC_CLAIM_RE = new RegExp(
   [
     "\\$\\s?\\d+(?:,\\d{3})*(?:\\.\\d+)?",
@@ -394,7 +394,7 @@ function canonicalFaqQuestion(question: string, prog: ProgramLike | string | nul
     return `What is ${programName}?`;
   }
   if (programName?.toLowerCase() === "loadout") {
-    if (/\b(?:bolts?\s*(?:vs\.?|versus|and)|track\s*xp\s*(?:vs\.?|versus|and))\b/i.test(normalized)) {
+    if (/\b(?:(?:ore|bolts?)\s*(?:vs\.?|versus|and)|track\s*xp\s*(?:vs\.?|versus|and))\b/i.test(normalized)) {
       return "What currency do I earn?";
     }
     // "Is research mode a track?" is not "how many tracks are there?". The docs answer it
@@ -411,7 +411,7 @@ function canonicalFaqQuestion(question: string, prog: ProgramLike | string | nul
       /\b(?:criteria|judg(?:e|ed|ing)|scor(?:e|ed|ing)|grading)\b/i.test(normalized) &&
       /\bproject\b/i.test(normalized)
     ) {
-      return "How do projects earn Bolts?";
+      return "How is my project reviewed?";
     }
     if (
       /\b(?:lead|org|organiz|co-organiz|co-organis)\w*\b/i.test(normalized) &&

@@ -19,21 +19,21 @@
   "evidenceBudget": 24000,
   "status": "sandbox",
   "pinnedRules": [
-    "Bolts are Loadout's global spendable currency. Never call them Cores, XP, or points.",
-    "CLARIFY: \\bpoints?\\b | \\bbolts?\\b|\\btrack\\s*xp\\b | Do you mean Bolts (spendable currency) or Track XP (permanent progress)?",
-    "There are four tracks: Tools, Systems, Compute, Hardware. Research Mode is a modifier, not a fifth track.",
-    "Each track has 15 lifetime levels and caps at LV.15.",
-    "Requisitions are earned at LV.3, LV.6, LV.9, LV.12 and LV.15, are one-use, and never bypass a Custom Order level gate.",
-    "Custom Order tiers are FIELD LV.4, POWER LV.8, ROOT LV.12, BARE METAL LV.15.",
-    "Track XP is non-spendable and permanent; spending Bolts never lowers a Builder Profile.",
-    "Dates, eligibility, inventory, prices, sponsors, and participation numbers are unconfirmed. Never state them as fact.",
+    "Ore is Loadout's global spendable currency (Bolts was an old draft name). Never call it Cores, XP, or points. Every approved hour earns 10 Ore, with no multiplier.",
+    "CLARIFY: \\bpoints?\\b | \\bore\\b|\\bbolts?\\b|\\btrack\\s*xp\\b|\\bera\\b | Do you mean Ore (spendable currency) or Track XP (permanent progress)?",
+    "There are four tracks: Tools, Systems, Compute, Hardware. Research Mode is a modifier, not a fifth track. A project has exactly one track.",
+    "Each track has 20 lifetime levels and caps at LV.20.",
+    "Field Requisitions are earned at LV.5, LV.8, LV.11, LV.15, LV.18 and LV.20, are one-use, give an extra 10% off an item worth at least 400 Ore, and never bypass a level requirement.",
+    "Custom Orders are planned for after the first run and are not open. Their level tiers have not been set.",
+    "Track XP is non-spendable and permanent; spending Ore never lowers a level.",
+    "Dates, funding, inventory, final prices, sponsors, and participation numbers are unconfirmed. Never state them as fact.",
     "In-person (IRL) events, their dates, venue, tickets, and the Eventim route are not verified yet (see 'Not verified yet'). When asked, say it is not verified right now and that Jerry and the team are working on it, in Orry's voice. Never guess the details.",
-    "Write the program name as 'Loadout', never 'LOADOUT'. Write 'Hack Club' and 'YSWS' - never 'hack club', 'yswe', or 'YSWSes'. Loadout was built by Netic, Wind, and Jerry, who are also the org behind it. If asked who built it, who the makers are, or who runs it, that is the answer.",
-    "Jerry is the lead org of Loadout. Fazin / Wind is developer and co-organizer. Netic is developer and co-organizer and built Orry for Loadout.",
+    "Write the program name as 'Loadout', never 'LOADOUT'. Write 'Hack Club' and 'YSWS' - never 'hack club', 'yswe', or 'YSWSes'. Loadout was built by Jerry, Fazin / Wind, Netic, and Kernel, who are also the org behind it. If asked who built it, who the makers are, or who runs it, that is the answer.",
+    "Jerry is the lead org of Loadout. Fazin / Wind is researcher and co-organizer. Netic is developer and co-organizer and built Orry for Loadout. Kernel is co-organizer and community lead.",
     "The Loadout program repo is https://github.com/jeremy341/loadout and Orry's own repo is https://github.com/NeticYTOF/orry. Quote them when asked for links."
   ],
   "links": {
-    "website": "https://loadout-jerry-team1.vercel.app/",
+    "website": "https://loadout.dino.icu/",
     "rsvp": "https://rsvp.soon.it/loadout",
     "slack": "#loadout"
   },
@@ -49,7 +49,7 @@
       "url": "file://loadout/corpus/02-tracks.md"
     },
     {
-      "name": "Loadout — Bolts and rewards",
+      "name": "Loadout — Ore and rewards",
       "type": "markdown",
       "url": "file://loadout/corpus/03-economy.md"
     },

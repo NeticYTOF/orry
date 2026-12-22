@@ -1,11 +1,9 @@
 # Community Eras
 
-Loadout advances when builders do. An Era is a shared technical theme for the program. Approved projects add Era Points toward a community target. These non-spendable points are separate from your Track XP and Bolts. Optional objectives suggest things to build, but following one is not required for project review.
+A Community Era is a shared technical theme. Approved work adds Era Points to a community total: one approved hour adds one point. You cannot spend Era Points, and they are separate from your Track XP and Ore. Following the theme is not required for project review.
 
-Era Points are shared progress, not currency. The sequence is illustrative, not a promised launch order: STEAM, ELECTRIFICATION, COMPUTING, NETWORKS, ACCELERATION.
+Each Era has a points target. When the community reaches it, the Era is ready to advance, and the owner moves to the next Era when they choose. There is no minimum number of days, and nothing advances on a timer. Points do not carry into the next Era. Era themes and targets have not been published.
 
-Optional objectives can cross tracks: Measure, Control, Automate, Optimize. For example, builders might measure a system, control a device, automate a workflow, or optimize a runtime. These are examples, not a live objective list. A project can still be reviewed when it does not match an Era objective.
+A 10% Ore bonus for Era projects is planned and is not paid yet.
 
-An Era must last at least 14 days and reach its community target before it can change. The first check is the second scheduled weekly reset after the Era begins; if it has not reached its target, it continues until a later weekly check. An Era change does not reset your Track XP, Bolts, accepted projects, or Digital Loadout.
-
-A Season is a period for competitive rankings; a Community Era is a shared technical theme. Rankings may reset with a Season, but your personal progress and projects stay with you when an Era changes. Track XP and levels persist through Era changes and competitive Seasons.
+An Era change does not reset your Ore, Track XP, levels, accepted projects, or Digital Loadout.

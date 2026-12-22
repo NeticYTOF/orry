@@ -258,8 +258,9 @@ const POLICY_ACTION_RES =
   /\b(?:exceptions?|overrides?|overriding|waive|waives|waived|waiver|bypass|bypasses|bypassing)\b/i;
 // Phrases that are a policy request on their own.
 const POLICY_PHRASE_RES = /\b(?:make\s+(?:an?\s+)?exceptions?|manual(?:ly)?\s+(?:override|review|check))\b/i;
-// The person's own account, shop, bolts or ticket, with a verb asking someone to act on it.
-const ACCOUNT_PERSON_RES = /\b(?:my\s+(?:accounts?|shop|bolts?|tickets?)|(?:log|sign)[ -]?in\s+to\s+my\s+account)\b/i;
+// The person's own account, shop, Ore or ticket, with a verb asking someone to act on it.
+const ACCOUNT_PERSON_RES =
+  /\b(?:my\s+(?:accounts?|shop|ore|bolts?|tickets?)|(?:log|sign)[ -]?in\s+to\s+my\s+account)\b/i;
 // Verbs that ask someone else to act on the account. "check" is left out: checking
 // a balance or a read-only view is self-service. It only counts with a problem word.
 const ACCOUNT_ACTION_RES =

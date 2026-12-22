@@ -1,30 +1,15 @@
 # Timeline and how to get involved
 
-The timeline will definitely change. Treat it as direction, not as dates.
-
-- **Now** — feedback and the website.
-- **Next** — RSVP and a small test.
-- **After** — sponsors and a pilot season.
-- **Later** — full launch.
+No start date has been confirmed. Dates will be shared when they are.
 
 ## Where to find people
 
-- Slack: `#loadout`
-- Website: loadout-jerry-team1.vercel.app
+- Slack: `#loadout`, and `#loadout-help` for questions
+- Website: loadout.dino.icu
 - RSVP: rsvp.soon.it/loadout
 
-RSVP registers interest. It does not enroll you or accept you into the program.
+RSVP registers interest. It does not enroll you or accept you into the program; you still register when the program opens.
 
 ## Who is building Loadout
 
-Loadout is made by Netic, Wind, and Jerry, and they are also the org behind it.
-
-## Feedback the maintainers are asking for
-
-- Are the tracks good?
-- Would you actually care about levelling your Builder Profile?
-- What would you really save Bolts for?
-- Should levels unlock different rewards?
-- What feels too similar to another YSWS?
-
-Post ideas in `#loadout`.
+Loadout is made by Jerry, Fazin / Wind, Netic, and Kernel, and they are also the org behind it.

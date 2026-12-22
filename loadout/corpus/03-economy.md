@@ -1,39 +1,41 @@
-# Bolts and rewards
+# Ore and rewards
 
-**Bolts are global. Tracks shape access and price.**
+**Ore is global. Tracks shape access and price.**
 
-## Bolts
+## Ore
 
-Bolts are the global spendable currency. They do not belong to any one track, they are not reduced when you spend them, and they are earned mainly by building. A suggested early scale is +25 Bolts for a new builder and +50 Bolts for a verified referral, with referral milestones building on top of that.
+Ore is the global spendable currency. It does not belong to any one track, and you earn it from accepted ships.
+
+Every approved hour earns **10 Ore**. The rate is fixed: there is no multiplier and no score. Ten approved hours earn 100 Ore. Approved time is rounded to the nearest tenth of an hour. Ore stays pending until the ship's second check confirms it.
 
 ## Track XP
 
-Track XP cannot be spent, stays in its field forever, and is what determines level, pricing advantage, unlocks, and Requisition milestones. The separation matters: spending currency never makes your Builder Profile weaker, and working across tracks never needs a second currency.
+Track XP cannot be spent and stays in its track. Buying something spends Ore, but never takes away Track XP or levels.
 
-## How a project is rewarded
+## How a project is reviewed
 
-Reviewed work contributes to both track XP and global Bolts. The quality review considers **Originality, Technical Depth, Execution, and Documentation** — these are the four dimensions Loadout retains, and the quality assessment feeds the planned Bolt multiplier.
+The team checks that the project fits and that the claimed work and hours can be verified, then accepts it or sends it back with a short written reason. The review looks at **Originality, Technical Depth, Execution, and Documentation**. They explain the decision; they do not set a score, a multiplier, or a payout tier.
 
-External traction is rewarded through the **Signal Bonus**: projects that pick up real users, contributors, downloads, or adoption outside Loadout count for something.
+You can ship an updated version once it has new work and at least five new approved hours. Hours already paid do not earn again.
 
 ## Field pricing
 
-Depth in a track gives better pricing on that field. Most rewards stay available across tracks, but cross-track buying can cost more — an SSD is Systems and Compute, a Raspberry Pi is Hardware and Systems. Permanent field discounts stay **modest** and are capped per item, so a deep specialist is meaningfully cheaper on their own field without runaway discounts on expensive gear.
+Your level in an item's related track gives a permanent discount: up to 15% at LV.15 and 20% at LV.20. The steps between those points are still being set. If an item relates to two tracks, the better discount applies; two track discounts never add together.
 
 ## How Requisitions save
 
-Requisitions are rare, one-use progression items that let a specialist push beyond the normal expensive-item savings cap. They are earned at fixed level milestones:
+A Field Requisition is a one-use ticket that takes an extra 10% off the base price of one matching item worth at least 400 Ore. Each track gives one at these levels:
 
 ```text
-LV.3   -> Requisition I
-LV.6   -> Requisition I
-LV.9   -> Requisition II
-LV.12  -> Requisition II
-LV.15  -> Master Requisition
+LV.5, LV.8, LV.11, LV.15, LV.18, LV.20
 ```
 
-A matching Field Requisition raises the savings cap for one eligible order, letting more of the discount you earned count; you still pay the remaining price in Bolts. Example: your Compute level earns a discount on a GPU, and a Compute Requisition lets more of that discount apply. Requisition II and Master have higher savings limits than Requisition I. Use at most one on an order, and the item must meet its minimum value. Savings caps and minimum item values have not been set for launch. **A Requisition never bypasses a Custom Order level gate, and it cannot remove a level requirement for specialist prizes.**
+Use at most one per order. A Field Requisition plus your level discount saves at most 30%. General Requisitions, which would raise the cap to 40%, are not issued yet. **A Requisition never bypasses a level requirement on an item.** If an order is cancelled, the Requisition comes back to you.
 
 ## AI rules
 
-AI can help, but it should not build the project for you. The cap is **40% AI-generated implementation**. Ask a maintainer if you are unsure how a specific project sits against that line rather than guessing.
+AI help is allowed. There is no AI percentage limit at the moment. Say what it helped with and what you did with the output, and be able to explain what you ship. Using AI alone does not disqualify a project.
+
+## Cheating
+
+Fake or padded hours, copied work presented as your own, and invented evidence are fraud and can lead to a ban. A ban freezes your Ore; it does not take it away.

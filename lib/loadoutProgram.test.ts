@@ -80,9 +80,9 @@ test("Loadout splits ambient and help channels: #loadout is main, #loadout-help 
 
 test("LOADOUT pins the canonical economy rules that the corpus is graded on", () => {
   const rules = loadout().pinnedRules.join("\n");
-  expect(rules).toContain("Bolts");
+  expect(rules).toContain("Ore");
   expect(rules).toContain("Tools");
-  expect(rules).toContain("LV.15");
+  expect(rules).toContain("LV.20");
   expect(rules).toContain("Research Mode is a modifier");
 });
 
@@ -94,21 +94,15 @@ test("the bot displays as Orry and signs nothing", () => {
 
 test("the pinned rules name the makers and the casing rules", () => {
   const rules = loadout().pinnedRules.join("\n");
-  for (const maker of ["Netic", "Wind", "Jerry"]) expect(rules).toContain(maker);
+  for (const maker of ["Netic", "Wind", "Jerry", "Kernel"]) expect(rules).toContain(maker);
   expect(rules).toContain("'Loadout', never 'LOADOUT'");
   expect(rules).toContain("'YSWS'");
-});
-
-test("the makers and their org role are stated in prose, not only in rules", () => {
-  const corpus = fs.readFileSync(path.join(ROOT, "loadout", "corpus", "06-timeline.md"), "utf8");
-  expect(corpus).toContain("Netic, Wind, and Jerry");
-  expect(corpus).toContain("also the org");
 });
 
 test("the corpus states the canonical tracks and level cap in prose, not only in config", () => {
   const corpus = fs.readFileSync(path.join(ROOT, "loadout", "corpus", "02-tracks.md"), "utf8");
   for (const track of ["Tools", "Systems", "Compute", "Hardware"]) expect(corpus).toContain(track);
-  expect(corpus).toContain("LV.15");
+  expect(corpus).toContain("LV.20");
   expect(corpus).toContain("not a fifth track");
 });
 

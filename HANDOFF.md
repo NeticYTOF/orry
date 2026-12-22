@@ -53,12 +53,12 @@ update the display name to Orry the ore Maulwürf.
 ## Loadout canon (bot's ground truth)
 
 `jeremy341/loadout` is canonical — `loadout/corpus/*.md` (10 files) is
-transcribed from it and the live site, in corpus voice. **Bolts** (global)
-vs Track XP (per-track, permanent). Four tracks **Tools/Systems/Compute/
-Hardware**, LV.15 cap, Research Mode is a modifier. Requisitions
-LV.3/6/9/12/15. Custom tiers FIELD/POWER/ROOT/BARE METAL. AI cap 40%.
-Quality: Originality/Technical Depth/Execution/Documentation. **Jerry leads;
-Fazin/Wind and Netic co-organize; Netic built Orry.**
+transcribed from it and the live site, in corpus voice. **Ore** (global,
+10 per approved hour) vs Track XP (per-track, permanent). Four tracks
+**Tools/Systems/Compute/Hardware**, LV.20 cap, Research Mode is a modifier.
+Field Requisitions LV.5/8/11/15/18/20. Custom Orders not open. No AI limit.
+Ages 13–18. Review: Originality/Technical Depth/Execution/Documentation.
+**Jerry leads; Fazin/Wind, Netic and Kernel co-organize; Netic built Orry.**
 Program repo `jeremy341/loadout`, bot repo `NeticYTOF/orry`.
 Casing: `Loadout`, `Hack Club`, `YSWS` — never `LOADOUT`/`Cores`/`yswe`.
 `lib/loadoutProgram.test.ts` fails the build on drift.

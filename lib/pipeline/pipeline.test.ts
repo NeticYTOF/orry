@@ -347,14 +347,14 @@ test("a clarification is asked once when the requester cannot choose", async () 
   expect(postedText()).not.toContain("I couldn't verify that");
 });
 
-test("Loadout points ambiguity names Bolts and Track XP", async () => {
+test("Loadout points ambiguity names Ore and Track XP", async () => {
   // Same CLARIFY rule as loadout/program.json pinnedRules.
   configure({
     acme: {
       id: "loadout",
       name: "Loadout",
       pinnedRules: [
-        "CLARIFY: \\bpoints?\\b | \\bbolts?\\b|\\btrack\\s*xp\\b | Do you mean Bolts (spendable currency) or Track XP (permanent progress)?",
+        "CLARIFY: \\bpoints?\\b | \\bore\\b|\\bbolts?\\b|\\btrack\\s*xp\\b | Do you mean Ore (spendable currency) or Track XP (permanent progress)?",
       ],
     },
   });
@@ -365,7 +365,7 @@ test("Loadout points ambiguity names Bolts and Track XP", async () => {
   stub(lookup, "answerOrChat", async () => ({ answer: "", source: null, unclear: true }));
 
   expect(await send({ channel: "C_ACME_MAIN", text: "how many points do I need?", userId: "U_REQUESTER" })).toBe(true);
-  expect(postedText()).toContain("Bolts (spendable currency) or Track XP (permanent progress)");
+  expect(postedText()).toContain("Ore (spendable currency) or Track XP (permanent progress)");
 });
 
 test("a clarification survives reseeding the thread from Slack", async () => {

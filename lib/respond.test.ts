@@ -2821,7 +2821,7 @@ test("a pinned CLARIFY rule asks in a main channel, and is skipped when the mess
   const programs = require("./programs");
   const saved = process.env.ORRY_PROGRAMS_JSON ?? process.env.RIVET_PROGRAMS_JSON;
   const rule =
-    "CLARIFY: \\bpoints?\\b | \\bbolts?\\b|\\btrack\\s*xp\\b | Do you mean Bolts (spendable currency) or Track XP (permanent progress)?";
+    "CLARIFY: \\bpoints?\\b | \\bore\\b|\\bbolts?\\b|\\btrack\\s*xp\\b | Do you mean Ore (spendable currency) or Track XP (permanent progress)?";
   process.env.ORRY_PROGRAMS_JSON = JSON.stringify([
     { id: "clarify-main", name: "clarify-main", channels: ["C-clarify-main"], pinnedRules: [rule] },
   ]);
@@ -2841,7 +2841,7 @@ test("a pinned CLARIFY rule asks in a main channel, and is skipped when the mess
       mode: respond.HELP_ONLY,
     });
     const said = asked.posts.map((post: SlackPost) => String(post.text || "")).join(" ");
-    assert.match(said, /Quick clarification: Do you mean Bolts \(spendable currency\) or Track XP/);
+    assert.match(said, /Quick clarification: Do you mean Ore \(spendable currency\) or Track XP/);
 
     const named = richClient();
     await respond.respond({
