@@ -1321,7 +1321,7 @@ async function lookupAnswer(
             channel,
             allowWebSearch,
             isPing,
-            skipCache,
+            skipCache: true,
             previousQuestion,
             answerMode,
           });
@@ -2466,7 +2466,15 @@ function splitAsks(text: string): string[] {
   const kept = parts
     .map((part) => part.replace(/[?!.,;:]+$/g, "").trim())
     .filter((part) => part.split(/\s+/).length >= 2 && !FILLER_PART_RE.test(part));
-  return kept.length >= 2 ? kept.slice(0, 4) : [raw];
+  const asks = kept.length >= 2 ? kept.slice(0, 4) : [raw];
+  if (asks.length < 2) return [raw];
+  // Splitting only fires when the whole message asks, and every part asks on its own. A banter
+  // sentence that happened to contain an ask word used to be cut into fragments and each fragment
+  // was answered as its own question ("ahh so there are organizers for each ysws ..." became three
+  // parts, one of which was cached and answered as if someone had asked it).
+  const askShaped = (value: string) => /\?/.test(value) || ASK_WORD_RE.test(value.split(/\s+/).slice(0, 3).join(" "));
+  if (!askShaped(raw) || !asks.every(askShaped)) return [raw];
+  return asks;
 }
 let splittingAsks = false;
 async function answerOrChat(
@@ -2498,7 +2506,7 @@ async function answerOrChat(
             channel,
             allowWebSearch,
             isPing,
-            skipCache,
+            skipCache: true,
             previousQuestion,
             answerMode,
           });

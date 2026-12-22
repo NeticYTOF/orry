@@ -158,7 +158,13 @@ function planEngagement({
           return { proceed: true, kind: "brief", reason: "mention_not_a_question" };
         if (programSubject(question)) return { proceed: true, kind: "program", reason: "mention_program_question" };
       }
-      if (silent === "chatter" && aliveCheck(question)) return { proceed: true, kind: "general", reason: "addressed_alive_check" };
+      // A thread reply that names something the program owns is a program question even when the
+      // classifier read the whole thread as banter: inside a bot-banter thread "who is Jerry" got
+      // "no idea on that one, sorry" twice and the organizer answer the third time, because the
+      // program-subject rescue above only ran for top-level mentions. The message names the
+      // program and asks; that is the program path, whatever the thread was about.
+      if (addressedHow !== "mention" && programSubject(question) && questionShaped(question))
+        return { proceed: true, kind: "program", reason: "thread_program_question" };      if (silent === "chatter" && aliveCheck(question)) return { proceed: true, kind: "general", reason: "addressed_alive_check" };
       if (silent) return { proceed: false, reason: silent === "chatter" ? `${addressedHow}_chatter` : silent };
       if (CHAT_INTENTS.has(e.intent ?? "") && settings.generalMentionChat === false) {
         // General chat off stops the model's chat answer, not the reply to someone who spoke to
