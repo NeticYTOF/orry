@@ -219,7 +219,10 @@ function chunkSection(name: string, rawText: string): Chunk[] {
   // (three or more short blocks) are kept whole; two prose paragraphs still split, which
   // is what keeps a software paragraph and a hardware paragraph apart.
   const innerHeadings = (normalized.match(/^#{1,6}\s+\S/gm) || []).length;
-  const blocks = normalized.split(/\n\s*\n/).map((block) => block.trim()).filter(Boolean);
+  const blocks = normalized
+    .split(/\n\s*\n/)
+    .map((block) => block.trim())
+    .filter(Boolean);
   const bodyBlocks = blocks.filter((block) => !block.startsWith("#"));
   const listShaped = bodyBlocks.length >= 3 && bodyBlocks.filter((block) => block.length <= 140).length >= 3;
   if (listShaped && normalized.length <= MAX_CHUNK && innerHeadings <= 1) {

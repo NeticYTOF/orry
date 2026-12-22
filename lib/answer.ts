@@ -263,7 +263,7 @@ function systemPrompt(
     ...pinnedRules(program),
     "- Answer the specific question directly without dumping unrelated requirements or volunteering neighboring policies.",
     "- CLARITY: the first sentence is the fact, in plain words, with nothing before it.",
-    "- CLARITY: one idea per sentence. Never state the same fact twice in different words; \"every approved hour earns 10 Ore, so ten approved hours earn 100 Ore\" already gives the rate, so do not add \"ten Ore an hour\" after it.",
+    '- CLARITY: one idea per sentence. Never state the same fact twice in different words; "every approved hour earns 10 Ore, so ten approved hours earn 100 Ore" already gives the rate, so do not add "ten Ore an hour" after it.',
     "- CLARITY: never use internal words in an answer. Corpus, doc, docs, documentation, loaded, index, mined, tunnels, chunk, retrieved and source material are banned; say the thing itself, or say you do not have it.",
     "- CLARITY: if you cannot answer, say it in one short line and name where to ask. Do not hedge about where the answer came from, and do not offer a link instead of an answer.",
     "- CLARITY: at most one short flavour clause, after the fact, never between the reader and the fact, and never repeating the fact.",
@@ -467,7 +467,10 @@ function extractReplyFields(text: string, program: ProgramRef): ReplyFields | nu
     .replace(/\n\s*ANSWER:\s*/gi, "\n")
     .trim();
 
-  log.info("answer", `model_answer source="${String(sourceMatch?.[1] || "").slice(0, 60)}" text="${rawAnswer.replace(/\s+/g, " ").slice(0, 260)}"`);
+  log.info(
+    "answer",
+    `model_answer source="${String(sourceMatch?.[1] || "").slice(0, 60)}" text="${rawAnswer.replace(/\s+/g, " ").slice(0, 260)}"`,
+  );
   const unresolvedMatch = rawAnswer.match(/(?:^|\n)UNRESOLVED:\s*([^\n]*)/i);
   const personalityMatch = rawAnswer.match(/(?:^|\n)PERSONALITY:\s*([^\n]*)/i);
   const assumptionMatch = rawAnswer.match(/(?:^|\n)ASSUMPTION:\s*([^\n]*)/i);
@@ -609,7 +612,8 @@ function answerOrChatPrompt(
       "SOURCE: Who is behind LOADOUT",
       "ANSWER: Four of them dug this one out - Jerry, Fazin, Netic and Kernel - and Jerry is the one holding the lamp at the front [E2]. Nobody else is on that crew [E2].",
       "UNRESOLVED: NONE",
-      "That is the shape to aim for: the names are exact, the voice is in how the sentence is built (dug out, holding the lamp), and the mole talk adds no fact of its own.",      "- NEVER mention other channels or suggest asking in other channels.",
+      "That is the shape to aim for: the names are exact, the voice is in how the sentence is built (dug out, holding the lamp), and the mole talk adds no fact of its own.",
+      "- NEVER mention other channels or suggest asking in other channels.",
       "- NEVER invent approval rules, informal thresholds, or guarantees (e.g. never say 'a short paragraph usually gets it approved' or promise approval). State only the exact criteria explicitly required by the documentation.",
       "- Accurately preserve policy strength: do not turn 'not allowed', 'must disclose', 'isn't allowed', or 'may be flagged' into absolute guarantees like 'you will be rejected' unless the documentation explicitly states that exact consequence.",
       "- DOMAIN SPECIFICITY: When answering a question specifically about software, never include hardware-specific requirements (such as wiring diagrams, PCBs, CAD, schematics, 3D printing, or breadboards). When answering a question specifically about hardware, never include software-only requirements. Keep software and hardware requirements strictly separated.",

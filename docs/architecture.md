@@ -164,7 +164,7 @@ Two suites, deliberately different runners.
   (`run-tests.mjs --wizard`) is the isolation workaround and passes.
 - **CI** (`.github/workflows/test.yml`) runs only Core: `bun install --frozen-lockfile` →
   `typecheck` → `format:check` → `test`. Wizard typecheck and the wizard suite never run in CI.
-- **Outside both suites** — `scripts/smoke-test.js` (live post-deploy check via Railway
+- **Outside both suites** — `scripts/smoke-test.cjs` (live post-deploy check via Railway
   GraphQL + `slack.com/api/auth.test`), `scripts/test-diff.mjs`, `scripts/jev-eval-harness.js`.
 
 ## Sharp edges worth knowing

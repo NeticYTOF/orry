@@ -47,7 +47,7 @@ function isIdentityQuestion(text: string) {
 
 // Words that carry no subject, so a heading cannot be said to name a question on them alone.
 const STOPWORDS = new Set(
-  ("a an the is are was were be been being do does did doing have has had having i me my we our you your u ur it its this that these those of in on at to for with about as by from what whats which who whom whose when where why how can could should would will shall may might must and or but if then than so not no yes just also btw hey hi hello ok okay please pls there here they them he she his her get got going go want wanna need know tell show give us").split(
+  "a an the is are was were be been being do does did doing have has had having i me my we our you your u ur it its this that these those of in on at to for with about as by from what whats which who whom whose when where why how can could should would will shall may might must and or but if then than so not no yes just also btw hey hi hello ok okay please pls there here they them he she his her get got going go want wanna need know tell show give us".split(
     " ",
   ),
 );
@@ -635,7 +635,13 @@ async function classify(options: ClassifyOptions) {
   }
   // "i think i cheated by accident" is not smalltalk and it does not need to name a term:
   // a statement about the program's own process is about the program.
-  if (!decision.engage && !decision.error && decision.intent === "addressed_smalltalk" && options.addressed && trouble) {
+  if (
+    !decision.engage &&
+    !decision.error &&
+    decision.intent === "addressed_smalltalk" &&
+    options.addressed &&
+    trouble
+  ) {
     return { engage: true, intent: "support_question", error: null, source: "trouble_statement" };
   }
   // "can you send the ore to my paypal?" was labelled human_conversation and dropped. A
@@ -696,18 +702,17 @@ async function classify(options: ClassifyOptions) {
       // score is what kept this case silent. So the heading has to name the question:
       // every content word of the question appears in it. Banter names no heading, so the
       // term list keeps its say on anything the docs do not answer.
-      const contentWords = (text: string) =>
-        [
-          ...new Set(
-            String(text || "")
-              .toLowerCase()
-              .replace(/https?:\/\/\S+/g, " ")
-              .replace(/<@[^>]+>/g, " ")
-              .replace(/[^a-z0-9\s']/g, " ")
-              .split(/\s+/)
-              .filter((word) => word.length > 1 && !STOPWORDS.has(word) && !PROGRAM_ALIASES.has(word)),
-          ),
-        ];
+      const contentWords = (text: string) => [
+        ...new Set(
+          String(text || "")
+            .toLowerCase()
+            .replace(/https?:\/\/\S+/g, " ")
+            .replace(/<@[^>]+>/g, " ")
+            .replace(/[^a-z0-9\s']/g, " ")
+            .split(/\s+/)
+            .filter((word) => word.length > 1 && !STOPWORDS.has(word) && !PROGRAM_ALIASES.has(word)),
+        ),
+      ];
       const asked = contentWords(options.message);
       const headingNames = (heading: string) => {
         const words = new Set(contentWords(heading));

@@ -28,7 +28,6 @@ interface AnswerResult {
   passageCitations?: string[];
   citationEvidence?: Array<{ id: string; programId: string; source: string; text: string }>;
   uncertaintyReply?: string;
-  suggestedSource?: { name: string; url?: string | null } | null;
   assumption?: string;
 }
 interface UserContext {
@@ -242,26 +241,6 @@ function hasDisallowedChannelMention(text: string, program: ProgramLike | null) 
     if (!allowed || match[1].toUpperCase() !== String(allowed).toUpperCase()) return true;
   }
   return /(?:^|\s)#[a-z][-a-z0-9_]*/i.test(text);
-}
-
-// Wording is never a reason to reject a cited answer: only the marker replies, a missing or
-// unverifiable citation, and channel mentions are checked here.
-// #loadout is mostly banter, and a bot that answers a joke with "I can't confirm that" is the
-// thing everyone mutes. A deny-list, not an allow-list: these patterns only ever silence, so a
-// miss costs a refusal on banter rather than silence on a real question - the failure mode the
-// allow-list had, where a docs heading that named no program noun went unanswered.
-const CLEARLY_NOT_PROGRAM: RegExp[] = [
-  /\b(?:weather|forecast|temperature|raining)\b/i,
-  /\b(?:joke|meme|funny|roast)\b/i,
-  /\b(?:president|prime minister|capital of|population of|who won|election)\b/i,
-  /\b(?:write|code|debug|fix|build)\b[^?.!]{0,40}\b(?:python|javascript|typescript|java|c\+\+|rust|script|program|homework)\b/i,
-  /\b(?:homework|essay|translate|poem|song lyrics|recipe)\b/i,
-  /\b(?:stock price|bitcoin|crypto|score|match last night)\b/i,
-  /^\s*(?:lol|lmao|gm|gn|thanks|ty|hi|hello|hey)\b[\s!.?]*$/i,
-];
-function clearlyNotProgram(text: string) {
-  const t = String(text || "");
-  return CLEARLY_NOT_PROGRAM.some((pattern) => pattern.test(t));
 }
 
 function isGroundedAnswer(result: AnswerResult | null, program: ProgramLike | null = null) {
@@ -503,7 +482,10 @@ async function handleLookupFailure({
   silencedBefore = null,
 }: LookupFailureArgs) {
   if (mayChat) {
-    await reply.finalize(client, channel, threadTs, placeholder(), SHORT_LINES.error, { program: prog, silencedBefore });
+    await reply.finalize(client, channel, threadTs, placeholder(), SHORT_LINES.error, {
+      program: prog,
+      silencedBefore,
+    });
     context.addToThread(threadTs, "assistant", SHORT_LINES.error, null, channel);
     db.recordMetric("error", Date.now() - startedAt, "chat_error_fallback", programId);
     return true;
@@ -589,31 +571,10 @@ function questionTopic(question: unknown): string | null {
   return text;
 }
 
-// The topic is read back in Orry's line, so it must stay short and must not name the program or its docs.
-function fallbackTopic(question: string) {
-  const topic = questionTopic(question);
-  return topic && topic.length <= 80 && !/\b(?:docs?|documentation|loadout)\b/i.test(topic) ? topic : null;
-}
-
-// A refusal is one short line plus where to ask. No hedge about where the answer came from, no
-// doc link, no persona clause: "from the tunnels I've searched" and "the closest loaded doc" are
-// the bot talking about itself instead of telling the person what to do next.
-// No topic echo: repeating the asker's own words back inside the sentence read like a filled-in
-// template ("I don't have wait can orgs ship to their own ysws's in what I can answer"). One line,
-// then where to ask, added once by uncertaintyText.
-const FALLBACK_WITH_TOPIC: Array<(topic: string) => string> = [() => "I don't have that one."];
-const FALLBACK_NO_TOPIC = ["I don't have that one."];
-
 // Picks one of the stock lines from the question itself, so the same question always gets the same line.
 function pickVariant(seed: string, count: number) {
   const hash = [...seed].reduce((hashSoFar, ch) => (hashSoFar * 31 + (ch.codePointAt(0) ?? 0)) % 1000003, 0);
   return hash % count;
-}
-
-function fallbackOpener(question: string) {
-  const topic = fallbackTopic(question);
-  if (topic) return FALLBACK_WITH_TOPIC[pickVariant(question, FALLBACK_WITH_TOPIC.length)](topic);
-  return FALLBACK_NO_TOPIC[pickVariant(question, FALLBACK_NO_TOPIC.length)];
 }
 
 // A greeting with nothing else in it. Matched whole, so "hey can i use ai in my project?" is a
@@ -624,6 +585,12 @@ const GREETING_LINES = [
   () => "Moin. The mole is down the shaft - ask me about the program and I'll dig.",
   () => "Glück auf. Ask me anything about the program and I'll dig it out.",
   () => "Hallo. I'm in the tunnel if you need something - ask away.",
+];
+
+const CHAT_FLOOR_LINES = [
+  "haha, i'm here. ask me anything about loadout and i'll dig it out.",
+  "still here, still digging. what do you need?",
+  "i'm around. say the word and i'll start digging.",
 ];
 
 function isGreetingOnly(question: string): boolean {
@@ -663,24 +630,11 @@ function uncertaintyText(
     ? modelLine
     : isGreetingOnly(question)
       ? GREETING_LINES[pickVariant(question, GREETING_LINES.length)]()
-    : personalLore
-      ? "I don't know that part of my story, and I won't invent it."
-      : general
-        ? "I don't know that one well enough to give you a solid answer."
-        : "I don't have that one.";
-  const source = personalLore ? null : result?.suggestedSource;
-  const sourceName = source?.name
-    ?.replace(/[<>|\r\n]/g, " ")
-    .trim()
-    .slice(0, 80);
-  let sourceUrl: string | null = null;
-  try {
-    const parsed = source?.url ? new URL(source.url) : null;
-    if (parsed && (parsed.protocol === "http:" || parsed.protocol === "https:")) sourceUrl = parsed.href;
-  } catch (_error: unknown) {
-    sourceUrl = null;
-  }
-  const sourceRef = sourceName ? (sourceUrl ? `<${sourceUrl}|${sourceName}>` : sourceName) : null;
+      : personalLore
+        ? "I don't know that part of my story, and I won't invent it."
+        : general
+          ? "I don't know that one well enough to give you a solid answer."
+          : "I don't have that one.";
   // A refusal is one short line plus where to ask. The doc link was the bot offering a page
   // instead of an answer, in its own vocabulary ("closest loaded doc").
   // The where-to-ask line is added only when the bot is writing the line itself. When the model
@@ -785,17 +739,101 @@ async function handleActiveIncident({
   return { handled: true, incidentId: matched.id };
 }
 
-
 // Clarity is enforced after generation, not asked for in the prompt. The prompt asking for one
 // fact once did not stop the ore-rate answer from stating the rate three times in three shapes.
 const CLARITY_STOP = new Set([
-  "the", "a", "an", "and", "or", "but", "for", "of", "to", "in", "on", "at", "by", "with", "from",
-  "about", "into", "over", "after", "before", "is", "are", "was", "were", "be", "been", "being",
-  "do", "does", "did", "can", "could", "will", "would", "should", "may", "might", "must", "have",
-  "has", "had", "it", "its", "this", "that", "these", "those", "you", "your", "yours", "we", "our",
-  "they", "their", "them", "he", "she", "his", "her", "i", "me", "my", "us", "so", "then", "than",
-  "not", "no", "yes", "if", "as", "there", "here", "also", "just", "only", "very", "all", "any",
-  "some", "each", "every", "per", "up", "out", "off", "one", "two", "same", "still", "even", "well",
+  "the",
+  "a",
+  "an",
+  "and",
+  "or",
+  "but",
+  "for",
+  "of",
+  "to",
+  "in",
+  "on",
+  "at",
+  "by",
+  "with",
+  "from",
+  "about",
+  "into",
+  "over",
+  "after",
+  "before",
+  "is",
+  "are",
+  "was",
+  "were",
+  "be",
+  "been",
+  "being",
+  "do",
+  "does",
+  "did",
+  "can",
+  "could",
+  "will",
+  "would",
+  "should",
+  "may",
+  "might",
+  "must",
+  "have",
+  "has",
+  "had",
+  "it",
+  "its",
+  "this",
+  "that",
+  "these",
+  "those",
+  "you",
+  "your",
+  "yours",
+  "we",
+  "our",
+  "they",
+  "their",
+  "them",
+  "he",
+  "she",
+  "his",
+  "her",
+  "i",
+  "me",
+  "my",
+  "us",
+  "so",
+  "then",
+  "than",
+  "not",
+  "no",
+  "yes",
+  "if",
+  "as",
+  "there",
+  "here",
+  "also",
+  "just",
+  "only",
+  "very",
+  "all",
+  "any",
+  "some",
+  "each",
+  "every",
+  "per",
+  "up",
+  "out",
+  "off",
+  "one",
+  "two",
+  "same",
+  "still",
+  "even",
+  "well",
 ]);
 
 function clarityWords(text: string): Set<string> {
@@ -904,9 +942,21 @@ async function respond({
     messageTs: messageTs || null,
   });
 
-  // A greeting addressed to Orry is answered here, before any branch can silence it: it is a ping,
-  // and a dead-looking bot is exactly what it is testing for. One short human line, every path.
-  if (isAddressed && isGreetingOnly(trimmed)) {
+  const early = messagePolicy.planEngagement({
+    role,
+    settings,
+    addressed: isAddressed,
+    addressedHow,
+    question: trimmed,
+    programId,
+    // A placeholder question: this pass only checks the channel gates.
+    engagement: { engage: true, intent: "support_question" },
+  });
+
+  // A greeting addressed to Orry is a ping, and a dead-looking bot is exactly what it is testing
+  // for, so it gets one short human line. A paused or switched-off channel still stays silent. An
+  // unclaimed channel does not: a direct mention is consent to reply there.
+  if (isAddressed && isGreetingOnly(trimmed) && (early.proceed || early.reason === "unclaimed_channel")) {
     const line = GREETING_LINES[pickVariant(trimmed, GREETING_LINES.length)]();
     await publishReply({
       client,
@@ -937,34 +987,7 @@ async function respond({
     return activeIncident.handled;
   }
 
-  const early = messagePolicy.planEngagement({
-    role,
-    settings,
-    addressed: isAddressed,
-    addressedHow,
-    question: trimmed,
-    // A placeholder question: this pass only checks the channel gates.
-    engagement: { engage: true, intent: "support_question" },
-  });
   if (!early.proceed && early.reason !== "ambient_chatter" && early.reason !== "help_chatter") {
-    // A greeting addressed to Orry is the one message silence makes worse: it is a ping, and a
-    // dead-looking bot is what it is testing for. One short human line, decided here.
-    if (isAddressed && isGreetingOnly(trimmed)) {
-      const line = GREETING_LINES[pickVariant(trimmed, GREETING_LINES.length)]();
-      await publishReply({
-        silencedBefore,
-        client,
-        channel,
-        threadTs,
-        placeholder: placeholder(),
-        text: reply.withReplySignature(line, prog),
-        program: prog,
-      });
-      context.addToThread(threadTs, "assistant", line, null, channel);
-      db.recordMetric("fallback", Date.now() - startedAt, "greeting", programId);
-      trace.finish({ finalAction: "reply_chat", reason: "greeting" });
-      return true;
-    }
     trace.finish({ finalAction: "silence", reason: early.reason });
     db.recordMetric("silent", 0, early.reason, programId);
     return false;
@@ -1026,12 +1049,12 @@ async function respond({
 
   const REFERENTIAL_QUERY = /^(?:\^+|above|see above|this|what about (?:this|that)|answer this|look above)\s*$/i;
   let effectiveQuestion = pendingQuestion ? `${pendingQuestion}\nClarification: ${trimmed}` : trimmed;
-// "who build rivet?" is "who made you?" with the bot's own repo name in it, and asking the model
-// the literal question got "the metal fastener or the Rivet dev tool?". Normalising the ask is
-// what makes the identity answer fire, rather than teaching the model a name it keeps forgetting.
-if (/\b(rivet|orry|the mole)\b/i.test(trimmed) && engagement.isIdentityQuestion(trimmed)) {
-  effectiveQuestion = "who made you?";
-}
+  // "who build rivet?" is "who made you?" with the bot's own repo name in it, and asking the model
+  // the literal question got "the metal fastener or the Rivet dev tool?". Normalising the ask is
+  // what makes the identity answer fire, rather than teaching the model a name it keeps forgetting.
+  if (/\b(rivet|orry|the mole)\b/i.test(trimmed) && engagement.isIdentityQuestion(trimmed)) {
+    effectiveQuestion = "who made you?";
+  }
   if (REFERENTIAL_QUERY.test(trimmed) && threadTs) {
     const messages = context.getThreadMessages(threadTs);
     for (let i = messages.length - 1; i >= 0; i -= 1) {
@@ -1081,8 +1104,11 @@ if (/\b(rivet|orry|the mole)\b/i.test(trimmed) && engagement.isIdentityQuestion(
     settings,
     addressed: isAddressed,
     addressedHow,
-    question: trimmed,
+    // A reply to Orry's own clarifying question ("Track XP") is only a question together with
+    // the one it clarifies.
+    question: pendingQuestion ? effectiveQuestion : trimmed,
     threadText: String(threadContext || ""),
+    programId,
     engagement: engaged,
   });
   if (!plan.proceed) {
@@ -1231,8 +1257,6 @@ if (/\b(rivet|orry|the mole)\b/i.test(trimmed) && engagement.isIdentityQuestion(
         streamer.write(clean);
       }
     : null;
-
-
 
   let result: AnswerResult | null = null;
   const answerStartedAt = Date.now();
@@ -1386,11 +1410,9 @@ if (/\b(rivet|orry|the mole)\b/i.test(trimmed) && engagement.isIdentityQuestion(
     // hardcoded true, so every topical guard downstream was decorative.
     topical:
       grounded ||
-      messagePolicy.programSubject(trimmed) ||
+      (isAddressed ? messagePolicy.inScope(trimmed, programId) : messagePolicy.programSubject(trimmed)) ||
       messagePolicy.programSubject(String(threadContext || "")),
-    namesProgram: true,
     unclear: cannotTell,
-    noEscalate: plan.noEscalate === true,
     requireGrounded: Boolean(requireGrounded),
   });
 
@@ -1438,7 +1460,10 @@ if (/\b(rivet|orry|the mole)\b/i.test(trimmed) && engagement.isIdentityQuestion(
     // The passage markers ([E1], [E16]) are how the model points at what it used, and the grounding
     // check needs them to exist. They are not for people: strip them from the text that goes to Slack
     // here, after the check has run, so an answer reads as an answer.
-    const shown = String(result.answer || "").replace(/\s*\[E\d+\]/g, "").replace(/[ \t]{2,}/g, " ").trim();
+    const shown = String(result.answer || "")
+      .replace(/\s*\[E\d+\]/g, "")
+      .replace(/[ \t]{2,}/g, " ")
+      .trim();
     const text = reply.withReplySignature(`${assumptionLine(result)}${shown}`, prog);
     await publishReply({
       silencedBefore,
@@ -1467,15 +1492,8 @@ if (/\b(rivet|orry|the mole)\b/i.test(trimmed) && engagement.isIdentityQuestion(
 
   if (action === "reply_chat") {
     if (threadTs) db.recordAnsweredThread({ question: trimmed, channel, threadTs });
-    // A greeting gets one short human line even when the chat path produces nothing: silence on
-    // "helo?" reads as a dead bot, which is the one thing a ping is testing for.
-    const chatText =
-      (isGreetingOnly(trimmed) ? pickVariant(trimmed, GREETING_LINES) : result.answer) ||
-      pickVariant(trimmed, [
-        "haha, i'm here. ask me anything about loadout and i'll dig it out.",
-        "still here, still digging. what do you need?",
-        "i'm around. say the word and i'll start digging.",
-      ]);
+    // Someone who spoke to Orry gets a line even when the chat model produces nothing.
+    const chatText = result.answer || CHAT_FLOOR_LINES[pickVariant(trimmed, CHAT_FLOOR_LINES.length)];
     await publishReply({
       silencedBefore,
       client,

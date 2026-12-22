@@ -591,7 +591,8 @@ test("internalProgramSync 409s a conflicting help channel and saves nothing", ()
 });
 
 test("testQuestionExpectedAction reuses the pipeline policy", () => {
-  const f = (args: TestQuestionArgs) => api.testQuestionExpectedAction(args).expectedAction;
+  const f = (args: Omit<TestQuestionArgs, "question">) =>
+    api.testQuestionExpectedAction({ question: "when is the deadline?", ...args }).expectedAction;
   const program = { id: "p", helpChannel: "CH", channels: ["CH"] };
   const help = {
     enabled: true,
@@ -616,7 +617,7 @@ test("testQuestionExpectedAction reuses the pipeline policy", () => {
     f({ program, role: "help", settings: { ...help, aiReplies: false }, engagement: engaged, grounded: true }),
     "silence",
   );
-  assert.equal(f({ program, role: "help", settings: help, engagement: engaged, grounded: false }), "silence");
+  assert.equal(f({ program, role: "help", settings: help, engagement: engaged, grounded: false }), "uncertain");
   assert.equal(
     f({
       program: { ...program, ticketsEnabled: false },
@@ -625,7 +626,7 @@ test("testQuestionExpectedAction reuses the pipeline policy", () => {
       engagement: engaged,
       grounded: false,
     }),
-    "silence",
+    "uncertain",
   );
   assert.equal(f({ program, role: "help", settings: help, engagement: chatter, grounded: false }), "silence");
   assert.equal(
@@ -648,9 +649,7 @@ test("testQuestionExpectedAction reuses the pipeline policy", () => {
     }),
     "silence",
   );
-  // An unaddressed ungrounded program question in main gets a quiet reaction by default,
-  // which the API reports as silence because no reply is posted.
-  assert.equal(f({ program, role: "main", settings: main, engagement: engaged, grounded: false }), "silence");
+  assert.equal(f({ program, role: "main", settings: main, engagement: engaged, grounded: false }), "uncertain");
   assert.equal(
     f({ program, role: "main", settings: main, addressed: true, engagement: engaged, grounded: false }),
     "uncertain",

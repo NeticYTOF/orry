@@ -44,7 +44,6 @@ function normalizeBaseUrl(url: string | undefined, fallback: string) {
 }
 
 const KEY_COOLDOWN_MS = 60 * 1000;
-const coolingUntil = new Map();
 
 function scanPool(keys: string[], coolingUntil: Map<string, number>, state: KeyPoolState) {
   // One pool lap
@@ -131,16 +130,6 @@ function feedbackReactionsFrom(raw: string | undefined): string[] {
     .split(",")
     .map((r) => r.replace(/:/g, "").trim())
     .filter(Boolean);
-}
-
-// What an unaddressed, ungrounded program question gets in a busy main channel.
-const AMBIENT_UNCERTAIN_REPLY_MODES = ["silent", "reply"];
-
-function ambientUncertainReplyFrom(raw: string | undefined): string {
-  const value = (raw ?? "").trim().toLowerCase();
-  // "react" was the old default; Orry adds no reactions, so it now means quiet.
-  if (value === "react") return "silent";
-  return AMBIENT_UNCERTAIN_REPLY_MODES.includes(value) ? value : "silent";
 }
 
 const faqChannels = parseChannels(process.env.SLACK_FAQ_CHANNELS);
@@ -396,10 +385,6 @@ const config = {
           .trim() || null,
 
   feedbackReactions: feedbackReactionsFrom(process.env.ORRY_FEEDBACK_REACTIONS ?? process.env.RIVET_FEEDBACK_REACTIONS),
-
-  ambientUncertainReply: ambientUncertainReplyFrom(
-    process.env.ORRY_AMBIENT_UNCERTAIN_REPLY ?? process.env.RIVET_AMBIENT_UNCERTAIN_REPLY,
-  ),
 
   jev: jevConfig(),
   vey: veyConfig(),

@@ -196,12 +196,6 @@ test("strict grounded answers ask for a voiced uncertainty line and accept 'what
   assert.match(prompt, /ANSWER: UNCLEAR\nUNCERTAINTY: one short sentence in Orry's voice/);
   assert.match(prompt, /Judge questions by meaning, never by wording/);
   assert.match(prompt, /'what YSWS are we'/);
-  assert.match(
-    prompt,
-    /UNRESOLVED: NONE, or the question parts[^\n]*\nPERSONALITY: one short line of Orry's character/,
-  );
-  assert.match(prompt, /one PERSONALITY line after UNRESOLVED/);
-  assert.match(prompt, /never a standalone greeting/);
   assert.match(prompt, /Interpret before you match/);
   assert.match(prompt, /Do not ask the person to rephrase/);
 });

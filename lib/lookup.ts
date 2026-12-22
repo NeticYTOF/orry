@@ -36,7 +36,6 @@ interface AnswerResult {
   passageCitations?: unknown[];
   groundedAnswer?: string;
   uncertaintyReply?: string;
-  suggestedSource?: { name: string; url?: string | null } | null;
 }
 interface AnswerOptions {
   onText?: ((text: string) => void) | null;
@@ -73,37 +72,6 @@ function programSources(record: ProgramLike | string | null | undefined): Source
     (typeof record === "string" ? (programs.get(record) as ProgramLike) : record) || null;
   const shared = resolved && resolved.sharedSources === false ? [] : programs.shared().sources || [];
   return [...(resolved?.sources || []), ...shared];
-}
-
-function likelySource(passages: Array<{ source: string; kind?: string }>, prog: ProgramLike | string | null) {
-  for (const passage of passages) {
-    if (passage.kind !== "source") continue;
-    const source = programSources(prog).find(
-      (candidate) => candidate.name?.toLowerCase() === passage.source.toLowerCase() && !candidate.hidden,
-    );
-    if (!source?.name) continue;
-    const possibleUrl = source.siteUrl || knowledge.getSourceUrl(source.name);
-    let url: string | null = null;
-    try {
-      const parsed = possibleUrl ? new URL(possibleUrl) : null;
-      if (parsed && (parsed.protocol === "http:" || parsed.protocol === "https:")) url = parsed.href;
-    } catch (_error: unknown) {
-      url = null;
-    }
-    return { name: source.name, url };
-  }
-  return null;
-}
-
-function suggestedSourceForQuestion(
-  question: string,
-  prog: ProgramLike | string | null = null,
-  query: string | null = null,
-) {
-  // Reuse the query the answer already retrieved with. Recomputing it here dropped the previous
-  // question and ran a second retrieval for the same answer.
-  const { passages } = knowledge.getEvidenceContext(query || retrievalQuery(question, "", prog), idOf(prog));
-  return likelySource(passages, prog);
 }
 
 function cacheHit(question: string, contextPrompt: string, programId: string | null = null, skipCache = false) {
@@ -318,9 +286,14 @@ async function stableExpansions(question: string, prog: ProgramLike | string | n
   const key = `${EXPANSION_CACHE_VERSION}:${normalizeForExpansion(question)}`;
   if (!key) return answer.expandSearchQueries(question, prog, channel);
   try {
-    db.handle().exec("CREATE TABLE IF NOT EXISTS expansion_cache (norm_key TEXT PRIMARY KEY, queries TEXT NOT NULL, created_at INTEGER NOT NULL)");
+    db.handle().exec(
+      "CREATE TABLE IF NOT EXISTS expansion_cache (norm_key TEXT PRIMARY KEY, queries TEXT NOT NULL, created_at INTEGER NOT NULL)",
+    );
     // Only entries from this version: a cached query list outlives the retrieval code that made it.
-    const rows = db.handle().query("SELECT norm_key, queries FROM expansion_cache WHERE norm_key LIKE ?").all(`${EXPANSION_CACHE_VERSION}:%`) as Array<{ norm_key: string; queries: string }>;
+    const rows = db
+      .handle()
+      .query("SELECT norm_key, queries FROM expansion_cache WHERE norm_key LIKE ?")
+      .all(`${EXPANSION_CACHE_VERSION}:%`) as Array<{ norm_key: string; queries: string }>;
     const exact = rows.find((row) => row.norm_key === key);
     const near = exact || rows.find((row) => editDistance(row.norm_key, key) <= 2);
     if (near) {
@@ -328,7 +301,9 @@ async function stableExpansions(question: string, prog: ProgramLike | string | n
       return JSON.parse(near.queries) as string[];
     }
     const fresh = await answer.expandSearchQueries(question, prog, channel);
-    db.handle().query("INSERT OR REPLACE INTO expansion_cache (norm_key, queries, created_at) VALUES (?, ?, ?)").run(key, JSON.stringify(fresh), Date.now());
+    db.handle()
+      .query("INSERT OR REPLACE INTO expansion_cache (norm_key, queries, created_at) VALUES (?, ?, ?)")
+      .run(key, JSON.stringify(fresh), Date.now());
     log.info("answer", `expansion_cache write key="${key}"`);
     return fresh;
   } catch (error) {
@@ -370,7 +345,10 @@ async function evidenceForQuestion(
     if (extra.length) {
       initial.passages = [...initial.passages, ...extra];
       initial.context = initial.passages
-        .map((passage: any) => `### ${passage.source} [${passage.id}]${passage.heading ? ` — ${passage.heading}` : ""}\n${passage.text}`)
+        .map(
+          (passage: any) =>
+            `### ${passage.source} [${passage.id}]${passage.heading ? ` — ${passage.heading}` : ""}\n${passage.text}`,
+        )
         .join("\n\n");
     }
   }
@@ -380,7 +358,8 @@ async function evidenceForQuestion(
   // passage set on every run and everything downstream inherited that. The expansion is now
   // computed once per normalised question and reused, in its own table, with no expiry.
   const queries = await stableExpansions(question, prog, channel);
-  const plain = () => knowledge.getEvidenceContext(query, programId, { semanticFallback: true, matchQuestion: question });
+  const plain = () =>
+    knowledge.getEvidenceContext(query, programId, { semanticFallback: true, matchQuestion: question });
   if (!queries.length) return plain();
   const expanded = knowledge.getEvidenceContext(query, programId, {
     semanticFallback: true,
@@ -461,80 +440,6 @@ function isFaqAlias(question: string, prog: ProgramLike | string | null) {
     .toLowerCase();
   return canonicalFaqQuestion(question, prog).toLowerCase() !== cleaned;
 }
-
-// The docs FAQ is a list of questions with one-line answers under them. A question that matches a
-// FAQ heading is answered from that heading's body verbatim: no model, no sentence chooser, no
-// hedge check. That is the only way a one-line docs answer can come back identical every time, and
-// it is the path that should have fired for "is research mode a track?" and never did.
-function faqHeadingAnswer(
-  question: string,
-  passages: Array<{ source?: string; heading?: string | null; text?: string }>,
-  programId: string | null = null,
-) {
-  // The retrieved passages plus every question-shaped heading in the corpus. Retrieval is
-  // written by a model and returns a different set on different runs, which is why the same
-  // question answered from the FAQ tier in a probe and missed it in the battery.
-  const candidates = [...passages];
-  try {
-    for (const chunk of require("../knowledge").faqHeadingChunks(programId)) candidates.push(chunk);
-  } catch (error: unknown) {
-    log.debug("answer", `faq heading index unavailable: ${error instanceof Error ? error.message : String(error)}`);
-  }
-  const normalize = (text: string) =>
-    (retrieve.tokenize(String(text || "").toLowerCase()) as string[]).filter(
-      (token: string) => token.length > 1 && !QUESTION_STOPWORDS.has(token),
-    );
-  const asked = normalize(question);
-  if (asked.length < 2) return null;
-  // A money question never takes this path: the docs answer those by not answering them.
-  if (/\b(?:usd|dollars?|money|cash|paypal|paid|pay|currency|exchange rate)\b/i.test(question)) return null;
-  let best: { answer: string; source: string | null; score: number } | null = null;
-  for (const passage of candidates) {
-    const heading = String(passage.heading || "")
-      .replace(/\((?:https?:\/\/|\/)[^)]*\)/g, " ")
-      .replace(/\s+/g, " ")
-      .trim();
-    if (!heading) continue;
-    // Only a heading that is itself a question answers a question. "Ore to spend" matched
-    // "what can i spend ore on?" on words alone and answered with the earning rate from the
-    // section under it, which is a different question.
-    if (!/\?$/.test(heading) && !/^(?:is|are|do|does|can|could|should|will|would|what|how|when|where|who|why|which)\b/i.test(heading))
-      continue;
-    const headingTokens = normalize(heading);
-    if (headingTokens.length < 2) continue;
-    const hits = asked.filter((token: string) =>
-      headingTokens.some((h: string) => h === token || tokensOverlap(h, token)),
-    ).length;
-    const coverage = hits / asked.length;
-    if (coverage < 0.8) continue;
-    const body = String(passage.text || "")
-      .split("\n")
-      .map((line) =>
-        line
-          .replace(/^#{1,6}\s*/, "")
-          .replace(/\((?:https?:\/\/|\/)[^)]*\)/g, " ")
-          .trim(),
-      )
-      .filter(Boolean)
-      .filter((line) => !/^(?:previous|next|start here|on this page)\b/i.test(line))
-      .join(" ")
-      .replace(/\s+/g, " ")
-      .trim();
-    if (!body) continue;
-    const bodyText = body.toLowerCase().startsWith(heading.toLowerCase())
-      ? body.slice(heading.length).trim()
-      : body;
-    if (bodyText.length < 8) continue;
-    if (!best || coverage > best.score) {
-      best = {
-        answer: bodyText.length > 400 ? `${bodyText.slice(0, 397).trimEnd()}...` : bodyText,
-        source: passage.source || null,
-        score: coverage,
-      };
-    }
-  }
-  return best;
-}
 function exactFaqAnswer(
   question: string,
   passages: Array<{ source: string; heading?: string; text: string }>,
@@ -574,105 +479,6 @@ function exactFaqAnswer(
     }
   }
   return null;
-}
-
-function exactDocLinkAnswer(
-  question: string,
-  passages: Array<{
-    id: string;
-    source: string;
-    heading?: string;
-    text: string;
-    programId?: string | null;
-    kind?: string;
-  }>,
-  prog: ProgramLike | string | null,
-): AnswerResult | null {
-  if (!/\b(?:link|url)\b/i.test(question) || !/\b(?:docs?|documentation|page)\b/i.test(question)) return null;
-
-  const ignored = new Set([
-    "about",
-    "can",
-    "could",
-    "doc",
-    "docs",
-    "documentation",
-    "for",
-    "give",
-    "link",
-    "loadout",
-    "me",
-    "page",
-    "please",
-    "the",
-    "url",
-    "you",
-  ]);
-  const requested = new Set(retrieve.tokenize(question).filter((word: string) => !ignored.has(word)));
-  if (!requested.size) return null;
-
-  const sourceUrls = programSources(prog)
-    .filter((source) => !source.hidden)
-    .flatMap((source) => [source.siteUrl, source.url])
-    .flatMap((url) => {
-      try {
-        return url ? [new URL(url)] : [];
-      } catch (_error: unknown) {
-        return [];
-      }
-    });
-  const allowedHosts = new Set(sourceUrls.map((url) => url.hostname.toLowerCase()));
-  const docsBase = sourceUrls.find((url) => /\/docs\/?$/.test(url.pathname));
-  const matches: Array<{ passage: (typeof passages)[number]; index: number; label: string; url: string }> = [];
-  for (const [index, passage] of passages.entries()) {
-    if (passage.kind === "generated") continue;
-    const links = [
-      ...[...passage.text.matchAll(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g)].map((match) => ({
-        label: match[1],
-        url: match[2],
-      })),
-      ...[...passage.text.matchAll(/([^()\n]+?)\s+\((\/docs\/[^)\s]+)\)/g)].map((match) => ({
-        label: match[1].replace(/(?:PREVIOUS|NEXT)(?=[A-Z])/g, "").trim(),
-        url: match[2],
-      })),
-    ];
-    if (passage.heading) {
-      const headingUrl = passage.heading.match(/^(.*?)\s*\((https?:\/\/[^\s)]+)\)$/);
-      if (headingUrl) links.push({ label: headingUrl[1], url: headingUrl[2] });
-    }
-    for (const { label, url: sourceUrl } of links) {
-      let url = sourceUrl;
-      if (url.startsWith("/")) {
-        if (!docsBase) continue;
-        url = new URL(url, docsBase).href;
-      }
-      let host = "";
-      try {
-        host = new URL(url).hostname.toLowerCase();
-      } catch (_error: unknown) {
-        continue;
-      }
-      const normalizedLabel = label.replace(/(?:PREVIOUS|NEXT)(?=[A-Z])/g, "").trim();
-      const labelWords = new Set(retrieve.tokenize(normalizedLabel));
-      if (
-        allowedHosts.has(host) &&
-        [...requested].every((word) => labelWords.has(word)) &&
-        !matches.some((match) => match.url === url)
-      ) {
-        matches.push({ passage, index, label: normalizedLabel, url });
-      }
-    }
-  }
-  if (matches.length !== 1) return null;
-
-  const { passage, index, label, url } = matches[0];
-  return {
-    source: passage.source,
-    answer: `Here’s the <${url}|${label}> page. [E${index + 1}]`,
-    direct: true,
-    passageCitations: [passage.id],
-    citationEvidence: [passage],
-  };
 }
 
 function separateExplicitUncertainty(answer: string, question: string) {
@@ -846,22 +652,114 @@ function readVerdict(verdict: unknown, expectedClaims: Array<{ claim: string }>)
 }
 
 const MEANING_STOPWORDS = new Set([
-  "the", "and", "for", "are", "but", "not", "you", "your", "with", "that", "this", "these", "those",
-  "from", "have", "has", "had", "was", "were", "will", "would", "can", "could", "should", "may",
-  "might", "must", "its", "they", "them", "their", "there", "here", "then", "than", "also",
-  "just", "only", "very", "all", "any", "some", "each", "every", "per", "out", "off", "one", "two",
-  "same", "still", "even", "well", "about", "into", "over", "after", "before", "been", "being",
-  "does", "did", "doing", "get", "gets", "got", "make", "makes", "made", "use", "uses", "used",
-  "said", "says", "like", "more", "most", "other", "another", "such", "what", "when", "where",
-  "which", "who", "why", "how", "isnt", "doesnt", "dont", "wont", "cant", "yet", "now", "long",
+  "the",
+  "and",
+  "for",
+  "are",
+  "but",
+  "not",
+  "you",
+  "your",
+  "with",
+  "that",
+  "this",
+  "these",
+  "those",
+  "from",
+  "have",
+  "has",
+  "had",
+  "was",
+  "were",
+  "will",
+  "would",
+  "can",
+  "could",
+  "should",
+  "may",
+  "might",
+  "must",
+  "its",
+  "they",
+  "them",
+  "their",
+  "there",
+  "here",
+  "then",
+  "than",
+  "also",
+  "just",
+  "only",
+  "very",
+  "all",
+  "any",
+  "some",
+  "each",
+  "every",
+  "per",
+  "out",
+  "off",
+  "one",
+  "two",
+  "same",
+  "still",
+  "even",
+  "well",
+  "about",
+  "into",
+  "over",
+  "after",
+  "before",
+  "been",
+  "being",
+  "does",
+  "did",
+  "doing",
+  "get",
+  "gets",
+  "got",
+  "make",
+  "makes",
+  "made",
+  "use",
+  "uses",
+  "used",
+  "said",
+  "says",
+  "like",
+  "more",
+  "most",
+  "other",
+  "another",
+  "such",
+  "what",
+  "when",
+  "where",
+  "which",
+  "who",
+  "why",
+  "how",
+  "isnt",
+  "doesnt",
+  "dont",
+  "wont",
+  "cant",
+  "yet",
+  "now",
+  "long",
 ]);
 
 function carriesMeaning(claim: string, passageText: string): boolean {
-  const words = (String(claim).toLowerCase().match(/[a-z0-9]+/g) || []).filter(
-    (word) => word.length > 2 && !MEANING_STOPWORDS.has(word),
-  );
+  const words = (
+    String(claim)
+      .toLowerCase()
+      .match(/[a-z0-9]+/g) || []
+  ).filter((word) => word.length > 2 && !MEANING_STOPWORDS.has(word));
   if (words.length < 4) return false;
-  const passageWords = String(passageText).toLowerCase().match(/[a-z0-9]+/g) || [];
+  const passageWords =
+    String(passageText)
+      .toLowerCase()
+      .match(/[a-z0-9]+/g) || [];
   const hit = words.filter((word) => passageWords.some((p) => p === word || tokensOverlap(p, word))).length;
   return hit / words.length >= 0.6;
 }
@@ -906,12 +804,18 @@ function decideSentences(
       const cited = ids.length ? ids : expected.evidenceIds;
       const text = evidenceText(cited);
       if (cited.length && text && carriesMeaning(item.claim, text) && numericClaimsGrounded(item.claim, text)) {
-        log.info("grounding", `passage_carries_the_sentence ids=${cited.join(",")} claim="${item.claim.slice(0, 140)}"`);
+        log.info(
+          "grounding",
+          `passage_carries_the_sentence ids=${cited.join(",")} claim="${item.claim.slice(0, 140)}"`,
+        );
         ids = cited;
         ok = true;
       }
     }
-    log.info("grounding", `sentence_decision ok=${ok} ids=${ids.join(",")} cited=${expected.evidenceIds.join(",")} claim="${item.claim.slice(0, 140)}"`);
+    log.info(
+      "grounding",
+      `sentence_decision ok=${ok} ids=${ids.join(",")} cited=${expected.evidenceIds.join(",")} claim="${item.claim.slice(0, 140)}"`,
+    );
     decisions.set(item.index, { ok, ids });
   });
   return decisions;
@@ -1204,21 +1108,6 @@ const ACRONYM_EXPANSIONS: Record<string, string> = {
   hcai: "Hack Club AI",
 };
 
-// The FAQ spells the acronym out in one sentence, and a question asking what the acronym is should
-// get that sentence rather than a definition page that never expands it.
-const ACRONYM_DEFINITIONS: Record<string, string> = {
-  ysws: 'YSWS means "You Ship, We Ship": a family of teen-led programs that encourage teens to learn and build by offering rewards for shipped projects.',
-  hcai: "HCAI is Hack Club AI, the club's AI tooling for members.",
-};
-
-function acronymDefinition(question: string): { acronym: string; answer: string } | null {
-  const asked = /\bwhat(?:'s| is| are)\s+(?:this|a|an|the)?\s*(ysws|hcai)\b/i.exec(String(question || ""));
-  if (!asked) return null;
-  const acronym = asked[1].toLowerCase();
-  const answer = ACRONYM_DEFINITIONS[acronym];
-  return answer ? { acronym, answer } : null;
-}
-
 function acronymExpansion(question: string): string {
   const found: string[] = [];
   for (const [acronym, expansion] of Object.entries(ACRONYM_EXPANSIONS)) {
@@ -1393,39 +1282,9 @@ async function lookupAnswer(
     const stripped = withoutHedge(result.answer);
     if (stripped !== result.answer) result = { ...result, answer: stripped };
   }
-  const hedged = Boolean(result?.answer && HEDGE_RE.test(result.answer));
-  // An empty reply must not ship either: if the answer is missing or blank and this was
-  // not a deliberate silence, the passage tier gets its chance.
-  const emptyReply = !result || (!result.silent && !String(result.answer || "").trim());
-  const enumerationMiss = Boolean(
-    result?.answer && enumeratingQuestion(question) && missesEnumeration(result.answer, passages),
-  );
-  // A pointer is the right answer when the question asked for one ("where do I read
-  // about X?"). It is a dodge when the question asked for a fact.
-  const wantsPointer = /\bwhere\b|\blink\b|\bdocs?\b|\bread about\b|\bpage\b/i.test(question);
-  const pointerOnly = Boolean(result?.answer && !wantsPointer && isBarePointer(result.answer));
-  const factMiss = Boolean(result?.answer && missingTheFact(question, result.answer));
-  const timeMiss = Boolean(result?.answer && timeQuestionUnanswered(question, result.answer));
-  // For "what are the four tracks?" the model adds nothing: the answer is a list that
-  // either is in the docs or is not. Asking the model first and then checking its reply
-  // left a hole, because a run whose retrieval missed the list cached a confident
-  // non-answer. So an enumeration goes straight to the passage tier.
-  const enumerationOnly = enumeratingQuestion(question) && Boolean(enumerationAnswer(question, passages));
-  const yesNoOnly = yesNoQuestion(question) && Boolean(directPassageAnswer(question, passages));
-  const why = hedged
-    ? "a hedged reply"
-    : enumerationMiss
-      ? "a reply that names none of the items"
-      : pointerOnly
-        ? "a reply that only pointed at a page"
-        : factMiss
-          ? "a reply without the fact that was asked for"
-          : timeMiss
-            ? "a reply that never said when"
-            : "no reply";
   // No hardcoded sentence chooser answers or refuses in the model's place. When the model comes
   // back empty or hedged, the answer stays empty and the caller says it does not know.
-  if (!result) log.info("answer", `model gave ${why} question="${question}"`);
+  if (!result) log.info("answer", `model gave no reply question="${question}"`);
   if (result) {
     if (!contextPrompt && !result.citationEvidence) cache.put(question, result, cacheScope(prog));
     return result;
@@ -1434,10 +1293,56 @@ async function lookupAnswer(
 }
 
 const QUESTION_STOPWORDS = new Set([
-  "the", "a", "an", "is", "are", "was", "were", "be", "been", "do", "does", "did", "can", "could",
-  "i", "you", "we", "they", "it", "this", "that", "these", "those", "my", "our", "your", "their",
-  "what", "which", "who", "how", "when", "where", "why", "of", "for", "to", "in", "on", "at", "and",
-  "or", "not", "real", "actually", "please", "orry", "about", "any", "there",
+  "the",
+  "a",
+  "an",
+  "is",
+  "are",
+  "was",
+  "were",
+  "be",
+  "been",
+  "do",
+  "does",
+  "did",
+  "can",
+  "could",
+  "i",
+  "you",
+  "we",
+  "they",
+  "it",
+  "this",
+  "that",
+  "these",
+  "those",
+  "my",
+  "our",
+  "your",
+  "their",
+  "what",
+  "which",
+  "who",
+  "how",
+  "when",
+  "where",
+  "why",
+  "of",
+  "for",
+  "to",
+  "in",
+  "on",
+  "at",
+  "and",
+  "or",
+  "not",
+  "real",
+  "actually",
+  "please",
+  "orry",
+  "about",
+  "any",
+  "there",
 ]);
 
 function questionTokens(text: string) {
@@ -1450,8 +1355,19 @@ function questionTokens(text: string) {
 // build"). They add noise to heading coverage rather than signal: "can i use ai in my project?"
 // failed to match the "Can I use AI?" heading because that heading does not say "project", and
 // the passage about team authorship won instead.
-const HEADING_SCAFFOLD = new Set(["project", "projects", "thing", "things", "stuff", "work", "working", "build", "building"]);
-  const PROGRAM_WORDS = /\b(?:loadout|orry|ore|tracks?|ship(?:ping|ped|s)?|hackatime|review|prizes?|kits?|hardware|hack ?club|proposals?|submissions?|resubmit\w*|docs?|documentation|gear|discord|swag|merch|deadline|reimburs\w*|travel|flights?|visas?|physical)\b/i;
+const HEADING_SCAFFOLD = new Set([
+  "project",
+  "projects",
+  "thing",
+  "things",
+  "stuff",
+  "work",
+  "working",
+  "build",
+  "building",
+]);
+const PROGRAM_WORDS =
+  /\b(?:loadout|orry|ore|tracks?|ship(?:ping|ped|s)?|hackatime|review|prizes?|kits?|hardware|hack ?club|proposals?|submissions?|resubmit\w*|docs?|documentation|gear|discord|swag|merch|deadline|reimburs\w*|travel|flights?|visas?|physical)\b/i;
 
 function headingCoversQuestion(heading: string, question: string) {
   const all = questionTokens(question);
@@ -1530,21 +1446,15 @@ function restatesQuestion(question: string, sentence: string) {
   return said.every((token: string) => asked.includes(token));
 }
 
-// A chunk carries its own heading inline ("Ore to spend"), and a heading is not a sentence of
-// the body: with it in place, "Ore to spend Approved hours times 10 Ore" matched the question
-// "what can i spend ore on?" on both nouns and beat the sentence that lists what you can buy.
-// Drop the heading before the sentence is chosen.
-function withoutHeading(text: string, heading: string | null | undefined) {
-  const head = String(heading || "").trim();
-  if (!head) return String(text || "");
-  const escaped = head.replace(/[.*+?^$\(\)|\[\]\\]/g, "\\$&");
-  return String(text || "").replace(new RegExp(escaped, "gi"), " ");
-}
-
 function bestSentenceFor(text: string, question: string, heading = "") {
   const body = String(text || "")
     .split("\n")
-    .map((line) => line.replace(/^#{1,6}\s*/, "").replace(/\((?:https?:\/\/|\/)[^)]*\)/g, " ").trim())
+    .map((line) =>
+      line
+        .replace(/^#{1,6}\s*/, "")
+        .replace(/\((?:https?:\/\/|\/)[^)]*\)/g, " ")
+        .trim(),
+    )
     .filter(Boolean)
     .join(" ")
     .trim();
@@ -1625,7 +1535,11 @@ function bestSentenceFor(text: string, question: string, heading = "") {
     const score = tokens.filter((token: string) => asked.has(token)).length;
     // At least one specific word has to be there, or "ore" alone is enough to match
     // "Why are you greedy?".
-    if (!headingAnswers && distinctive.length && !tokens.some((token: string) => distinctive.some((word) => tokensOverlap(token, word))))
+    if (
+      !headingAnswers &&
+      distinctive.length &&
+      !tokens.some((token: string) => distinctive.some((word) => tokensOverlap(token, word)))
+    )
       continue;
     // "What can i spend ore on?" is not a quantity question, so a sentence carrying a number
     // ("Approved hours times 10 Ore") is answering something else. On a tie, the sentence
@@ -1655,7 +1569,10 @@ function enumerationRows(text: string) {
   return String(text || "")
     .split("\n")
     .map((line) => line.trim())
-    .filter((line) => line && !line.startsWith("#") && /[.!?]$/.test(line) && line.split(" ").length >= 4 && !NAV_JUNK_RE.test(line));
+    .filter(
+      (line) =>
+        line && !line.startsWith("#") && /[.!?]$/.test(line) && line.split(" ").length >= 4 && !NAV_JUNK_RE.test(line),
+    );
 }
 
 // The items of a list sentence ("The four tracks are Tools, Systems, Compute and
@@ -1668,7 +1585,13 @@ function enumeratedItems(text: string): string[] {
     const tail = sentence.slice(cut === -1 ? 0 : cut + 4);
     const items = tail
       .split(/,\s*|\s+and\s+/i)
-      .map((item) => item.replace(/[^a-z0-9 ]/gi, " ").trim().split(" ")[0])
+      .map(
+        (item) =>
+          item
+            .replace(/[^a-z0-9 ]/gi, " ")
+            .trim()
+            .split(" ")[0],
+      )
       .filter((word) => word && word.length > 2);
     if (items.length >= 3) return items;
   }
@@ -1681,7 +1604,9 @@ function enumeratingQuestion(question: string) {
   // as an enumeration sent it to the list tier, which could not read a sentence out of the Toolbelt
   // chunk and scored a different page instead. A list question says so: how many, list, name the,
   // which are, or what are the four/three/...
-  return /\bwhich are\b|\blist\b|\bname the\b|\bhow many\b|\bwhat are (?:the )?(?:four|three|five|two|six|all|different)\b/i.test(question);
+  return /\bwhich are\b|\blist\b|\bname the\b|\bhow many\b|\bwhat are (?:the )?(?:four|three|five|two|six|all|different)\b/i.test(
+    question,
+  );
 }
 
 // A confident reply that names none of the items the passage lists is a miss, the same
@@ -1695,30 +1620,6 @@ function missesEnumeration(answer: string, passages: Array<{ heading?: string | 
     if (present < Math.ceil(items.length / 2)) return true;
   }
   return false;
-}
-
-// The sentence that lists things: two or more commas, and long enough to be a sentence.
-function enumerationSentence(text: string) {
-  const body = String(text || "")
-    .split("\n")
-    .filter((line) => !line.trim().startsWith("#"))
-    .join(" ")
-    .trim();
-  const sentences = body
-    .split(/(?<=[.!?])\s+/)
-    .map((sentence) => sentence.trim())
-    .filter((sentence) => sentence.length >= 30 && !/\?\s*$/.test(sentence) && !NAV_JUNK_RE.test(sentence));
-  let best = "";
-  let bestCommas = 1;
-  for (const sentence of sentences) {
-    const commas = (sentence.match(/,/g) || []).length;
-    if (commas > bestCommas) {
-      bestCommas = commas;
-      best = sentence;
-    }
-  }
-  if (!best) return "";
-  return best.length > 420 ? `${best.slice(0, 417).trimEnd()}...` : best;
 }
 
 // The model sometimes answers fully and then appends "I couldn't confirm the docs don't
@@ -1761,7 +1662,8 @@ function isFurniture(answer: string) {
   if (/(?:https?:\/\/|<https?:)/i.test(text)) return false;
   return !/[.!?]\s*$/.test(text);
 }
-const QUESTION_SHAPE_RE = /^(?:what|why|how|when|where|who|which|whose|can|could|do|does|did|is|are|was|were|should|will|would|may|might)\b/i;
+const QUESTION_SHAPE_RE =
+  /^(?:what|why|how|when|where|who|which|whose|can|could|do|does|did|is|are|was|were|should|will|would|may|might)\b/i;
 
 function missingTheFact(question: string, answer: string) {
   const said = String(answer || "").trim();
@@ -1772,7 +1674,12 @@ function missingTheFact(question: string, answer: string) {
   // 100 Ore" implies a conversion that does not exist. A money question needs the answer
   // to say what Ore is and is not.
   if (/\b(?:usd|dollars?|money|cash|paypal|paid|pay|real currency|exchange rate)\b/i.test(question)) {
-    if (!/\b(?:not money|no cash value|cannot be (?:converted|exchanged|cashed)|can'?t be (?:converted|exchanged|cashed)|isn'?t money|no monetary|not redeemable|not (?:real )?currency)\b/i.test(said)) return true;
+    if (
+      !/\b(?:not money|no cash value|cannot be (?:converted|exchanged|cashed)|can'?t be (?:converted|exchanged|cashed)|isn'?t money|no monetary|not redeemable|not (?:real )?currency)\b/i.test(
+        said,
+      )
+    )
+      return true;
   }
   // The canonical question has its trailing "?" stripped before it gets here, so question
   // shape has to come from the opening word, not the punctuation.
@@ -1780,7 +1687,8 @@ function missingTheFact(question: string, answer: string) {
   return false;
 }
 
-const HEDGE_RE = /couldn'?t confirm|can'?t confirm this part|could not confirm|can'?t confirm that|can'?t answer those parts/i;
+const HEDGE_RE =
+  /couldn'?t confirm|can'?t confirm this part|could not confirm|can'?t confirm that|can'?t answer those parts/i;
 
 function withoutHedge(answer: string) {
   const text = String(answer || "");
@@ -1819,7 +1727,10 @@ function listedItems(text: string) {
 // Systems, Compute and Hardware" sits under "Who it's for" on the docs page. So scan
 // every retrieved passage for a list that covers the question, and never fall back to a
 // single sentence, which is how "a project has exactly one track" got returned.
-function enumerationAnswer(question: string, passages: Array<{ source?: string; text?: string }>): AnswerResult | null {
+function enumerationAnswer(
+  question: string,
+  passages: Array<{ source?: string; heading?: string | null; text?: string }>,
+): AnswerResult | null {
   const asked = questionTokens(question);
   if (!asked.length) return null;
   let best: { text: string; source: string | null; score: number } | null = null;
@@ -1835,7 +1746,9 @@ function enumerationAnswer(question: string, passages: Array<{ source?: string; 
       // Only a definition question takes this path. A count question ("how many hours does level 20
       // take?") is answered by the list, not by whatever sentence sits under a matching heading:
       // "As many as you like" is a real docs sentence and a wrong answer to it.
-      const definition = /^\s*(?:what(?:'s| is| are)|who(?:'s| is| are)|define|explain)\b/i.test(question) && !/\bhow (?:many|much|long|soon)\b/i.test(question);
+      const definition =
+        /^\s*(?:what(?:'s| is| are)|who(?:'s| is| are)|define|explain)\b/i.test(question) &&
+        !/\bhow (?:many|much|long|soon)\b/i.test(question);
       const subject = definition ? subjectOf(question) : null;
       const headingText = String(passage.heading || "");
       if (subject && new RegExp(`\\b${escapeRegExp(subject.replace(/s$/, ""))}`, "i").test(headingText)) {
@@ -1847,7 +1760,10 @@ function enumerationAnswer(question: string, passages: Array<{ source?: string; 
           .replace(/https?:\/\/\S+/g, " ")
           .replace(/\s+/g, " ")
           .trim();
-        const sentence = body.split(/(?<=[.!?])\s+/).map((s: string) => s.trim()).find((s: string) => s.length >= 20 && s.length <= 400 && !/\?\s*$/.test(s));
+        const sentence = body
+          .split(/(?<=[.!?])\s+/)
+          .map((s: string) => s.trim())
+          .find((s: string) => s.length >= 20 && s.length <= 400 && !/\?\s*$/.test(s));
         if (sentence) return { source: passage.source || null, answer: sentence, direct: true };
       }
       continue;
@@ -1860,7 +1776,8 @@ function enumerationAnswer(question: string, passages: Array<{ source?: string; 
     const tokens = retrieve.tokenize(candidate.toLowerCase()) as string[];
     const covered = asked.filter((token: string) => tokens.some((t: string) => tokensOverlap(t, token))).length;
     const score = covered / asked.length;
-    const countsTheItems = /\bhow many\b/i.test(question) && /\b(?:one|two|three|four|five|six|seven|eight|nine|ten|\d+)\b/i.test(candidate);
+    const countsTheItems =
+      /\bhow many\b/i.test(question) && /\b(?:one|two|three|four|five|six|seven|eight|nine|ten|\d+)\b/i.test(candidate);
     if (score < 0.66 && !(countsTheItems && covered >= 1)) continue;
     if (!best || score > best.score) best = { text: candidate, source: passage.source || null, score };
   }
@@ -1897,76 +1814,6 @@ function withPassageCitations<T extends AnswerResult | null>(
 // a Hack Club program. Acceptance hasn't been confirmed." When the heading names the question
 // the sentence is the answer, the same way an enumeration is.
 const YES_NO_QUESTION_RE = /^\s*(?:is|are|was|were|does|do|did|can|could|will|would|should|has|have|had|am)\b/i;
-function yesNoQuestion(question: string) {
-  return YES_NO_QUESTION_RE.test(String(question || ""));
-}
-
-// "What can I spend ore on?" is a listing question: the answer is a list of things, and the
-// docs put that list in one sentence ("Examples listed include an ESP32 starter kit for 30 Ore,
-// a soldering iron kit for 80 Ore"). Two rules follow. It searches the whole retrieved set, the
-// way an enumeration does, because the listing passage often ranks below prose that repeats the
-// question's nouns. And the sentence it takes has to be a listing: if the retrieved set has no
-// listing sentence, the honest answer is that it cannot confirm, not the nearest sentence that
-// happens to share a word - that is how the earning rate won on the spending question.
-const LISTING_QUESTION_RE = /\bwhat\b[^?.!]{0,20}\b(?:can|could|do|does|should|would)\b[^?.!]{0,10}\b(?:i|we|you)\b[^?.!]{0,20}\b(?:spend|buy|get|earn|win|pick|choose|redeem|use)\b|\bwhat (?:prizes|rewards|items|gear|things)\b|\bwhat(?:'s| is) (?:available|on offer)\b/i;
-const LISTING_SENTENCE_RE = /\b(?:include|includes|including|such as|for example|e\.g\.|ranging from)\b/i;
-function listingQuestion(question: string) {
-  return LISTING_QUESTION_RE.test(String(question || ""));
-}
-function looksLikeAListing(sentence: string) {
-  const text = String(sentence || "");
-  if (LISTING_SENTENCE_RE.test(text)) return true;
-  const commas = (text.match(/,/g) || []).length;
-  return commas >= 2 && /\d/.test(text);
-}
-
-function directPassageAnswer(question: string, passages: Array<{ source?: string; heading?: string | null; text?: string }>): AnswerResult | null {
-  // Disabled: the answer model answers from the retrieved passages now, and a hardcoded producer
-  // here answered or refused in its place. Kept as the reference for the tests that pinned its behaviour.
-  return null;
-  const enumerating = enumeratingQuestion(question);
-  // An enumeration is a list somewhere in the retrieved set, not necessarily in the top
-  // three: the row that names the items can rank below prose that repeats the noun.
-  // A yes/no question needs the whole retrieved set, not the top three: the page that answers
-  // it often ranks below prose that merely repeats its nouns ("is research mode a track?" -
-  // the FAQ entry is a separate chunk from the research page), and the answer was unreachable.
-  const listing = listingQuestion(question);
-  const scope = enumerating || listing || yesNoQuestion(question) ? passages : passages.slice(0, 3);
-  // The first passage whose heading fits is not the best one: "Ore to spend" and "Spend
-  // your Ore" both fit "what can i spend ore on?", and the first answers a different
-  // question. Score every candidate and take the best.
-  const asked = new Set(questionTokens(question));
-  let best: { source: string | null; answer: string; score: number } | null = null;
-  for (const passage of scope) {
-    if (wrongCorpus(passage.source || "", question)) continue;
-    if (!headingCoversQuestion(passage.heading || "", question)) continue;
-    if (enumerating) {
-      const rows = enumerationRows(passage.text || "");
-      if (rows.length >= 3) {
-        const answer = rows.join(" ").replace(/\s+/g, " ").trim();
-        return { source: passage.source || null, answer: answer.length > 420 ? `${answer.slice(0, 417).trimEnd()}...` : answer, direct: true };
-      }
-      // Prose instead of a table. The enumerating sentence is the one with the list in
-      // it, not the one that merely repeats the word "track".
-      const listed = enumerationSentence(passage.text || "");
-      if (listed) return { source: passage.source || null, answer: listed, direct: true };
-    }
-    const sentence = bestSentenceFor(withoutHeading(passage.text, passage.heading), question, passage.heading);
-    if (!sentence) continue;
-    // The heading can cover the question while the sentence under it answers something else: the
-    // toolbelt section's sentence is about choosing a track. A sentence that mentions none of the
-    // question is not the answer.
-    // A listing question only takes a listing sentence. Without this, the nearest sentence that
-    // shares a word answers it, which is exactly how the earning rate answered the spending one.
-    if (listing && !looksLikeAListing(sentence)) continue;
-    const tokens = retrieve.tokenize(sentence.toLowerCase()) as string[];
-    let score = tokens.filter((token: string) => asked.has(token)).length;
-    if (!QUANTITY_QUESTION_RE.test(question) && /\d/.test(sentence)) score -= 1;
-    if (!best || score > best.score) best = { source: passage.source || null, answer: sentence, score };
-  }
-  if (best) return { source: best.source, answer: best.answer, direct: true };
-  return null;
-}
 
 // Two tokens are the same word for matching purposes when one is a prefix of the
 // other and both are long enough to mean something ("fakes"/"fake", "approved"/"approve").
@@ -1976,152 +1823,20 @@ function tokensOverlap(a: string, b: string) {
   return a.startsWith(b) || b.startsWith(a);
 }
 
-// The heading tier only fires when a heading is about the question. Plenty of answers
-// sit under a heading that names the page ("What an hour is worth") rather than the
-// question ("how much ore do i get per approved hour"), and those came back hedged.
-// Second tier: the sentence across the top passages that covers the question best, with
-// a hard floor on coverage, and a number in the sentence when the question asks for a
-// quantity. Verbatim from the corpus, and it still goes through the grounding boundary.
-// Used only when a refusal would otherwise ship. bodyMatchAnswer needs half the question's
-// words in the sentence, and the sentence that answers "what happens if my project gets
-// rejected?" shares none of them ("if we return a submission for fixes..."). Score against
-// the query we searched with, which carries the docs' own words, and require a full sentence
-// with real overlap so an unrelated line from the right page cannot win.
-// The sentence that answers the question, taken verbatim from a passage and presented as an
-// answer. Used when the model's own sentence fails the passage tier: a refusal is honest but a
-// fragment is not, so the sentence has to carry the answer's predicate, not just its subject.
-// "are the levels permanent?" must find "Your levels never reset", not the heading "Your field
-// levels" nor the sentence about the permanent discount.
-
-// Contract for the sentence this extractor will offer as an answer. Every rule below exists
-// because a real case shipped debris without it, so changing one needs a case that proves the
-// old rule was wrong:
-//   1. Strip headings, URLs and breadcrumbs first. The passage heading is glued to the first
-//      sentence when the page has no punctuation between them, and the answer read
-//      "Levels and rewards Your levels never reset".
-//   2. The sentence must share a content word with the question. "how many ore for referring a
-//      friend?" was answered with "It helps us see how many people want to build through
-//      LOADOUT", which shares "how many" and nothing else.
-//   3. A quantity question needs a quantity in the sentence. The same case: a sentence with no
-//      number cannot answer "how many".
-//   4. A yes/no question needs a verdict word (never, always, not, stay, remain, reset, yes,
-//      no), and the question's own adjective does not count: "are the levels permanent?" was
-//      answered with "Your permanent discount on related gear grows with your track level",
-//      which only echoes the word permanent back.
-const ANSWER_POLARITY_RE =
-  /\b(?:yes|no|never|always|not|n't|stay|stays|remain|remains|reset|resets|carry over|carries over|continue|continues|forever|keeps?|lasts?)\b/i;
-
-function answerSentenceFor(
-  question: string,
-  passages: Array<{ source?: string; heading?: string | null; text?: string }>,
-): AnswerResult | null {
-  // Disabled: the answer model answers from the retrieved passages now, and a hardcoded producer
-  // here answered in its place. Kept as the reference for the tests that pinned its behaviour.
-  return null;
-  const subject = subjectOf(question);
-  const yesNo = yesNoQuestion(question);
-  let best: { source: string | null; answer: string; score: number } | null = null;
-  for (const passage of passages) {
-    if (wrongCorpus(passage.source || "", question)) continue;
-    const body = String(passage.text || "")
-      .split("\n")
-      .map((line) =>
-        line
-          .replace(/^#{1,6}\s*/, "")
-          .replace(/\((?:https?:\/\/|\/)[^)]*\)/g, " ")
-          .replace(/<https?:\/\/[^>]*>/g, " ")
-          .replace(/https?:\/\/\S+/g, " ")
-          .trim(),
-      )
-      .filter(Boolean)
-      .join(" ")
-      .trim();
-    for (const raw of body.split(/(?<=[.!?])\s+/)) {
-      const rawSentence = raw.replace(/\s+/g, " ").trim();
-      // The passage heading is glued to the first sentence when the page has no punctuation
-      // between them, and a heading is not part of an answer: "Levels and rewards Your levels
-      // never reset" is debris, not a sentence.
-      const head = String(passage.heading || "").trim();
-      const sentence =
-        head && rawSentence.toLowerCase().startsWith(head.toLowerCase())
-          ? rawSentence.slice(head.length).trim()
-          : rawSentence;
-      if (sentence.split(/\s+/).length < 6) continue;
-      if (sentence.length > 320) continue;
-      if (/https?:|\|/.test(sentence)) continue;
-      if (NAV_JUNK_RE.test(sentence) || isFurniture(sentence) || restatesQuestion(question, sentence)) continue;
-      if (/\?$/.test(sentence)) continue;
-      if (subject && !new RegExp(`\\b${escapeRegExp(subject)}`, "i").test(sentence)) continue;
-      // The sentence has to be about what was asked. Without this the passage's nearest
-      // sentence answered "how many ore for referring a friend?" with "It helps us see how many
-      // people want to build through LOADOUT": it shares "how many" and nothing else.
-      const content = questionTokens(question).filter((token: string) => !QUESTION_STOPWORDS.has(token));
-      const sentenceTokens = retrieve.tokenize(sentence.toLowerCase()) as string[];
-      const shared = content.some((token: string) => sentenceTokens.some((t: string) => tokensOverlap(t, token)));
-      if (content.length && !shared) continue;
-      // A quantity question needs a quantity in the answer.
-      if (QUANTITY_QUESTION_RE.test(question) && !/\d/.test(sentence) && !/(?:one|two|three|four|five|ten|hundred|thousand)/i.test(sentence)) continue;
-      // A yes/no question is only answered by a sentence that carries the verdict. Without this
-      // the passage's nearest sentence answers a different question about the same subject.
-      if (yesNo && !ANSWER_POLARITY_RE.test(sentence)) continue;
-      const asked = new Set(questionTokens(question));
-      const tokens = retrieve.tokenize(sentence.toLowerCase()) as string[];
-      const score = tokens.filter((token: string) => asked.has(token)).length;
-      if (!best || score > best.score || (score === best.score && sentence.length < best.answer.length)) {
-        best = { source: passage.source || null, answer: sentence, score };
-      }
-    }
-  }
-  if (!best) return null;
-  const answer = /^[a-z]/.test(best.answer) ? best.answer.charAt(0).toUpperCase() + best.answer.slice(1) : best.answer;
-  return { source: best.source, answer, direct: true };
-}
-
-function bestRefusalSentence(question: string, passages: Array<{ source?: string; heading?: string | null; text?: string }>): AnswerResult | null {
-  // Disabled: the answer model answers from the retrieved passages now, and a hardcoded producer
-  // here answered or refused in its place. Kept as the reference for the tests that pinned its behaviour.
-  return null;
-  const asked = new Set(retrieve.tokenize(retrievalQuery(question, "")));
-  if (!asked.size) return null;
-  const subject = subjectOf(question);
-  let best: { sentence: string; source: string | null; covered: number } | null = null;
-  for (const passage of passages) {
-    const body = String(passage.text || "")
-      .split("\n")
-      .filter((line) => !line.trim().startsWith("#"))
-      .join(" ")
-      .trim();
-    for (const raw of body.split(/(?<=[.!?])\s+/)) {
-      const sentence = raw.trim();
-      if (sentence.split(/\s+/).length < 8 || !/[.!?]$/.test(sentence)) continue;
-      if (sentence.length > 400 || NAV_JUNK_RE.test(sentence) || isFurniture(sentence)) continue;
-      if (!isSubstantive(sentence) || /\?\s*$/.test(sentence)) continue;
-      const tokens = retrieve.tokenize(sentence.toLowerCase()) as string[];
-      let covered = 0;
-      asked.forEach((word: unknown) => {
-        if (tokens.some((token: string) => tokensOverlap(token, String(word)))) covered += 1;
-      });
-      if (covered < 2) continue;
-      if (subject && !tokens.some((token: string) => tokensOverlap(token, subject))) continue;
-      if (!best || covered > best.covered || (covered === best.covered && sentence.length > best.sentence.length)) {
-        best = { sentence, source: passage.source || null, covered };
-      }
-    }
-  }
-  return best ? { source: best.source, answer: best.sentence, direct: true } : null;
-}
-
 // The subject of a question is its first content word that is not program vocabulary and not a
 // filler. A sentence that never mentions it is answering something else: "did goose join work?"
 // shipped a sentence about error handling because both mention commands.
 // An answer that is only a heading, a breadcrumb or a link list is not an answer: "what do you
 // think about goose" was answered with "From your first build session.", a fragment of a heading.
-const DEBRIS_ANSWER_RE = /\bPREVIOUS\b[\s\S]*\bNEXT\b|^\s*(?:PREVIOUS|NEXT)\b|\b(?:read more|learn more|see also|back to top)\b/i;
+const DEBRIS_ANSWER_RE =
+  /\bPREVIOUS\b[\s\S]*\bNEXT\b|^\s*(?:PREVIOUS|NEXT)\b|\b(?:read more|learn more|see also|back to top)\b/i;
 const ANSWER_VERB_RE =
   /\b(?:is|are|was|were|be|can|could|will|would|does|do|did|has|have|had|get|gets|got|take|takes|give|gives|earn|earns|mean|means|count|counts|need|needs|must|should|keep|keeps|stay|stays|reset|resets|use|uses|build|builds|ship|ships|submit|submits|join|joins|start|starts|open|opens|work|works|require|requires|cover|covers|include|includes|allow|allows|award|awards|track|tracks)\b/i;
 
 function debrisAnswer(text: string, question = "") {
-  const body = String(text || "").replace(/\s+/g, " ").trim();
+  const body = String(text || "")
+    .replace(/\s+/g, " ")
+    .trim();
   if (!body) return true;
   // "what do you think about goose" was answered with "From your first build session.": a real
   // sentence shape, no verb, and nothing in common with the question. A short answer sharing no
@@ -2142,75 +1857,148 @@ function debrisAnswer(text: string, question = "") {
   return false;
 }
 
-// The FAQ's own question headings are the best index for "Which rules can I rely on?" and "What
-// if I get stuck?": the docs wrote an answer for exactly that question, and matching the asker's
-// words against the answer prose misses it. This matches the question to the entry's question.
-function faqHeadingAnswer(question: string, programId: string | null): AnswerResult | null {
-  // Disabled: the answer model answers from the retrieved passages now, and a hardcoded producer
-  // here answered or refused in its place. Kept as the reference for the tests that pinned its behaviour.
-  return null;
-  let chunks: any[] = [];
-  try {
-    chunks = require("./knowledge").faqHeadingChunks(programId) || [];
-  } catch {
-    return null;
-  }
-  const asked = questionTokens(question).filter((t: string) => !SUBJECT_FILLER.has(t));
-  if (!asked.length) return null;
-  const clean = (value: string) =>
-    String(value || "")
-      .replace(/\((?:https?:\/\/|\/)[^)]*\)/g, " ")
-      .replace(/https?:\/\/\S+/g, " ")
-      .replace(/\s+/g, " ")
-      .trim();
-  let best: { source: string | null; answer: string; score: number } | null = null;
-  for (const chunk of chunks) {
-    const heading = clean(chunk.heading).replace(/\?+$/, "").trim();
-    if (!heading) continue;
-    const headingTokens = retrieve.tokenize(heading.toLowerCase()) as string[];
-    if (!headingTokens.length) continue;
-    const shared = asked.filter((token: string) => headingTokens.some((t: string) => tokensOverlap(t, token)));
-    const ratio = shared.length / asked.length;
-    // Every content word the asker used has to appear in the entry's question; a partial match
-    // is how a rules table answered a question about other YSWS.
-    if (ratio < 1 || shared.length < 2) continue;
-    const body = String(chunk.text || "")
-      .split("\n")
-      .filter((line) => !line.trim().startsWith("#"))
-      .map((line) => clean(line))
-      .filter(Boolean)
-      .join(" ")
-      .trim();
-    const withoutHeading = body.toLowerCase().startsWith(heading.toLowerCase()) ? body.slice(heading.length).trim() : body;
-    const sentence = withoutHeading.split(/(?<=[.!?])\s+/).map((s: string) => s.trim()).find((s: string) => s.length > 25);
-    if (!sentence || debrisAnswer(sentence)) continue;
-    const score = headingTokens.length - shared.length;
-    if (!best || score < best.score) best = { source: chunk.source || null, answer: sentence, score };
-  }
-  if (!best) return null;
-  return { source: best.source, answer: best.answer, direct: true };
-}
-
 const QUESTION_WORD_SET = new Set([
-  "what", "when", "where", "who", "whom", "whose", "why", "how", "many", "much", "long", "soon",
-  "is", "are", "was", "were", "be", "been", "being", "do", "does", "did", "can", "could", "will",
-  "would", "should", "shall", "may", "might", "must", "the", "a", "an", "and", "or", "but", "for",
-  "of", "to", "in", "on", "at", "by", "with", "from", "about", "into", "over", "after", "before",
-  "i", "you", "we", "they", "he", "she", "it", "my", "your", "our", "their", "its", "me", "us",
-  "them", "this", "that", "these", "those", "there", "here", "if", "then", "than", "so", "not",
-  "no", "yes", "get", "got", "have", "has", "had", "make", "made", "any", "some", "all", "also",
-  "like", "just", "lwk", "lowk", "yo", "shud", "still", "even", "one",
+  "what",
+  "when",
+  "where",
+  "who",
+  "whom",
+  "whose",
+  "why",
+  "how",
+  "many",
+  "much",
+  "long",
+  "soon",
+  "is",
+  "are",
+  "was",
+  "were",
+  "be",
+  "been",
+  "being",
+  "do",
+  "does",
+  "did",
+  "can",
+  "could",
+  "will",
+  "would",
+  "should",
+  "shall",
+  "may",
+  "might",
+  "must",
+  "the",
+  "a",
+  "an",
+  "and",
+  "or",
+  "but",
+  "for",
+  "of",
+  "to",
+  "in",
+  "on",
+  "at",
+  "by",
+  "with",
+  "from",
+  "about",
+  "into",
+  "over",
+  "after",
+  "before",
+  "i",
+  "you",
+  "we",
+  "they",
+  "he",
+  "she",
+  "it",
+  "my",
+  "your",
+  "our",
+  "their",
+  "its",
+  "me",
+  "us",
+  "them",
+  "this",
+  "that",
+  "these",
+  "those",
+  "there",
+  "here",
+  "if",
+  "then",
+  "than",
+  "so",
+  "not",
+  "no",
+  "yes",
+  "get",
+  "got",
+  "have",
+  "has",
+  "had",
+  "make",
+  "made",
+  "any",
+  "some",
+  "all",
+  "also",
+  "like",
+  "just",
+  "lwk",
+  "lowk",
+  "yo",
+  "shud",
+  "still",
+  "even",
+  "one",
   // "Wdym from loadout?" is a question about the program itself, and its answer is the
   // definition: the ask-check must not treat "wdym" as the subject it has to find.
-  "wdym", "wym", "mean", "means", "meaning", "exactly",
+  "wdym",
+  "wym",
+  "mean",
+  "means",
+  "meaning",
+  "exactly",
 ]);
 
 const SUBJECT_FILLER = new Set([
-  "deal", "story", "status", "point", "thing", "stuff", "difference", "happens", "happen",
-  "mean", "means", "going", "gonna", "yall", "gng", "lowk", "lwk", "btw", "also", "like", "about",
+  "deal",
+  "story",
+  "status",
+  "point",
+  "thing",
+  "stuff",
+  "difference",
+  "happens",
+  "happen",
+  "mean",
+  "means",
+  "going",
+  "gonna",
+  "yall",
+  "gng",
+  "lowk",
+  "lwk",
+  "btw",
+  "also",
+  "like",
+  "about",
   // "what are some other ysws" took "other" as the subject and answered with "Some rules are
   // settled, while others still need a decision": the question's subject was the word other.
-  "other", "others", "another", "else", "some", "any", "more", "such",
+  "other",
+  "others",
+  "another",
+  "else",
+  "some",
+  "any",
+  "more",
+  "such",
 ]);
 function subjectOf(question: string): string | null {
   const asked = questionTokens(question);
@@ -2234,7 +2022,11 @@ function participationAnswer(
     !/\bwhat can i build\b/i.test(question) &&
     (/\b(?:first|good|starter|beginner|easy)\b[^?]{0,25}\bproject\b/i.test(question) ||
       /\bwhat should i build\b/i.test(question));
-  const phrase = asksWhetherItCounts ? /\bwhat counts as a project\?/i : asksFirstProject ? /\bwhat can i build\?/i : null;
+  const phrase = asksWhetherItCounts
+    ? /\bwhat counts as a project\?/i
+    : asksFirstProject
+      ? /\bwhat can i build\?/i
+      : null;
   if (!phrase) return null;
   // Retrieval is written by a model and does not always bring the passage that answers this ask, so
   // the ask went unanswered on the runs where it did not. Fetch the passage itself when it is missing.
@@ -2279,66 +2071,6 @@ function participationAnswer(
   return null;
 }
 
-function bodyMatchAnswer(question: string, passages: Array<{ source?: string; heading?: string | null; text?: string }>): AnswerResult | null {
-  // Disabled: the answer model answers from the retrieved passages now, and a hardcoded producer
-  // here answered or refused in its place. Kept as the reference for the tests that pinned its behaviour.
-  return null;
-  const asked = questionTokens(question);
-  if (asked.length < 2) return null;
-  const subject = subjectOf(question);
-  const wantsNumber = /\bhow (much|many)\b|\bprice\b|\bcost\b|\bhow long\b/i.test(question);
-  let best: { sentence: string; source: string | null; coverage: number } | null = null;
-  for (const passage of passages.slice(0, 4)) {
-    const body = String(passage.text || "")
-      .split("\n")
-      .filter((line) => !line.trim().startsWith("#"))
-      .join(" ")
-      // A docs heading is followed by its own anchor URL, and that slug repeats the question
-      // word for word (".../faq#how-many-projects-can-i-ship"), so it scored as a perfect match
-      // and shipped as the answer. A URL is never an answer: strip links before the split.
-      .replace(/\((?:https?:\/\/|\/)[^)]*\)/g, " ")
-      .replace(/https?:\/\/\S+/g, " ")
-      .replace(/\s+/g, " ")
-      .trim();
-    for (const raw of body.split(/(?<=[.!?])\s+/)) {
-      const sentence = raw.trim();
-      if (sentence.length < 20 || sentence.length > 400) continue;
-      if (!/[a-z]{3,}/i.test(sentence)) continue;
-      if (!isSubstantive(sentence)) continue;
-      // A chunk on a Q/A page starts with the page's own question. That is not an
-      // answer, and answering with it is worse than the hedge it replaced.
-      if (/\?\s*$/.test(sentence) || /^Q:/.test(sentence)) continue;
-      const tokens = retrieve.tokenize(sentence.toLowerCase()) as string[];
-      const covered = asked.filter((token: string) => tokens.some((t: string) => tokensOverlap(t, token))).length;
-      const coverage = covered / asked.length;
-      if (coverage < 0.5) continue;
-      // A two-word fragment sharing one word is not coverage: "what can i say gng" reached the
-      // ship passage on the word "say". A short question needs every one of its words.
-      if (asked.length <= 2 && covered < asked.length) continue;
-      if (subject && !tokens.some((token: string) => tokensOverlap(token, subject))) continue;
-      if (wantsNumber && !/\d/.test(sentence)) continue;
-      if (!best || coverage > best.coverage) best = { sentence, source: passage.source || null, coverage };
-    }
-  }
-  if (!best) {
-    // Nothing covers the question lexically. If the top passage opens with its own
-    // question and answers it on the next line, that answer is the page's answer to
-    // this question: retrieval already decided the passage is about it.
-    const top = String(passages[0]?.text || "")
-      .replace(/\((?:https?:\/\/|\/)[^)]*\)/g, " ")
-      .replace(/https?:\/\/\S+/g, " ");
-    const sentences = top
-      .split(/(?<=[.!?])\s+/)
-      .map((s: string) => s.trim())
-      .filter(Boolean);
-    const asked = sentences.findIndex((s: string) => /\?\s*$/.test(s));
-    const next = asked === -1 ? "" : sentences[asked + 1] || "";
-    if (next.length >= 20) best = { sentence: next, source: passages[0].source || null, coverage: 0.5 };
-  }
-  if (!best) return null;
-  return { source: best.source, answer: best.sentence, direct: true };
-}
-
 // Does the message name anything the program owns? Used where a silent outcome is on the
 // table: a message naming nothing of the program is not a program question, so a refusal on it
 // is the bot answering a question nobody asked.
@@ -2355,7 +2087,8 @@ function answerAboutQuestion(question: string, answer: string): boolean {
 // program, and this bot has nothing to say about it.
 function asksAboutOtherPrograms(text: string) {
   const t = String(text || "");
-  if (/\b(?:other|another|else)\b/i.test(t) && /\b(?:ysws|yswses|programs?|events?|hackathons?|channels?)\b/i.test(t)) return true;
+  if (/\b(?:other|another|else)\b/i.test(t) && /\b(?:ysws|yswses|programs?|events?|hackathons?|channels?)\b/i.test(t))
+    return true;
   return /\bwhat else (?:is|are) (?:there|out there)\b/i.test(t);
 }
 
@@ -2375,7 +2108,8 @@ function namesProgram(text: string) {
 // A question word opens a new ask anywhere; an auxiliary verb only opens one after a conjunction or
 // the end of a sentence. Without that split, "we can work till we are 19 or 18?" became two asks -
 // "we can work till we" and "are 19 or 18" - and the real question was never answered.
-const ASK_WORD_RE = /^(?:what|whats|who|whos|when|whens|where|wheres|why|whys|how|hows|which|explain|tell|list|show|give)$/i;
+const ASK_WORD_RE =
+  /^(?:what|whats|who|whos|when|whens|where|wheres|why|whys|how|hows|which|explain|tell|list|show|give)$/i;
 const ASK_AUX_RE = /^(?:can|could|do|does|did|is|are|was|were|will|would|should|any)$/i;
 const ASK_CONNECTOR = new Set(["and", "also", "so", "then", "plus", "or", "but", "&"]);
 const FILLER_PART_RE = /^(?:and|so|also|but|ok|okay|tell me|tell us|please|thanks)$/i;
@@ -2480,7 +2214,12 @@ async function answerOrChat(
               for (const sentence of String(part.answer).split(/(?<=[.!?])\s+/)) {
                 const clean = sentence.trim();
                 if (!clean) continue;
-                const flat = clean.toLowerCase().replace(/\[e\d+\]/g, "").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+                const flat = clean
+                  .toLowerCase()
+                  .replace(/\[e\d+\]/g, "")
+                  .replace(/[^a-z0-9 ]+/g, " ")
+                  .replace(/\s+/g, " ")
+                  .trim();
                 if (seenSentences.has(flat)) continue;
                 seenSentences.add(flat);
                 keptSentences.push(clean);
@@ -2529,7 +2268,9 @@ async function answerOrChat(
   const asksAboutFraud = /\b(?:fraud|cheat\w*|fak(?:e|ed|ing)\w*|banned?|ban)\b/i.test(question);
   let droppedFraud = false;
   if (!asksAboutFraud) {
-    const kept = passages.filter((passage) => !/fraud means|permanent ban from this event/i.test(String(passage.text || "")));
+    const kept = passages.filter(
+      (passage) => !/fraud means|permanent ban from this event/i.test(String(passage.text || "")),
+    );
     if (kept.length !== passages.length) {
       passages = kept;
       droppedFraud = true;
@@ -2538,11 +2279,29 @@ async function answerOrChat(
   // Only when a fraud passage had to go: ask again with the question's own noun, so the
   // answer comes from the passage that is actually about it.
   if (droppedFraud) {
-    const GENERIC_QUESTION_WORDS = new Set(["happens", "project", "about", "thing", "things", "stuff", "please", "works", "doing", "going", "there", "which"]);
-    const specific = questionTokens(question).filter((token: string) => token.length >= 5 && !GENERIC_QUESTION_WORDS.has(token));
+    const GENERIC_QUESTION_WORDS = new Set([
+      "happens",
+      "project",
+      "about",
+      "thing",
+      "things",
+      "stuff",
+      "please",
+      "works",
+      "doing",
+      "going",
+      "there",
+      "which",
+    ]);
+    const specific = questionTokens(question).filter(
+      (token: string) => token.length >= 5 && !GENERIC_QUESTION_WORDS.has(token),
+    );
     if (specific.length) {
       try {
-        const extra = knowledge.getEvidenceContext(specific.join(" "), programId, { semanticFallback: true, matchQuestion: question });
+        const extra = knowledge.getEvidenceContext(specific.join(" "), programId, {
+          semanticFallback: true,
+          matchQuestion: question,
+        });
         const more = (extra && extra.passages) || [];
         if (more.length) passages.push(...more);
       } catch {
@@ -2559,7 +2318,10 @@ async function answerOrChat(
     const nouns = questionTokens(question).join(" ");
     if (nouns) {
       try {
-        const more = knowledge.getEvidenceContext(nouns, programId, { semanticFallback: true, matchQuestion: question });
+        const more = knowledge.getEvidenceContext(nouns, programId, {
+          semanticFallback: true,
+          matchQuestion: question,
+        });
         const extra = (more && more.passages) || [];
         if (extra.length) passages.push(...extra);
       } catch {
@@ -2680,12 +2442,19 @@ async function answerOrChat(
     .replace(/UNRESOLVED:[\s\S]*$/i, "")
     .trim();
   const firstGrounded = Boolean(
-    firstAnswer && firstAnswer.source && String(firstAnswer.source).trim().toUpperCase() !== "NONE" && firstAnswerClean && !HEDGE_RE.test(firstAnswerClean),
+    firstAnswer &&
+    firstAnswer.source &&
+    String(firstAnswer.source).trim().toUpperCase() !== "NONE" &&
+    firstAnswerClean &&
+    !HEDGE_RE.test(firstAnswerClean),
   );
   // If the first call grounded, it ships - with the same passage citations the retry would carry.
   // The retry is for a first call that came back empty or hedged, not a second opinion.
   if (firstGrounded && !result && firstAnswer) {
-    log.info("answer", `first_answer_kept question="${question}" source=${firstAnswer.source || "NONE"} answer_from=first`);
+    log.info(
+      "answer",
+      `first_answer_kept question="${question}" source=${firstAnswer.source || "NONE"} answer_from=first`,
+    );
     return withPassageCitations(firstAnswer, passages, prog);
   }
   if (!firstGrounded && (emptyReply || hedged) && passages.length) {
@@ -2696,8 +2465,20 @@ async function answerOrChat(
       .filter(Boolean)
       .join("\n\n");
     log.info("answer", `retry_asking question="${question}" passages=${passages.length}`);
-    const again = await answer.getGroundedAnswer(question, corpus, nudge, prog, channel, { isPing, inHelpChannel });
-    log.info("answer", `retry_result question="${question}" source=${(again && again.source) || "NONE"} answer="${String((again && again.answer) || "").slice(0, 120)}"`);
+    // The retry is a bonus: when the provider fails here, the first result still stands.
+    let again: AnswerResult | null = null;
+    try {
+      again = await answer.getGroundedAnswer(question, corpus, nudge, prog, channel, { isPing, inHelpChannel });
+    } catch (error: unknown) {
+      log.info(
+        "answer",
+        `retry_failed question="${question}": ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+    log.info(
+      "answer",
+      `retry_result question="${question}" source=${(again && again.source) || "NONE"} answer="${String((again && again.answer) || "").slice(0, 120)}"`,
+    );
     if (again && String(again.answer || "").trim() && !HEDGE_RE.test(String(again.answer || ""))) {
       // The model answered from the retrieved passages on the retry. Ship it: every gate below was
       // written for the hardcoded passage tier and was throwing this answer away, which is why the
@@ -2723,7 +2504,6 @@ async function answerOrChat(
   // left a hole, because a run whose retrieval missed the list cached a confident
   // non-answer. So an enumeration goes straight to the passage tier.
   const enumerationOnly = enumeratingQuestion(question) && Boolean(enumerationAnswer(question, passages));
-  const yesNoOnly = yesNoQuestion(question) && Boolean(directPassageAnswer(question, passages));
   const why = hedged
     ? "a hedged reply"
     : enumerationMiss
@@ -2736,35 +2516,25 @@ async function answerOrChat(
             ? "a reply that never said when"
             : "no reply";
   if (
-    (enumerationOnly || yesNoOnly || emptyReply || hedged || enumerationMiss || pointerOnly || factMiss || timeMiss) &&
-    passages.length
+    (enumerationOnly || emptyReply || hedged || enumerationMiss || pointerOnly || factMiss || timeMiss) &&
+    passages.length &&
+    enumeratingQuestion(question)
   ) {
-    const direct = enumeratingQuestion(question)
-      ? enumerationAnswer(question, passages)
-      : directPassageAnswer(question, passages);
+    const direct = enumerationAnswer(question, passages);
     if (direct) {
       const groundedRaw = applyGroundingBoundary(withPassageCitations(direct, passages, prog), prog, question, corpus);
       // The passage answer has to be about the question: "what are toolbelts" got the tracks
       // sentence from this tier because the passage set overlapped and the sentence did not.
-      const grounded = groundedRaw && answerAboutQuestion(question, String(groundedRaw.answer || "")) ? groundedRaw : null;
+      const grounded =
+        groundedRaw && answerAboutQuestion(question, String(groundedRaw.answer || "")) ? groundedRaw : null;
       if (grounded) {
-        log.info("answer", `direct_passage_answer replaced ${why} source=${direct.source || "NONE"} question="${question}"`);
+        log.info(
+          "answer",
+          `direct_passage_answer replaced ${why} source=${direct.source || "NONE"} question="${question}"`,
+        );
         result = grounded;
       } else {
         log.info("answer", "direct_passage_answer rejected by the grounding boundary");
-      }
-    } else {
-      const body = bodyMatchAnswer(question, passages);
-      if (body) {
-        const grounded = applyGroundingBoundary(withPassageCitations(body, passages, prog), prog, question, corpus);
-        if (grounded) {
-          log.info("answer", `body_match replaced ${hedged ? "a hedged reply" : "no reply"} source=${body.source || "NONE"} question="${question}"`);
-          result = grounded;
-        } else {
-          log.info("answer", "body_match rejected by the grounding boundary");
-        }
-      } else {
-        log.info("answer", `direct_passage_answer no heading match question="${question}"`);
       }
     }
   }
@@ -2776,105 +2546,43 @@ async function answerOrChat(
     result = { source: null, answer: "", unclear: true };
     log.info("answer", `empty_reply became uncertainty question="${question}"`);
   }
-  // The passage tier can hand back something just as useless as what it replaced: a bare
-  // link for "what happens if my project gets rejected?", or the same rate sentence for a
-  // money question. If the answer still fails the same tests, say it cannot be confirmed
-  // rather than shipping it.
   // A reply that was nothing but reasoning strips down to nothing. Treat that as an
   // unclear answer, so the honest line is posted instead of a bare placeholder.
-  if (result?.answer && !String(result.answer).replace(/<think[\s\S]*?<\/think>/gi, "").replace(/<\/?think>/gi, "").trim()) {
-    const fallback = bodyMatchAnswer(question, passages);
-    const grounded = fallback ? applyGroundingBoundary(fallback, prog, question, corpus) : null;
-    if (grounded) {
-      log.info("answer", `reasoning_only_reply replaced by the passage answer source=${grounded.source || "NONE"} question="${question}"`);
-      result = grounded;
-    } else {
-      log.info("answer", `empty after stripping reasoning question="${question}"`);
-      result = { source: null, answer: "", unclear: true };
-    }
+  if (
+    result?.answer &&
+    !String(result.answer)
+      .replace(/<think[\s\S]*?<\/think>/gi, "")
+      .replace(/<\/?think>/gi, "")
+      .trim()
+  ) {
+    log.info("answer", `empty after stripping reasoning question="${question}"`);
+    result = { source: null, answer: "", unclear: true };
   }
 
-  // If a passage answers the question, a refusal must never ship. The model hedges on
-  // "what happens if my project gets rejected?" and the refusal was going out while the
-  // docs answer it in the passage we already had. A refusal is only honest when nothing
-  // above the answer threshold exists, so the fallback is the passage sentence itself.
+  // A list the docs hold must not be refused: the list is read straight out of the passages. The
+  // search queries are written by a model, so when the first retrieval missed the list, ask once
+  // more with the plain question, which is deterministic.
   const looksRefusal = (text: string) =>
     /can'?t confirm|couldn'?t confirm|could not confirm|not in the docs|closest loaded doc|still underground|don'?t have (?:that|the|any)|no information/i.test(
       text || "",
     );
-  // This runs even when nothing was retrieved: on the runs that refused, retrieval came back
-  // empty, so guarding the retry on passages.length is what let the refusal ship anyway.
-  if (!result || result.unclear || looksRefusal(String(result.answer || ""))) {
-    const faqEntry = faqHeadingAnswer(question, programId);
-    const fallback = faqEntry
-      ? faqEntry
-      : passages.length
-        ? enumeratingQuestion(question)
-          ? enumerationAnswer(question, passages)
-          : directPassageAnswer(question, passages)
-        : null;
-    let grounded = fallback ? applyGroundingBoundary(fallback, prog, question, corpus) : null;
-    // The heading tier needs a heading that covers the question, and on a refusal that is
-    // exactly what is missing ("no heading match"). A refusal is the moment to search the
-    // passage bodies, which is where the resubmission sentence actually lives.
-    if (!grounded && passages.length) {
-      const byBody = bestRefusalSentence(question, passages) || bodyMatchAnswer(question, passages);
-      grounded = byBody ? applyGroundingBoundary(byBody, prog, question, corpus) : null;
-      if (grounded) log.info("answer", `refusal_replaced_by_body_match question="${question}"`);
+  if (enumeratingQuestion(question) && (!result || result.unclear || looksRefusal(String(result.answer || "")))) {
+    const listFrom = (found: typeof passages) => {
+      const list = found.length ? enumerationAnswer(question, found) : null;
+      return list ? applyGroundingBoundary(list, prog, question, corpus) : null;
+    };
+    let grounded = listFrom(passages);
+    if (!grounded) {
+      try {
+        const plain = await evidenceForQuestion(retrievalQuery(question), question, programId, prog, channel, false);
+        grounded = listFrom(((plain && plain.passages) || []).slice(0, 10));
+      } catch {
+        log.debug("answer", "plain retrieval retry failed");
+      }
     }
     if (grounded) {
       log.info("answer", `refusal_replaced_by_passage source=${grounded.source || "NONE"} question="${question}"`);
       result = grounded;
-    } else {
-      // The search queries are written by a model, so the same question can retrieve a
-      // different set of passages on different runs, and on some runs the answering passage
-      // is not in it at all. Ask again with the plain question, which is deterministic,
-      // before letting a refusal ship.
-      try {
-        // lib/lookup.ts has no knowledge import: the first version of this called one and
-        // threw, the error was swallowed, and the refusal shipped. Use this module's retrieval.
-        const plain = await evidenceForQuestion(retrievalQuery(question), question, programId, prog, channel, false);
-        const more = (plain && plain.passages) || [];
-        // directPassageAnswer reads the top three passages, which is right for a first pass
-        // and too narrow for a retry whose whole point is that the first pass missed.
-        const wide = more.slice(0, 10);
-        const retry = wide.length
-          ? enumeratingQuestion(question)
-            ? enumerationAnswer(question, wide)
-            : directPassageAnswer(question, wide)
-          : null;
-        const groundedRetry = retry ? applyGroundingBoundary(retry, prog, question, corpus) : null;
-        if (groundedRetry) {
-          log.info("answer", `refusal_replaced_by_plain_retrieval source=${groundedRetry.source || "NONE"} question="${question}"`);
-          result = groundedRetry;
-        }
-        // A reworded docs question never reaches its passage when the model-written queries miss
-        // it: "what's the deal with ore?" ranked the ore page below prose on every run. Look the
-        // subject up in the corpus index directly and answer from the chunks that contain it.
-        if (!result || result.unclear || looksRefusal(String(result.answer || ""))) {
-          const subject = subjectOf(question);
-          if (subject) {
-            try {
-              const idx = require("./knowledge").getIndex(programId);
-              const pattern = new RegExp(`\\b${escapeRegExp(subject)}`, "i");
-              const hits = (idx.docs || [])
-                .map((doc: any) => doc.chunk)
-                .filter((chunk: any) => chunk && pattern.test(`${chunk.text || ""} ${chunk.heading || ""}`))
-                .slice(0, 6);
-              const found = hits.length ? bodyMatchAnswer(question, hits) || directPassageAnswer(question, hits) : null;
-              const groundedSubject = found ? applyGroundingBoundary(found, prog, question, corpus) : null;
-              if (groundedSubject) {
-                log.info("answer", `refusal_replaced_by_subject_lookup subject=${subject} source=${groundedSubject.source || "NONE"} question="${question}"`);
-                result = groundedSubject;
-              }
-            } catch (error: unknown) {
-              log.debug("answer", `subject lookup failed: ${error instanceof Error ? error.message : String(error)}`);
-            }
-          }
-        }
-      } catch {
-        log.debug("answer", "plain retrieval retry failed");
-      }
     }
   }
 
@@ -2889,21 +2597,8 @@ async function answerOrChat(
   // none of those, and it was throwing away "heh, glad that landed" as furniture, which left the
   // reply path with nothing and the message silent.
   if (answerMode !== "general" && result?.answer && badAnswer(String(result.answer))) {
-    // The model wrote something the tier will not ship, and that used to end in the canned
-    // refusal even though the answering passage had already been retrieved. Answer with the
-    // passage's own sentence instead, but only when that sentence carries the answer's predicate
-    // and survives the same test the written answer just failed; otherwise decline.
-    const rescued = passages.length ? answerSentenceFor(question, passages) : null;
-    if (rescued && !badAnswer(String(rescued.answer || ""))) {
-      log.info(
-        "answer",
-        `unusable_answer_replaced_by_passage source=${rescued.source || "NONE"} question="${question}"`,
-      );
-      result = rescued;
-    } else {
-      log.info("answer", `answer still unusable after the passage tier question="${question}"`);
-      result = { source: null, answer: "", unclear: true };
-    }
+    log.info("answer", `answer unusable question="${question}"`);
+    result = { source: null, answer: "", unclear: true };
   }
 
   // A heading, a breadcrumb or a link list is not an answer, however confident it looks.
@@ -2913,7 +2608,7 @@ async function answerOrChat(
   // No exemption for a direct answer: the roster that answered "like after the loadout pfp?" is a
   // direct FAQ answer, and a direct answer is only right when its passage covers what was asked.
   if (result?.answer && process.env.ORRY_NO_ASK !== "1") {
-    const subject = askSubjectTokens(question, prog?.name || null, programId || null);
+    const subject = askSubjectTokens(question, (typeof prog === "object" && prog?.name) || null, programId || null);
     if (subject.length) {
       const answerTokens = retrieve.tokenize(String(result.answer).toLowerCase()) as string[];
       const sharesStem = (a: string, b: string) => {
@@ -2947,7 +2642,10 @@ async function answerOrChat(
           passageTokens.some((t: string) => tokensOverlap(t, token) || sharesStem(t, token)),
         );
         if (!covers) return false;
-        const padded = ` ${text.replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim()} `;
+        const padded = ` ${text
+          .replace(/[^a-z0-9 ]+/g, " ")
+          .replace(/\s+/g, " ")
+          .trim()} `;
         for (let i = 0; i + 4 <= answerWords.length; i += 1) {
           if (padded.includes(` ${answerWords.slice(i, i + 4).join(" ")} `)) return true;
         }
@@ -2959,7 +2657,14 @@ async function answerOrChat(
       // The ask-coverage test exists so a docs answer cannot dodge the question with an adjacent
       // fact. Conversation is not a docs answer: "Quiet down here, just the way I like it" does not
       // contain the words "mine" and "today", and the guard dropped it as if it were a wrong fact.
-      if (answerMode !== "general" && !addressed && !liftedFromCoveringPassage && result.verbatim !== true && !answersTimeQuestion && answerTokens.length <= 25) {
+      if (
+        answerMode !== "general" &&
+        !addressed &&
+        !liftedFromCoveringPassage &&
+        result.verbatim !== true &&
+        !answersTimeQuestion &&
+        answerTokens.length <= 25
+      ) {
         log.info(
           "answer",
           `answer_does_not_address_the_ask question="${question}" subject="${subject.join(",")}" answer="${String(result.answer).slice(0, 120)}"`,
@@ -2979,18 +2684,18 @@ async function answerOrChat(
   // Debris is a docs-answer judgement: a fragment, a heading, a stray citation. A chat line is none
   // of those, and this dropped "hehe, glad that landed" as debris, which left the addressed chat
   // path with nothing and the message silent.
-  if (answerMode !== "general" && result?.answer && result.direct !== true && !sourcedAnswer && debrisAnswer(String(result.answer), question)) {
-    const entry = faqHeadingAnswer(question, programId);
-    if (entry && !debrisAnswer(String(entry.answer))) {
-      log.info("answer", `debris_answer_replaced_by_faq_entry question="${question}"`);
-      result = entry;
-    } else {
-      log.info(
-        "answer",
-        `debris_answer_dropped question="${question}" dropped="${String(result.answer || "").slice(0, 160)}"`,
-      );
-      result = { source: null, answer: "", unclear: true };
-    }
+  if (
+    answerMode !== "general" &&
+    result?.answer &&
+    result.direct !== true &&
+    !sourcedAnswer &&
+    debrisAnswer(String(result.answer), question)
+  ) {
+    log.info(
+      "answer",
+      `debris_answer_dropped question="${question}" dropped="${String(result.answer || "").slice(0, 160)}"`,
+    );
+    result = { source: null, answer: "", unclear: true };
   }
   // Banter that points at another channel is not a program question, and answering it with the
   // help line tells the room the bot thinks it was asked something. Silence instead.
@@ -2998,9 +2703,6 @@ async function answerOrChat(
     log.info("answer", `channel_mention_banter_silenced question="${question}"`);
     result = { ...result, silent: true };
   }
-  // The suggested source is looked up with the same query the answer retrieved with, so a
-  // follow-up keeps the previous question in it.
-  if (result?.unclear && !result.silent) result.suggestedSource = suggestedSourceForQuestion(question, prog, query);
   // Never cache an answer the guard above would have replaced. A cached miss is served
   // from the top of answerOrChat on every later run, before the passage tier can look
   // at it, so one bad model answer would otherwise be permanent.
@@ -3019,7 +2721,7 @@ async function answerOrChat(
   // is wrong even though that passage is real: the passage covers the program, not the thing
   // asked about. A full question gets the refusal; a fragment follow-up is silenced earlier.
   if (result?.answer && !result.silent && process.env.ORRY_NO_ASK !== "1") {
-    const subject = askSubjectTokens(question, prog?.name || null, programId || null);
+    const subject = askSubjectTokens(question, (typeof prog === "object" && prog?.name) || null, programId || null);
     if (subject.length) {
       const answerTokens = retrieve.tokenize(String(result.answer).toLowerCase()) as string[];
       const sharesStem = (a: string, b: string) => {
@@ -3123,8 +2825,6 @@ function knownAnswer({ question, contextPrompt, mode, program: prog = null, skip
 export = {
   idOf,
   bestSentenceFor,
-  bodyMatchAnswer,
-  answerSentenceFor,
   cacheHit,
   dateFallback,
   retrievalQuery,
@@ -3134,13 +2834,11 @@ export = {
   answerOrChat,
   namesProgram,
   asksAboutOtherPrograms,
-  faqHeadingAnswer,
   debrisAnswer,
   answerAboutQuestion,
   knownAnswer,
   exactClaimAllowed,
   applyGroundingBoundary,
-  suggestedSourceForQuestion,
   applyPassageCitations,
   isAuthoritativeOnlyTopic,
   numericClaimsGrounded,

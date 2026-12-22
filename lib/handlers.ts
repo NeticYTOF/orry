@@ -81,6 +81,10 @@ interface ThreadCrowd {
 }
 interface HandlerDb {
   claimMessage(ts: string, channel?: string | null): boolean;
+  claimState(ts: string): { claimed: boolean; completed: boolean; ageMs: number };
+  markCompleted(ts: string): void;
+  releaseClaim(ts: string): void;
+  CLAIM_STALE_MS: number;
   clearTakeover(threadTs: string): void;
   getTicketByThreadTs(
     threadTs?: string,
@@ -173,7 +177,7 @@ interface HandlerSumThread {
   summarizeThreadForHelper(input: { client: SlackClient; channel: string; threadTs: string }): Promise<string | null>;
 }
 interface HandlerRateLimit {
-  check(input: object, options: object): { allowed: boolean; reason?: string };
+  check(input: object, options: object): { allowed: boolean; reason?: string; retryInMs?: number };
 }
 
 const context = contextModule as HandlerContext;
@@ -265,7 +269,6 @@ function stripBotMention(text: string): string {
 function isDirectMessage(event: HandlerEvent): boolean {
   return event.channel_type === "im";
 }
-
 
 async function checkDmRateLimit({
   event,
@@ -939,7 +942,7 @@ async function handleMacroTrigger({
 
 // channel ownership
 async function onMessage(args: HandlerArgs): Promise<void> {
-  const { event, client } = args;
+  const { event } = args;
   const inflight = require("./inflight");
   const ts = event && event.ts;
   const prior = ts ? db.claimState(ts) : { claimed: false, completed: false, ageMs: 0 };

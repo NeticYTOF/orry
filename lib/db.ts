@@ -358,10 +358,9 @@ function markCompleted(ts: DbValue) {
 }
 
 function releaseClaim(ts: DbValue) {
-  query("DELETE FROM answered_messages WHERE ts = ? AND NOT EXISTS (SELECT 1 FROM message_completions WHERE ts = ?)").run(
-    ts,
-    ts,
-  );
+  query(
+    "DELETE FROM answered_messages WHERE ts = ? AND NOT EXISTS (SELECT 1 FROM message_completions WHERE ts = ?)",
+  ).run(ts, ts);
 }
 
 function wasAnswered(ts: DbValue) {

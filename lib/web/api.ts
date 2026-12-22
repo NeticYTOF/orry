@@ -1052,6 +1052,7 @@ function testQuestionExpectedAction({
   settings,
   addressed = false,
   engagement,
+  question,
   grounded,
   hasAnswer = false,
 }: {
@@ -1060,11 +1061,13 @@ function testQuestionExpectedAction({
   settings: TestQuestionSettings;
   addressed?: boolean;
   engagement: EngagementResult;
+  question: string;
   grounded: boolean;
   hasAnswer?: boolean;
 }): ApiResponse {
   const messagePolicy = require("../pipeline/messagePolicy");
-  const plan = messagePolicy.planEngagement({ role, settings, addressed, engagement });
+  const programId = program?.id || null;
+  const plan = messagePolicy.planEngagement({ role, settings, addressed, engagement, question, programId });
   if (!plan.proceed) return { expectedAction: "silence", reason: plan.reason };
   const aiOff = program?.aiAnswers === false || (role === "help" && settings?.aiReplies === false);
   const action =
@@ -1072,7 +1075,18 @@ function testQuestionExpectedAction({
       ? addressed
         ? "uncertain"
         : "silence"
-      : messagePolicy.finalAction({ role, settings, addressed, kind: plan.kind, grounded, hasAnswer, unclear: false });
+      : messagePolicy.finalAction({
+          role,
+          settings,
+          addressed,
+          kind: plan.kind,
+          grounded,
+          hasAnswer,
+          unclear: false,
+          topical:
+            grounded ||
+            (addressed ? messagePolicy.inScope(question, programId) : messagePolicy.programSubject(question)),
+        });
   const map: Record<string, string> = {
     reply: "reply",
     reply_chat: "reply",
@@ -1153,6 +1167,7 @@ async function internalTestQuestion(programId: string, body: TestQuestionBody = 
     settings,
     addressed,
     engagement,
+    question,
     grounded,
     hasAnswer: Boolean(result?.answer),
   });

@@ -14,7 +14,7 @@ helpers, and learns from resolutions.
 - Local: `C:\Users\aarav\Projects\Rivet`
 - Serving `#loadout` (main/ambient), `#loadout-help` (help/tickets),
   `#loadout-development` (weekly report + `@`-mentions only)
-- Suite: **101/101 core + 20/20 wizard green**, typecheck + prettier clean
+- Suite: core + wizard green, typecheck + prettier clean
 - Model: answers `deepseek/deepseek-v4-flash-0731`, intent
   `openai/gpt-5.4-nano`, both via Hack Club AI (`HCAI_API_KEY`)
 
@@ -120,8 +120,8 @@ Casing: `Loadout`, `Hack Club`, `YSWS` — never `LOADOUT`/`Cores`/`yswe`.
 ```powershell
 cd C:\Users\aarav\Projects\Rivet
 git pull --ff-only; git status --short
-bun index.ts --doctor        # expect 9 passed, 0 failures (1 passcode warn ok)
-bun run test 2>&1 | tail -2  # expect 99/99 (wizard: bun run test:wizard, 19/19)
+bun index.ts --doctor        # expect 0 failures (warnings are ok)
+bun run test 2>&1 | tail -2  # expect every file passed (wizard: bun run test:wizard)
 ```
 
 Then check the two processes are alive before doing anything else.

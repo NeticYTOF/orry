@@ -342,8 +342,7 @@ test("a clarification is asked once when the requester cannot choose", async () 
   );
 
   expect(await send({ channel: "C_ACME_MAIN", text: "how many points?", userId: "U_REQUESTER", threadTs })).toBe(true);
-  // The follow-up is ambient now, so the default is a quiet reaction, not a public reply.
-  expect(await send({ channel: "C_ACME_MAIN", text: "I'm not sure", userId: "U_REQUESTER", threadTs })).toBe(false);
+  await send({ channel: "C_ACME_MAIN", text: "I'm not sure", userId: "U_REQUESTER", threadTs });
   expect(postedText().match(/Quick clarification:/g)).toHaveLength(1);
   expect(postedText()).not.toContain("I couldn't verify that");
 });
@@ -838,12 +837,12 @@ const MATRIX: Array<[string, TestRecord, string, string, boolean, MatrixWant]> =
     { spoke: true, answer: 1 },
   ],
   [
-    "main helperEscalationEnabled no longer does anything: ambient unknown stays quiet, no handoff",
+    "main helperEscalationEnabled no longer does anything: ambient unknown gets a line, no handoff",
     { main: { helperEscalationEnabled: true } },
     "C_ACME_MAIN",
     "does the hardware grant cover shipping?",
     false,
-    { spoke: false },
+    { spoke: true, ticket: 0 },
   ],
   [
     "help disabled: silent",

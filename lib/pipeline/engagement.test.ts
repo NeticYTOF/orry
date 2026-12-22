@@ -13,7 +13,14 @@ async function gate(message: string, role: string, addressed: boolean, classifie
   intent.classifyIntentContext = async () => classifierResult;
   try {
     const engaged = await engagement.classify({ message, program: null, role, addressed });
-    return messagePolicy.planEngagement({ role, settings, addressed, addressedHow: "mention", engagement: engaged });
+    return messagePolicy.planEngagement({
+      role,
+      settings,
+      addressed,
+      addressedHow: "mention",
+      engagement: engaged,
+      question: message,
+    });
   } finally {
     intent.classifyIntentContext = original;
   }
@@ -42,14 +49,11 @@ test("an addressed or ambient program question is still answered", async () => {
   assert.equal((await gate("how do i submit my project", "dm", true, question)).proceed, true);
 });
 
-test("a classifier that is down is silence unless the message is addressed and question-shaped", async () => {
-  for (const [role, addressed] of [
-    ["main", false],
-    ["help", false],
-  ] as const) {
-    const plan = await gate("how do i submit my project", role, addressed, null);
-    assert.equal(plan.proceed, false, `${role} addressed=${addressed}`);
-  }
+test("a classifier that is down is silence unless the message is addressed", async () => {
+  // A main channel still tries a question that names the program; chatter and help stay quiet.
+  assert.equal((await gate("how do i submit my project", "main", false, null)).proceed, true);
+  assert.equal((await gate("why is it so quiet?", "main", false, null)).proceed, false);
+  assert.equal((await gate("how do i submit my project", "help", false, null)).proceed, false);
   for (const role of ["main", "help", "dm"]) {
     assert.equal((await gate("how do i submit my project", role, true, null)).proceed, true, role);
     // Addressed never means silence: "ok" spoken to Orry gets one short line even on an outage.

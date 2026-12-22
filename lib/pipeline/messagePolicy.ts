@@ -7,8 +7,30 @@ const CHAT_INTENTS = new Set([...GENERAL_INTENTS, "human_conversation", "unrelat
 // "nice" on its own is. Emoji and Slack emoji names are stripped before the test, so a message
 // that is only emoji counts as an ack.
 const ACK_WORDS = new Set([
-  "done", "ok", "okay", "k", "cool", "nice", "thanks", "thank", "you", "ty", "thx", "lol",
-  "lmao", "rofl", "got", "it", "sure", "yes", "yeah", "yep", "yea", "no", "nope", "+1",
+  "done",
+  "ok",
+  "okay",
+  "k",
+  "cool",
+  "nice",
+  "thanks",
+  "thank",
+  "you",
+  "ty",
+  "thx",
+  "lol",
+  "lmao",
+  "rofl",
+  "got",
+  "it",
+  "sure",
+  "yes",
+  "yeah",
+  "yep",
+  "yea",
+  "no",
+  "nope",
+  "+1",
 ]);
 function ackOnly(text: string): boolean {
   const cleaned = String(text || "")
@@ -20,22 +42,21 @@ function ackOnly(text: string): boolean {
     .toLowerCase();
   // An empty question is not an ack: a message that was only a mention is handled by the mention
   // branches, and ackOnly must not decide it here. Emoji-only text does count.
-  if (!cleaned) return String(text || "").replace(/<@[A-Z0-9]+(?:\|[^>]+)?>/gi, "").trim().length > 0;
+  if (!cleaned)
+    return (
+      String(text || "")
+        .replace(/<@[A-Z0-9]+(?:\|[^>]+)?>/gi, "")
+        .trim().length > 0
+    );
   const words = cleaned.split(" ").filter(Boolean);
   return words.length > 0 && words.every((word) => ACK_WORDS.has(word));
 }
-// Greetings and thanks to Orry are addressed, but they ask nothing.
-const NOT_A_QUESTION = new Set(["human_conversation", "unrelated_chatter", "addressed_smalltalk"]);
 interface EngagementSettings {
   enabled?: boolean;
   mentionReplies?: boolean;
   generalMentionChat?: boolean;
   ambientProgramReplies?: boolean;
-  // What an unaddressed, ungrounded program question gets in a main channel.
-  ambientUncertainReply?: string;
 }
-const AMBIENT_UNCERTAIN_REPLIES = ["silent", "reply"] as const;
-type AmbientUncertainReply = (typeof AMBIENT_UNCERTAIN_REPLIES)[number];
 interface EngagementResult {
   intent?: string | null;
   engage?: boolean;
@@ -48,6 +69,7 @@ interface PlanOptions {
   // The thread the message belongs to, when there is one: a follow-up can carry its subject
   // there instead of in its own words.
   threadText?: string;
+  programId?: string | null;
   addressed?: boolean;
   addressedHow?: string;
   engagement?: EngagementResult | null;
@@ -64,28 +86,28 @@ interface FinalActionOptions {
   grounded?: boolean;
   hasAnswer?: boolean;
   unclear?: boolean;
-  noEscalate?: boolean;
   requireGrounded?: boolean;
 }
 
-// Why an addressed message (mention, thread reply, DM) gets no reply, or null
-// when the classifier called it a question. A classifier error is silence too:
-// better an unanswered question than a guess posted at someone.
-// Another programme's own details, named in a message: not this bot's to answer, even when someone
-// mentions it directly.
 // Deliberately dumb, and the reason it exists is that it must not depend on a provider: a message is
 // question shaped when it ends in a question mark or opens with a question word.
 function questionShaped(text: string) {
-  const t = String(text || "").replace(/<@[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+  const t = String(text || "")
+    .replace(/<@[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
   if (!t) return false;
   if (/\?/.test(t)) return true;
-  if (/^(?:what|whats|who|whos|when|whens|where|wheres|why|whys|how|hows|which|is|are|was|were|can|could|do|does|did|should|will|would|any)\b/i.test(
-    t,
-  ))
+  if (
+    /^(?:what|whats|who|whos|when|whens|where|wheres|why|whys|how|hows|which|is|are|was|were|can|could|do|does|did|should|will|would|any)\b/i.test(
+      t,
+    )
+  )
     return true;
   return (
-    /\b(?:how|what|where|when|why|who|which)\s+(?:do|does|did|can|could|should|would|will)\s+(?:i|we|you|they)\b/i.test(t) ||
-    /\b(?:can|could|should|do|does|did|is|are|will|would)\s+(?:i|we|you)\b/i.test(t)
+    /\b(?:how|what|where|when|why|who|which)\s+(?:do|does|did|can|could|should|would|will)\s+(?:i|we|you|they)\b/i.test(
+      t,
+    ) || /\b(?:can|could|should|do|does|did|is|are|will|would)\s+(?:i|we|you)\b/i.test(t)
   );
 }
 
@@ -94,25 +116,28 @@ function questionShaped(text: string) {
 // is up" and "why is it so quiet" are all questions with no subject, and being posted in the
 // Loadout channel does not give them one.
 const PROGRAM_SUBJECT =
-  /\b(?:loadout|orry|ysws|hack\s*club|ores?|xp|toolbelts?|tracks?|levels?|lv\.?\s?\d+|prizes?|gear|shop|catalog|discounts?|ship(?:ping|ped|s)?|submissions?|submit(?:ting)?|projects?|hours?|reviews?|reviewers?|drafts?|deadlines?|eligib\w*|applications?|themes?|research\s+mode|bount(?:y|ies)|orgs?|organi[sz]ers?|jerry|fazin|netic|kernel|hardware|compute|systems)\b/i;
+  /\b(?:loadout|orry|ysws|hack\s*club|ores?|bolts?|points?|requisitions?|custom\s+orders?|xp|toolbelts?|tracks?|levels?|lv\.?\s?\d+|prizes?|gear|shop|catalog|discounts?|ship(?:ping|ped|s)?|submissions?|submit(?:ting)?|projects?|hours?|reviews?|reviewers?|drafts?|deadlines?|eligib\w*|applications?|themes?|research\s+mode|bount(?:y|ies)|orgs?|organi[sz]ers?|jerry|fazin|netic|kernel|hardware|compute|systems)\b/i;
 function programSubject(text: string) {
   return PROGRAM_SUBJECT.test(String(text || ""));
 }
 
+// The list above is Loadout's vocabulary. Another program's words are not in it, so for any other
+// program an ambient message is left to the classifier's verdict.
+// A bare "how do i do this" names nothing under any program.
+const BARE_ASK =
+  /^\W*(?:how|what|why|where|when)(?:\s+(?:do|can|could|should|would|is|are|i|we|you|about))*\s+(?:this|that|it)\W*$/i;
+function inScope(text: string, programId: string | null = null) {
+  if (programId && programId !== "loadout" && programId !== "shared")
+    return Boolean(String(text || "").trim()) && !BARE_ASK.test(text);
+  return programSubject(text);
+}
+
+// Another programme's own details, named in a message: not this bot's to answer, even when someone
+// mentions it directly.
 function namesAnotherProgramme(text: string) {
   return /\b(?:ysws|pixl|necrotic|horizon|masked)\b/i.test(String(text || ""));
 }
 
-
-
-
-// A message about a different program is not a Loadout question. Orry speaks for Loadout, so it
-// stays out of other programs rather than answering or declining them.
-const OTHER_PROGRAMS = /\b(?:pixl|necrotic|horizon)\b/i;
-function otherProgramOnly(text: string) {
-  const t = String(text || "");
-  return OTHER_PROGRAMS.test(t) && !/\b(?:loadout|orry)\b/i.test(t);
-}
 // Naming Loadout and asking something is the signal, whatever the classifier called it. Someone
 // who asks a question about the program by name in the channel gets an honest decline rather than
 // nothing; chatter with no question and no program name still gets nothing.
@@ -128,6 +153,7 @@ function planEngagement({
   engagement,
   question = "",
   threadText = "",
+  programId = null,
 }: PlanOptions) {
   const e = engagement || {};
   if (role === "none") return { proceed: false, reason: "unclaimed_channel" };
@@ -160,12 +186,15 @@ function planEngagement({
         // An addressed chat message gets a reply in the bot's own voice, not the old deflect line:
         // a bot people talk to answers "lol" with a line, and the docs path is only for questions
         // the program's own sources answer.
-        if (CHAT_INTENTS.has(e.intent ?? "") && !programSubject(question))
+        if (settings.generalMentionChat !== false && CHAT_INTENTS.has(e.intent ?? "") && !programSubject(question))
           return { proceed: true, kind: "general", reason: "mention_chat" };
         // A mention that does name the program goes down the program path. Left to fall through it
         // was read as general chat and silenced: "@orry which ysws gives sponsor grant" got no reply
         // at all, which is the one thing a mention must never get.
-        const asked = String(question || "").replace(/^\s*(?:hey|hi|hello|yo)?[,\s]*(?:orry|loadout\s+bot|bot)\b[,\s]*/i, "");
+        const asked = String(question || "").replace(
+          /^\s*(?:hey|hi|hello|yo)?[,\s]*(?:orry|loadout\s+bot|bot)\b[,\s]*/i,
+          "",
+        );
         if (programSubject(question) && !questionShaped(asked) && !questionShaped(question))
           return { proceed: true, kind: "general", reason: "mention_program_chat" };
         if (programSubject(question)) return { proceed: true, kind: "program", reason: "mention_program_question" };
@@ -200,12 +229,13 @@ function planEngagement({
       }
       return { proceed: true, kind: "program", reason: "addressed_program" };
     }
+    if (settings.ambientProgramReplies === false) return { proceed: false, reason: "ambient_off" };
     // Ambient is not silence any more: nobody aimed at the bot and they still wanted the answer.
     // The decision model decides relevance, so its program verdict proceeds and its chatter verdict
     if (
       PROGRAM_INTENTS.has(e.intent ?? "") &&
       questionShaped(question) &&
-      (programSubject(question) || programSubject(threadText))
+      (inScope(question, programId) || inScope(threadText, programId))
     )
       return { proceed: true, kind: "program", reason: "ambient_program_question" };
     // The classifier is a provider call and it does go down. When it does, a question in the channel
@@ -227,30 +257,12 @@ function planEngagement({
   }
   // A help channel is where people ask without addressing anyone, so an ambient program question
   // there still gets its answer; the silence rule is for channels where people talk to each other.
-  if (namedProgramQuestion(question)) return { proceed: true, kind: "program", support: true, reason: "ambient_named_program_question" };
+  if (namedProgramQuestion(question))
+    return { proceed: true, kind: "program", support: true, reason: "ambient_named_program_question" };
   if (e.error) return { proceed: false, reason: "classifier_error_silent" };
   if (e.engage && PROGRAM_INTENTS.has(e.intent ?? ""))
     return { proceed: true, kind: "program", support: true, reason: "help_support" };
   return { proceed: false, reason: "help_chatter" };
-}
-
-// The program's setting wins; otherwise the deployment default from config
-// (ORRY_AMBIENT_UNCERTAIN_REPLY). Anything unrecognised means the quiet default.
-function configuredAmbientDefault(): unknown {
-  try {
-    return require("../config").config?.ambientUncertainReply;
-  } catch (_error: unknown) {
-    return undefined;
-  }
-}
-
-function ambientUncertainMode(settings: EngagementSettings | null | undefined): AmbientUncertainReply {
-  const raw = settings?.ambientUncertainReply ?? configuredAmbientDefault();
-  const value = typeof raw === "string" ? raw.trim().toLowerCase() : "";
-  // "react" was the old default, from when an ambient miss got a thinking_face
-  // reaction. Orry no longer adds reactions, so it means the quiet outcome now.
-  if (value === "react") return "silent";
-  return (AMBIENT_UNCERTAIN_REPLIES as readonly string[]).includes(value) ? (value as AmbientUncertainReply) : "silent";
 }
 
 function finalAction({
@@ -261,63 +273,24 @@ function finalAction({
   grounded = false,
   hasAnswer = false,
   unclear = false,
-  noEscalate = false,
   requireGrounded = false,
   topical = true,
-  namesProgram = true,
 }: FinalActionOptions): FinalAction {
   if (grounded) return "reply";
-  // A message the decision model called related to the program gets a line even when the docs do
-  // not cover it: a short "not in the docs, ask in the help channel" is the floor, and silence is
-  // only for chatter that is not about the program at all. "which ysws gives sponsor grant" going
-  // silent was this rule being broken by the ambient branch below.
-  // Relevance decides, addressed or not: a related question gets a line even when the docs do not
-  // cover it, and an unrelated one is silence however it was aimed. The old "addressed is never
-  // silence / ambient is silence" pair is gone, because nobody aimed at the bot in the ambient
-  // cases either and they still wanted the answer.
-  // An addressed chat message that has an answer gets it, before the ambient rules below. The
-  // kind !== program line was written to keep unaddressed chat quiet, and it silenced the
-  // addressed case too: "@orry how is the mine today" reached the conversational path, produced a
-  // reply, and was dropped here.
   // An addressed chat message always gets a line, whether or not the model produced one: "lol"
   // aimed at the bot is an invitation, and a model that returns nothing is not a reason to stay
   // quiet at someone who spoke to it.
   if (addressed && kind === "general") return "reply_chat";
   if (kind !== "program" && role !== "dm") return "silence_ambient";
-  // An ambient message that names nothing the program owns is not the program's question, however
-  // the classifier read it: "is it overkill to make a torrent engine for a streaming service?" was
-  // called a support question because the classifier is scoped to this channel, and the channel is
-  // not a subject. Silence is the answer to a general question in a program channel.
-  if (!addressed && !topical) return "silence_ambient";
-  if (!addressed) return "uncertain";
+  // Relevance decides, addressed or not: a related question gets a line even when the docs do not
+  // cover it. An ambient message that names nothing the program owns is silence, however the
+  // classifier read it, because the channel it was posted in is not a subject.
+  if (!addressed) return topical ? "uncertain" : "silence_ambient";
 
-  if (kind === "general" && hasAnswer && !unclear) return "reply_chat";
-
-  const talk = addressed && hasAnswer && !unclear && !requireGrounded && settings?.generalMentionChat !== false;
-
-  if (role === "dm") return talk ? "reply_chat" : "uncertain";
-
-  const s = settings || {};
-  if (talk) return "reply_chat";
-  // A refusal is an answer about the program: "I can't confirm that" only makes sense when
-  // the message was asking about the program in the first place. An addressed question that
-  // names nothing of the program's ("can you write me a python script?") got its retrieval
-  // attempt, retrieval came back empty, and then a refusal shipped on it - which is the
-  // offtopic rule failing about three runs in five. Silence is the right outcome there.
-  // A person who pings the bot and gets nothing thinks it is broken. A non-program ask
-  // addressed to Orry gets a short human non-answer, not a docs-style refusal and not silence.
-  if (addressed) return topical ? "uncertain" : "brief";
-  // Not addressed and naming nothing of the program's: nothing is posted at all, whatever the
-  // kind says. real-6 style banter stays quiet in a channel.
-  if (!topical || !namesProgram) return "silence_ambient";
-  // A program question the corpus cannot answer, asked in a busy main channel
-  // nobody addressed the bot in. It stays quiet and Orry adds no reaction; the
-  // only choice the setting offers is that quiet, or the public "not confirmed
-  // yet" line.
-  if (kind === "program") {
-    return ambientUncertainMode(s) === "reply" ? "uncertain" : "silence_ambient";
-  }
-  return "silence";
+  if (hasAnswer && !unclear && !requireGrounded && settings?.generalMentionChat !== false) return "reply_chat";
+  // A person who pings the bot and gets nothing thinks it is broken, so an ask that is not about
+  // the program gets a short human non-answer rather than a docs-style refusal.
+  return role === "dm" || topical ? "uncertain" : "brief";
 }
 
-export = { planEngagement, finalAction, programSubject };
+export = { planEngagement, finalAction, programSubject, inScope };

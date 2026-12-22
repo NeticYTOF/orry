@@ -919,7 +919,6 @@ function memText(source: SourceRecord) {
   return text || null;
 }
 
-
 function sourceSections(programId: string | null = null): Section[] {
   const programVersion = typeof programs.version === "function" ? programs.version() : 0;
   if (sourceSectionsProgramsVersion !== programVersion) {
@@ -1026,9 +1025,7 @@ function faqHeadingChunks(programId: string | null = null) {
   const idx = getIndex(programId);
   return idx.docs
     .map((doc: { chunk?: { source?: string; heading?: string | null; text?: string } }) => doc.chunk)
-    .filter(
-      (chunk: any): boolean => Boolean(chunk && chunk.heading && /\?/.test(String(chunk.heading))),
-    );
+    .filter((chunk: any): boolean => Boolean(chunk && chunk.heading && /\?/.test(String(chunk.heading))));
 }
 function selectContextFor(question: string, programId: string | null) {
   getCorpus(programId);

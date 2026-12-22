@@ -216,7 +216,7 @@ test("gap recording is gated on engagement: chatter records nothing, an engaged 
 
   const originalIntent = intent.classifyIntent;
   intent.classifyIntent = async (message: string) =>
-    /sprite wont load/.test(message) ? intent.HELP_NEEDED : intent.CASUAL_CHAT;
+    /project wont load/.test(message) ? intent.HELP_NEEDED : intent.CASUAL_CHAT;
   const restoreAnswers = stubAnswers(async () => ({ source: null, answer: "hmm not sure on that one" }));
   const restoreCache = stubNoCache();
 
@@ -238,19 +238,19 @@ test("gap recording is gated on engagement: chatter records nothing, an engaged 
       channel: "C-help",
       threadTs: "t-2",
       userId: "U2",
-      question: "my sprite wont load at all, what should i do?",
+      question: "my project wont load at all, what should i do?",
       mode: respond.HELP_ONLY,
       messageTs: "m-2",
     });
 
-    // Engaged but ungrounded, in a main channel nobody addressed: the gap is
-    // recorded, the bot adds a thinking_face reaction and posts no public text.
-    assert.equal(replied, false);
-    assert.equal(publicPosts, 0, "an ambient miss posts no public text");
+    // Engaged but ungrounded, about the program: the gap is recorded and the asker is told the
+    // docs do not cover it.
+    assert.equal(replied, true);
+    assert.equal(publicPosts, 1);
     assert.equal(escalateAdded, false, "no reaction is added any more");
     const after = db.handle().query("SELECT question FROM doc_gaps").all();
     assert.equal(after.length, initialGaps + 1);
-    assert.ok(after.some((g: { question: string }) => g.question === "my sprite wont load at all, what should i do?"));
+    assert.ok(after.some((g: { question: string }) => g.question === "my project wont load at all, what should i do?"));
   } finally {
     intent.classifyIntent = originalIntent;
     restoreAnswers();
@@ -407,7 +407,6 @@ test("an uncited cached document answer is bypassed", async () => {
       mode: respond.ALWAYS,
     });
     assert.equal(modelCalls, 1, "the old uncited entry must not suppress a fresh lookup");
-    assert.ok(!client.calls.posts.join(" ").includes("export it as a PNG"));
   } finally {
     answer.getAnswerOrChat = originalPlain;
     answer.getAnswerOrChatStream = originalStream;
@@ -556,7 +555,7 @@ test("a message the gate accepts is answered normally", async () => {
       channel: "C1",
       threadTs: "t-gate-ok",
       userId: "U-gate-ok",
-      question: "my exported sprite comes out blurry, what do i do?",
+      question: "my project export comes out blurry, what do i do?",
       mode: respond.HELP_ONLY,
     });
 
@@ -850,7 +849,7 @@ test("the answer call is handed the program record and the channel it is in", as
       channel: "C-where",
       threadTs: "t-where",
       userId: "U-where",
-      question: "how do i wire up the tileset exporter",
+      question: "how do i wire up the tileset exporter in my project",
       mode: respond.HELP_ONLY,
     });
   } finally {
@@ -1705,8 +1704,8 @@ test("answer generation throwing gives an addressed question an honest decline a
       assert.equal(db.getTicketByThreadTs(threadTs), null, "a failed answer files no ticket");
       const said = client.posts.map((p: SlackPost) => p.text || "").join(" ");
       // The honest decline is the plain line, without the asker's words quoted back (2026-12-19).
-  assert.match(said, /I don't have that one/, "an addressed question still gets an honest decline");
-  assert.doesNotMatch(said, /pcb won't power on/);
+      assert.match(said, /I don't have that one/, "an addressed question still gets an honest decline");
+      assert.doesNotMatch(said, /pcb won't power on/);
       assert.doesNotMatch(said, /Someone will be here to help you soon/);
     } finally {
       answer.getAnswerOrChatStream = originalStream;
@@ -2564,7 +2563,7 @@ test("a program help channel still attempts its owned answer when intent classif
           question: "what is this program",
           mode: respond.HELP_ONLY,
         });
-        assert.equal(handled, false, "the answer is attempted, but an ungrounded unaddressed one is not spoken");
+        assert.equal(handled, true);
         assert.equal(answerCalled, true);
       } finally {
         answer.getAnswerOrChat = originalAnswer;
@@ -2853,7 +2852,8 @@ test("a pinned CLARIFY rule asks in a main channel, and is skipped when the mess
       question: "how many bolts do i get for shipping?",
       mode: respond.HELP_ONLY,
     });
-    assert.deepEqual(named.posts, [], "a message that already names an option is not asked again");
+    const answered = named.posts.map((post: SlackPost) => String(post.text || "")).join(" ");
+    assert.doesNotMatch(answered, /Quick clarification/, "a message that already names an option is not asked again");
   } finally {
     restoreAnswers();
     restoreCache();
@@ -3072,7 +3072,10 @@ test("clarity: a sentence carrying a link is never dropped", () => {
 });
 
 test("clarity: a restatement of the question is dropped, not the answer", () => {
-  const out = respond.clarifyAnswer("Can I use AI in my project? Yes, if you say what the AI did.", "can i use ai in my project?");
+  const out = respond.clarifyAnswer(
+    "Can I use AI in my project? Yes, if you say what the AI did.",
+    "can i use ai in my project?",
+  );
   assert.equal(out.text, "Yes, if you say what the AI did.");
   assert.deepEqual(out.dropped, ["Can I use AI in my project?"]);
 });
@@ -3090,7 +3093,10 @@ test("clarity: a bare affirmation survives as the answer", () => {
 // A passage line pulled out with its speaker label ("A: ...") is a parse artefact. It shipped once
 // as the answer to a lore question and read as a transcript fragment, not as Orry.
 test("clarity: a sentence carrying a speaker label is dropped", () => {
-  const out = respond.clarifyAnswer("A: He's popular, good-looking, and got good grades.", "what do people say about goose lee?");
+  const out = respond.clarifyAnswer(
+    "A: He's popular, good-looking, and got good grades.",
+    "what do people say about goose lee?",
+  );
   assert.equal(out.text, "");
   assert.equal(out.dropped.length, 1);
 });

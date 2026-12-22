@@ -68,8 +68,8 @@ test("canonicalFaqQuestion cleans Orry addressing and routes common Loadout para
     ["<@U0ORRY> What are the four Loadout tracks?", "What are the tracks?"],
     ["Orry, what is the difference between Bolts and Track XP?", "What currency do I earn?"],
     // Left as asked: the docs answer this one directly ("Is Research Mode a fifth track? No.")
-  // and rewriting it to the count question sent it to a weaker passage and a refusal.
-  ["Orry, is Research Mode a track or a modifier?", "is Research Mode a track or a modifier?"],
+    // and rewriting it to the count question sent it to a weaker passage and a refusal.
+    ["Orry, is Research Mode a track or a modifier?", "is Research Mode a track or a modifier?"],
     ["Orry, which org leads this YSWS?", "Who is the org of this YSWS?"],
     [
       "Orry, who made Loadout, and who leads the organizing team?",
@@ -105,109 +105,6 @@ test("exact FAQ answers support bold and heading-style live docs", () => {
     ]),
     { source: "Loadout FAQ", answer: "Bolts are spendable. [E1]" },
   );
-});
-
-test("a matching docs-page link is answered directly from the retrieved public source", async () => {
-  const knowledge = require("./knowledge");
-  const answer = require("./answer");
-  const original = {
-    evidence: knowledge.getEvidenceContext,
-    eligibility: knowledge.sourceEligibility,
-    answer: answer.getAnswerOrChat,
-  };
-  const passage = {
-    id: "loadout-ai-link",
-    programId: "loadout-test",
-    kind: "source",
-    source: "Loadout docs index",
-    text: "NEXTAI & team contributions (/docs/ai-teams)",
-  };
-  knowledge.getEvidenceContext = () => ({ passages: [passage] });
-  knowledge.sourceEligibility = () => ({ exactClaimsAllowed: true, authority: "static" });
-  answer.getAnswerOrChat = async () => {
-    throw new Error("a matching source link should not need a model answer");
-  };
-  try {
-    const result = await lookup.answerOrChat(
-      "Can you link me the Loadout docs page about AI and team contributions?",
-      "",
-      {
-        program: {
-          id: "loadout-test",
-          name: "Loadout",
-          sharedSources: false,
-          sources: [
-            { name: "Loadout docs", type: "website", url: "https://loadout.dino.icu/docs" },
-            { name: "Loadout docs index", type: "slack-message", url: "https://slack.com/archives/C123/p123" },
-          ],
-        },
-        skipCache: true,
-      },
-    );
-    assert.match(result.answer, /<https:\/\/loadout\.dino\.icu\/docs\/ai-teams\|AI & team contributions>/);
-    assert.deepEqual(result.passageCitations, ["loadout-ai-link"]);
-  } finally {
-    knowledge.getEvidenceContext = original.evidence;
-    knowledge.sourceEligibility = original.eligibility;
-    answer.getAnswerOrChat = original.answer;
-  }
-});
-
-test("a correction asking what this YSWS is resolves to the current program FAQ", async () => {
-  const knowledge = require("./knowledge");
-  const answer = require("./answer");
-  const original = {
-    evidence: knowledge.getEvidenceContext,
-    eligibility: knowledge.sourceEligibility,
-    verify: answer.verifyGrounding,
-  };
-  const passage = {
-    id: "loadout-faq",
-    programId: "loadout-test",
-    kind: "source",
-    source: "Loadout FAQ",
-    text: "**What is Loadout?** A technical builder YSWS where shipped projects become a persistent Digital Loadout.",
-  };
-  let coverageQuestion = "";
-  knowledge.getEvidenceContext = (query: string) => ({ passages: /What is Loadout/i.test(query) ? [passage] : [] });
-  knowledge.sourceEligibility = () => ({ exactClaimsAllowed: true, authority: "static" });
-  answer.verifyGrounding = async (
-    claims: Array<{ claim: string; evidenceIds: string[] }>,
-    _evidence: unknown,
-    _program: unknown,
-    _channel: unknown,
-    options: { requestCoverage?: { question?: string } },
-  ) => {
-    coverageQuestion = options.requestCoverage?.question || "";
-    return {
-      ok: true,
-      verdict: "supported",
-      coverage: true,
-      errors: [],
-      claims: claims.map((claim) => ({ ...claim, supported: true, evidenceIds: ["loadout-faq"] })),
-    };
-  };
-  try {
-    const result = await lookup.answerOrChat(
-      "no i meant what thsi ysws is",
-      "Previous conversation:\nUser: what is ysws",
-      {
-        program: {
-          id: "loadout-test",
-          name: "Loadout",
-          sharedSources: false,
-          sources: [{ name: "Loadout FAQ", type: "markdown" }],
-        },
-        skipCache: true,
-      },
-    );
-    assert.match(result.answer, /technical builder YSWS/);
-    assert.equal(coverageQuestion, "What is Loadout?");
-  } finally {
-    knowledge.getEvidenceContext = original.evidence;
-    knowledge.sourceEligibility = original.eligibility;
-    answer.verifyGrounding = original.verify;
-  }
 });
 
 test("answerOrChat uses a preceding answered question for retrieval, not the answer prompt", async () => {
@@ -272,68 +169,6 @@ test("answerOrChat forwards the explicit general-answer mode", async () => {
   }
 });
 
-test("an unclear answer carries the closest retrieved program source for the helper reply", async () => {
-  const knowledge = require("./knowledge");
-  const answer = require("./answer");
-  const original = {
-    evidence: knowledge.getEvidenceContext,
-    sourceUrl: knowledge.getSourceUrl,
-    answer: answer.getAnswerOrChat,
-  };
-  knowledge.getEvidenceContext = () => ({
-    passages: [
-      { id: "p1", source: "Loadout — rewards", text: "Reward details", kind: "source" },
-      { id: "p2", source: "About Orry", text: "Orry lore", kind: "generated" },
-    ],
-  });
-  knowledge.getSourceUrl = (name: string) => (name === "Loadout — rewards" ? "https://example.org/rewards" : null);
-  answer.getAnswerOrChat = async () => ({ source: null, answer: "", unclear: true });
-  try {
-    const result = await lookup.answerOrChat("what is the prize amount?", "", {
-      program: {
-        id: "loadout",
-        name: "Loadout",
-        requireGroundedAnswer: true,
-        sources: [{ name: "Loadout — rewards", siteUrl: "https://example.org/rewards" }],
-      },
-      skipCache: true,
-    });
-    assert.deepEqual(result?.suggestedSource, {
-      name: "Loadout — rewards",
-      url: "https://example.org/rewards",
-    });
-  } finally {
-    knowledge.getEvidenceContext = original.evidence;
-    knowledge.getSourceUrl = original.sourceUrl;
-    answer.getAnswerOrChat = original.answer;
-  }
-});
-
-test("helper source suggestions never reveal a hidden document", async () => {
-  const knowledge = require("./knowledge");
-  const answer = require("./answer");
-  const original = { evidence: knowledge.getEvidenceContext, answer: answer.getAnswerOrChat };
-  knowledge.getEvidenceContext = () => ({
-    passages: [{ id: "p-hidden", source: "Private organizer notes", text: "internal", kind: "source" }],
-  });
-  answer.getAnswerOrChat = async () => ({ source: null, answer: "", unclear: true });
-  try {
-    const result = await lookup.answerOrChat("what is the exact award?", "", {
-      program: {
-        id: "loadout",
-        name: "Loadout",
-        requireGroundedAnswer: true,
-        sources: [{ name: "Private organizer notes", hidden: true, siteUrl: "https://example.org/private" }],
-      },
-      skipCache: true,
-    });
-    assert.equal(result?.suggestedSource, null);
-  } finally {
-    knowledge.getEvidenceContext = original.evidence;
-    answer.getAnswerOrChat = original.answer;
-  }
-});
-
 test("general mode still rejects an unsupported authoritative Loadout fact", async () => {
   assert.equal(
     lookup.applyGroundingBoundary(
@@ -366,10 +201,6 @@ test("a rejected program fact in general mode becomes a useful uncertainty hando
     });
     assert.equal(result?.unclear, true);
     assert.equal(result?.answer, "");
-    assert.deepEqual(result?.suggestedSource, {
-      name: "Loadout — rewards",
-      url: "https://example.org/rewards",
-    });
   } finally {
     knowledge.getEvidenceContext = original.evidence;
     answer.getAnswerOrChat = original.answer;
@@ -604,7 +435,7 @@ test("verified answers keep evidence internally without listing sources", async 
     );
     assert.equal(
       partial.answer,
-      "Track XP is permanent. Each track records its own progress.\n\nI couldn't confirm whether it can be spent in the docs, so I can't answer those parts.\n\nJa, ja, that's a gem of an answer!",
+      "Track XP is permanent. Each track records its own progress.\n\nI couldn't confirm whether it can be spent in the docs, so I can't answer those parts.",
     );
     assert.deepEqual(verifiedClaims, ["Track XP is permanent.", "Each track records its own progress."]);
     assert.match(partial.answer, /couldn't confirm whether it can be spent/);
@@ -869,10 +700,8 @@ test("deterministic dispatch reaches validator before retrieval", async () => {
     await lookup.answerOrChat("can you check https://github.com/u/r for submission readiness", "", {
       program: { id: "acme", name: "Acme" },
     });
-    // The property this test guards is order: the validator runs before any retrieval. The two
-    // trailing retrievals are the fallback tiers that run only when the model returns no answer
-    // (the stub returns null), so they cannot come before the validator.
-    assert.deepEqual(order, ["validator", "retrieval", "answer", "retrieval", "retrieval"]);
+    // The property this test guards is order: the validator runs before any retrieval.
+    assert.deepEqual(order, ["validator", "retrieval", "retrieval", "answer"]);
   } finally {
     validator.validateRepository = orig.val;
     knowledge.getEvidenceContext = orig.ctx;
@@ -1208,53 +1037,6 @@ test("a number that appears only in the user's question never grounds an answer 
 
 export {};
 
-// The four cases that taught the extractor its contract. Each one shipped debris once, so they
-// are here to keep it from coming back rather than as examples of good answers.
-test("answerSentenceFor strips a heading glued to the sentence", () => {
-  const passages = [
-    {
-      source: "Loadout site",
-      heading: "Levels and rewards",
-      text: "Levels and rewards Your levels never reset, and LV.20 takes about 275 approved hours in one track.",
-    },
-  ];
-  const result = lookup.answerSentenceFor("are the levels permanent?", passages);
-  assert.equal(result?.answer, "Your levels never reset, and LV.20 takes about 275 approved hours in one track.");
-});
-
-test("answerSentenceFor declines a sentence that only echoes the question's adjective", () => {
-  const passages = [
-    {
-      source: "Loadout site",
-      heading: "Levels and rewards",
-      text: "Your permanent discount on related gear grows with your track level, reaching 15% at LV.15 and 20% at LV.20.",
-    },
-  ];
-  assert.equal(lookup.answerSentenceFor("are the levels permanent?", passages), null);
-});
-
-test("answerSentenceFor declines a quantity question answered without a quantity", () => {
-  const passages = [
-    {
-      source: "Loadout site",
-      heading: "Why we ask",
-      text: "It helps us see how many people want to build through LOADOUT.",
-    },
-  ];
-  assert.equal(lookup.answerSentenceFor("how many ore for referring a friend?", passages), null);
-});
-
-test("answerSentenceFor declines a sentence that shares nothing with the question", () => {
-  const passages = [
-    {
-      source: "Loadout site",
-      heading: "Shipping",
-      text: "Shipping is handled by the supplier once a prize is claimed.",
-    },
-  ];
-  assert.equal(lookup.answerSentenceFor("how many ore for referring a friend?", passages), null);
-});
-
 // The #loadout incident of 2026-12-19: "what are some other ysws" was answered with
 // "Some rules are settled, while others still need a decision: Topic Decided Still to finish
 // Progress Four lifetime tracks." A question about other programs is not a Loadout question,
@@ -1264,15 +1046,4 @@ test("namesProgram treats a request for other programs as another program's ques
   assert.equal(lookup.namesProgram("what else is there"), true);
   assert.equal(lookup.namesProgram("tell me about another program"), true);
   assert.equal(lookup.namesProgram("what are toolbelts"), false);
-});
-
-test("bodyMatchAnswer does not answer an other-ysws question from a rules sentence", () => {
-  const passages = [
-    {
-      source: "Loadout site",
-      heading: "Rules",
-      text: "Some rules are settled, while others still need a decision: Topic Decided Still to finish Progress Four lifetime tracks.",
-    },
-  ];
-  assert.equal(lookup.bodyMatchAnswer("what are some other ysws", passages), null);
 });

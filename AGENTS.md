@@ -131,8 +131,8 @@ Full verification before any commit: `typecheck` + `format:check` + `test`
 - `config/` — **gitignored** live deployment (channel ids, program wiring).
 - `scripts/` — `doctor.mjs` (preflight), `run-tests.mjs` (harness),
   `manifest.cjs` (manifest source of truth), `autosync.mjs` (one-way
-  remote→local sync, `--ff-only`, never pushes), `smoke-test.js`,
-  `slack-bootstrap.mjs`, `railway-env-contract.mjs`.
+  remote→local sync, `--ff-only`, never pushes), `smoke-test.cjs`,
+  `slack-bootstrap.mjs`.
 
 ## Loadout canon (the bot's ground truth)
 

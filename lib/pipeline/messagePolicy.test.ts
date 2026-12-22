@@ -52,7 +52,7 @@ test("a general question to a mention still gets a general reply, unless general
   assert.deepEqual(plan("main", "addressed_general_request", { addressedHow: "mention" }), {
     proceed: true,
     kind: "general",
-    reason: "addressed_general",
+    reason: "mention_chat",
   });
   // General chat off stops the model's chat answer, not the reply to someone who spoke to Orry by
   // name: the short line still goes out.
@@ -129,14 +129,19 @@ test("a classifier error still answers an addressed message, and stays silent am
 test("engaging without naming an intent is silence when nobody addressed Orry", () => {
   for (const role of ["main", "help"]) {
     assert.equal(planEngagement({ role, settings, addressed: false, engagement: { engage: true } }).proceed, false);
-    // Ambient is silence even when the classifier engages and names a support intent: nobody spoke
-    // to Orry, so a program question in a busy channel is not its to answer.
-    assert.equal(
-      planEngagement({ role, settings, addressed: false, engagement: { engage: true, intent: "support_question" } })
-        .proceed,
-      false,
-    );
   }
+});
+
+test("turning ambient program replies off keeps a main channel quiet but still answers a mention", () => {
+  const off = { ...settings, ambientProgramReplies: false };
+  const input = {
+    role: "main",
+    settings: off,
+    question: "when is the loadout deadline?",
+    engagement: { engage: true, intent: "support_question" },
+  };
+  assert.equal(planEngagement({ ...input, addressed: false }).proceed, false);
+  assert.equal(planEngagement({ ...input, addressed: true }).proceed, true);
 });
 
 test("a ping gets the model's answer even when the docs don't cover it", () => {
@@ -158,46 +163,6 @@ test("a ping still admits uncertainty when there is nothing to say, or strict gr
   );
 });
 
-test("an ungrounded ambient program question in main stays quiet by default", () => {
-  // Changed twice: this used to be "uncertain" (a public "not confirmed yet"
-  // reply), then a :thinking_face: reaction. Orry adds no reactions now, so the
-  // quiet outcome is all that is left, and the action name says so.
-  const base = { settings, addressed: false, kind: "program", grounded: false, hasAnswer: true };
-  assert.equal(finalAction({ ...base, role: "main" }), "silence_ambient");
-  assert.equal(finalAction({ ...base, role: "help" }), "silence_ambient");
-});
-
-test("ambientUncertainReply chooses the quiet outcome (default) or a public reply", () => {
-  const base = { addressed: false, kind: "program", grounded: false, hasAnswer: true, role: "main" };
-  // "react" is the retired default: Orry adds no reactions, so it is quiet now.
-  assert.equal(finalAction({ ...base, settings: { ...settings, ambientUncertainReply: "react" } }), "silence_ambient");
-  assert.equal(finalAction({ ...base, settings: { ...settings, ambientUncertainReply: "silent" } }), "silence_ambient");
-  // The setting used to allow a public "not confirmed yet" line for an ambient miss. Ambient is
-  // silence now, so every value of it lands on silence_ambient.
-  assert.equal(finalAction({ ...base, settings: { ...settings, ambientUncertainReply: "reply" } }), "silence_ambient");
-  // Unknown or malformed values fall back to the quiet default, never to public text.
-  assert.equal(finalAction({ ...base, settings: { ...settings, ambientUncertainReply: "loud" } }), "silence_ambient");
-  assert.equal(finalAction({ ...base, settings: { ...settings, ambientUncertainReply: 3 } }), "silence_ambient");
-});
-
-test("the ambient setting does not change addressed decisions, and a help channel follows it like main", () => {
-  const replyMode = { ...settings, ambientUncertainReply: "reply" };
-  const silentMode = { ...settings, ambientUncertainReply: "silent" };
-  const addressed = { addressed: true, kind: "program", grounded: false, hasAnswer: false, role: "main" };
-  assert.equal(finalAction({ ...addressed, settings: silentMode }), "uncertain");
-  assert.equal(finalAction({ ...addressed, settings: replyMode }), "uncertain");
-  const help = { addressed: false, kind: "program", grounded: false, hasAnswer: true, role: "help" };
-  assert.equal(finalAction({ ...help, settings: silentMode }), "silence_ambient");
-  // Ambient in a help channel is silence too, whatever the setting says.
-  assert.equal(finalAction({ ...help, settings: replyMode }), "silence_ambient");
-});
-
-test("an unaddressed unanswered help request answers exactly like main: quiet", () => {
-  const base = { settings, addressed: false, kind: "program", grounded: false, hasAnswer: false };
-  assert.equal(finalAction({ ...base, role: "help" }), "silence_ambient");
-  assert.equal(finalAction({ ...base, role: "help" }), finalAction({ ...base, role: "main" }));
-});
-
 test("ungrounded chatter is still silenced, not answered", () => {
   // Only program questions earn the honest decline. Chat has nothing to say
   // and should stay quiet.
@@ -212,3 +177,11 @@ test("a grounded program question still answers", () => {
   assert.equal(finalAction({ ...base, role: "help" }), "reply");
 });
 export {};
+
+test("an ungrounded ambient question gets a line only when it is about the program", () => {
+  const base = { settings, addressed: false, kind: "program", grounded: false, hasAnswer: true };
+  for (const role of ["main", "help"]) {
+    assert.equal(finalAction({ ...base, role, topical: true }), "uncertain");
+    assert.equal(finalAction({ ...base, role, topical: false }), "silence_ambient");
+  }
+});
