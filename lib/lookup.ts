@@ -1211,7 +1211,7 @@ async function lookupAnswer(
 
   // The curated answers for the questions this program is actually asked. They need no
   // retrieval and no model: the doc line is quoted in the entry and posted verbatim.
-  const canonical = require("./canonical").canonicalAnswer(question);
+  const canonical = require("./canonical").canonicalAnswer(question, programId);
   if (canonical) {
     log.info("answer", `canonical_answer question="${question}"`);
     const answered = { source: canonical.source, answer: canonical.answer, direct: true };
@@ -2260,7 +2260,7 @@ async function answerOrChat(
 
   // The curated answers for the questions this program is actually asked. They need no retrieval
   // and no model: the doc line is quoted in the entry and posted verbatim.
-  const canonical = require("./canonical").canonicalAnswer(question);
+  const canonical = require("./canonical").canonicalAnswer(question, programId);
   if (canonical) {
     log.info("answer", `canonical_answer question="${question}"`);
     const answered = { source: canonical.source, answer: canonical.answer, direct: true };

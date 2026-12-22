@@ -1081,3 +1081,20 @@ test("namesProgram treats a request for other programs as another program's ques
   assert.equal(lookup.namesProgram("tell me about another program"), true);
   assert.equal(lookup.namesProgram("what are toolbelts"), false);
 });
+
+// Loadout's curated answers are Loadout's numbers. Another program asking the same question got
+// Loadout's price list and Loadout's rules, because canonicalAnswer never asked who was speaking.
+test("a curated Loadout answer is not served to another program", () => {
+  const canonical = require("./canonical");
+  assert.ok(canonical.canonicalAnswer("how much is the raspberry pi 5", "loadout"), "loadout gets its own price");
+  assert.equal(
+    canonical.canonicalAnswer("how much is the raspberry pi 5", "acme"),
+    null,
+    "another program does not get Loadout's price list",
+  );
+  assert.equal(
+    canonical.canonicalAnswer("how do i join", "acme"),
+    null,
+    "another program does not get Loadout's RSVP link",
+  );
+});

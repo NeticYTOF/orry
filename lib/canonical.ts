@@ -13,6 +13,35 @@ interface CanonicalAnswer {
 
 const ANSWERS: CanonicalAnswer[] = [
   {
+    // "when does loadout start?", "when is loadout starting?", "is there a start date?"
+    ask: /\b(?:when (?:does|will|is) (?:loadout|it) (?:start|starting|begin|beginning|open|opening)|start date|when do we start)\b/i,
+    answer: "No start date is confirmed. RSVP for updates.",
+    doc: 'Timeline: "No start date has been confirmed. Dates will be shared when they are." FAQ: "When does it start? No start date is confirmed. RSVP for updates."',
+    source: "Loadout docs",
+  },
+  {
+    // "can i work with a team?", "can i have collaborators?", "can i work across tracks?"
+    ask: /\b(?:work (?:with|in) (?:a )?team|with a team|teammates?|collaborators?|work across tracks|two tracks)\b/i,
+    answer:
+      "Yes. Each project has one track, so work in two tracks goes into two projects. A project owner can invite up to four collaborators, and the team's Ore is split by each person's approved hours.",
+    doc: 'FAQ: "Can I work across tracks or with a team? Yes. Each project has one track, so work in two tracks goes into two projects. A project owner can invite up to four collaborators, and the team Ore is split by each person approved hours."',
+    source: "Loadout docs",
+  },
+  {
+    // "how do i submit a project?", "how do i ship it?"
+    ask: /\bhow (?:do|can) i (?:submit|ship|hand in)\b|\bhow to (?:submit|ship)\b|\bwhere do i submit\b/i,
+    answer:
+      "Share a working version with public source, instructions, and evidence, and explain what you built, any AI help, and what still needs work. The team then checks the project and your hours and either accepts it or sends it back with a short written reason.",
+    doc: 'The loop: "3. Share a working version with public source, instructions, and evidence. Explain what you built, any AI help, and what still needs work. 4. Get your work reviewed. The team checks the project and your hours, then accepts it or sends it back with a short written reason."',
+    source: "Loadout docs",
+  },
+  {
+    // "how do i join?", "how do i sign up?", "where do i rsvp?"
+    ask: /\bhow (?:do|can) i (?:join|sign up|register)\b|\brsvp\b|\bsign ?up\b/i,
+    answer: "RSVP at rsvp.soon.it/loadout and follow along in the Loadout Slack. RSVP is interest, not acceptance or enrollment.",
+    doc: 'FAQ: "How do I join? RSVP at rsvp.soon.it/loadout and follow along in Slack #loadout. RSVP is interest, not acceptance or enrollment."',
+    source: "Loadout docs",
+  },  {
     // "what can i spend ore on?", "what do i spend ore on", "what's ore for"
     ask: /\b(?:what (?:can|do|should) i (?:spend|buy)|spend (?:my )?ore|ore (?:spent )?on|what'?s ore (?:for|used for)|what can ore (?:buy|get me))\b/i,
     answer: "Buy gear for your next build. What you buy is your Physical Loadout.",
@@ -82,8 +111,12 @@ const ANSWERS: CanonicalAnswer[] = [
 // A money question is never answered from this list: the docs answer those by not answering them.
 const MONEY = /\b(?:usd|dollars?|money|cash|paypal|paid|pay|currency|exchange rate)\b/i;
 
-function canonicalAnswer(question: string): CanonicalAnswer | null {
+function canonicalAnswer(question: string, programId: string | null = null): CanonicalAnswer | null {
   const asked = String(question || "");
+  // These answers are Loadout's own numbers and Loadout's own rules. Another program asking
+  // "how much is the raspberry pi 5" was answered with Loadout's price list, because nothing
+  // checked which program was speaking.
+  if (programId && programId !== "loadout") return null;
   if (!asked.trim() || MONEY.test(asked)) return null;
   for (const entry of ANSWERS) {
     if (entry.ask.test(asked)) return entry;
