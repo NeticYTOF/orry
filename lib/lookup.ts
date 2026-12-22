@@ -3017,7 +3017,10 @@ async function answerOrChat(
       const answersTimeQuestion =
         TIME_QUESTION_RE.test(question) &&
         (TIME_ANSWER_RE.test(String(result.answer)) || NOT_YET_RE.test(String(result.answer)));
-      if (!addressed && !liftedFromCoveringPassage && result.verbatim !== true && !answersTimeQuestion && answerTokens.length <= 25) {
+      // The ask-coverage test exists so a docs answer cannot dodge the question with an adjacent
+      // fact. Conversation is not a docs answer: "Quiet down here, just the way I like it" does not
+      // contain the words "mine" and "today", and the guard dropped it as if it were a wrong fact.
+      if (answerMode !== "general" && !addressed && !liftedFromCoveringPassage && result.verbatim !== true && !answersTimeQuestion && answerTokens.length <= 25) {
         log.info(
           "answer",
           `answer_does_not_address_the_ask question="${question}" subject="${subject.join(",")}" answer="${String(result.answer).slice(0, 120)}"`,
