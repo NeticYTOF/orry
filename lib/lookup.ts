@@ -2949,7 +2949,10 @@ async function answerOrChat(
     (!wantsPointerHere && isBarePointer(text)) ||
     isFurniture(text) ||
     (moneyQuestion && missingTheFact(question, text));
-  if (result?.answer && badAnswer(String(result.answer))) {
+  // The unusable-answer tier judges a docs answer: a bare pointer, a fragment, a heading. Chat is
+  // none of those, and it was throwing away "heh, glad that landed" as furniture, which left the
+  // reply path with nothing and the message silent.
+  if (answerMode !== "general" && result?.answer && badAnswer(String(result.answer))) {
     // The model wrote something the tier will not ship, and that used to end in the canned
     // refusal even though the answering passage had already been retrieved. Answer with the
     // passage's own sentence instead, but only when that sentence carries the answer's predicate
