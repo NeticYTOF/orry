@@ -1352,7 +1352,21 @@ async function lookupAnswer(
         log.info("answer", `multi_question_answered parts=${answered.length}`);
         return {
           source: answered[0].source,
-          answer: answered.map((part) => String(part.answer).trim()).join("\n\n"),
+          answer: (() => {
+            const seenSentences = new Set<string>();
+            const keptSentences: string[] = [];
+            for (const part of answered) {
+              for (const sentence of String(part.answer).split(/(?<=[.!?])\s+/)) {
+                const clean = sentence.trim();
+                if (!clean) continue;
+                const flat = clean.toLowerCase().replace(/\[e\d+\]/g, "").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+                if (seenSentences.has(flat)) continue;
+                seenSentences.add(flat);
+                keptSentences.push(clean);
+              }
+            }
+            return keptSentences.join(" ");
+          })(),
           direct: true,
           passageCitations: answered.flatMap((part: AnswerResult) => part.passageCitations || []),
           citationEvidence: answered.flatMap((part: AnswerResult) => part.citationEvidence || []),
@@ -2515,7 +2529,21 @@ async function answerOrChat(
         log.info("answer", `multi_question_answered parts=${answered.length}`);
         return {
           source: answered[0].source,
-          answer: answered.map((part) => String(part.answer).trim()).join("\n\n"),
+          answer: (() => {
+            const seenSentences = new Set<string>();
+            const keptSentences: string[] = [];
+            for (const part of answered) {
+              for (const sentence of String(part.answer).split(/(?<=[.!?])\s+/)) {
+                const clean = sentence.trim();
+                if (!clean) continue;
+                const flat = clean.toLowerCase().replace(/\[e\d+\]/g, "").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+                if (seenSentences.has(flat)) continue;
+                seenSentences.add(flat);
+                keptSentences.push(clean);
+              }
+            }
+            return keptSentences.join(" ");
+          })(),
           direct: true,
           passageCitations: answered.flatMap((part: AnswerResult) => part.passageCitations || []),
           citationEvidence: answered.flatMap((part: AnswerResult) => part.citationEvidence || []),

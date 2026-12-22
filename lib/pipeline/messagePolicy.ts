@@ -148,7 +148,8 @@ function planEngagement({
         // A mention that does name the program goes down the program path. Left to fall through it
         // was read as general chat and silenced: "@orry which ysws gives sponsor grant" got no reply
         // at all, which is the one thing a mention must never get.
-        if (programSubject(question) && !questionShaped(question))
+        const asked = String(question || "").replace(/^\s*(?:hey|hi|hello|yo)?[,\s]*(?:orry|loadout\s+bot|bot)\b[,\s]*/i, "");
+        if (programSubject(question) && !questionShaped(asked) && !questionShaped(question))
           return { proceed: true, kind: "brief", reason: "mention_not_a_question" };
         if (programSubject(question)) return { proceed: true, kind: "program", reason: "mention_program_question" };
       }
