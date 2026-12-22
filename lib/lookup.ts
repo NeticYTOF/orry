@@ -881,6 +881,7 @@ function decideSentences(
         }).supported;
     }
     if (ok && !numericClaimsGrounded(item.claim, evidenceText(ids))) ok = false;
+    log.info("grounding", `sentence_decision ok=${ok} ids=${ids.join(",")} cited=${expected.evidenceIds.join(",")} claim="${item.claim.slice(0, 140)}"`);
     decisions.set(item.index, { ok, ids });
   });
   return decisions;
