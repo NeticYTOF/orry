@@ -148,6 +148,8 @@ function planEngagement({
         // A mention that does name the program goes down the program path. Left to fall through it
         // was read as general chat and silenced: "@orry which ysws gives sponsor grant" got no reply
         // at all, which is the one thing a mention must never get.
+        if (programSubject(question) && !questionShaped(question))
+          return { proceed: true, kind: "brief", reason: "mention_not_a_question" };
         if (programSubject(question)) return { proceed: true, kind: "program", reason: "mention_program_question" };
       }
       if (silent === "chatter" && aliveCheck(question)) return { proceed: true, kind: "general", reason: "addressed_alive_check" };
@@ -165,7 +167,8 @@ function planEngagement({
     // Ambient is not silence any more: nobody aimed at the bot and they still wanted the answer.
     // The decision model decides relevance, so its program verdict proceeds and its chatter verdict
     // stays quiet. The hardcoded named-program-question test that used to decide this is gone.
-    if (PROGRAM_INTENTS.has(e.intent ?? "")) return { proceed: true, kind: "program", reason: "ambient_program_question" };
+    if (PROGRAM_INTENTS.has(e.intent ?? "") && questionShaped(question))
+      return { proceed: true, kind: "program", reason: "ambient_program_question" };
     // The classifier is a provider call and it does go down. When it does, a question in the channel
     // still gets its retrieval attempt instead of silence: the shape test is the floor under the
     // classifier, and the answer path declines honestly when the docs have nothing.

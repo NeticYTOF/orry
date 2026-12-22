@@ -1331,6 +1331,17 @@ async function lookupAnswer(
           // A part the bot cannot answer gets the help-channel line, which belongs in a reply of
           // its own and reads as a dodge in the middle of answers to the parts it did have.
           if (/^I don't have that one\b/i.test(text)) continue;
+          const flat = (value: string) =>
+            String(value)
+              .toLowerCase()
+              .replace(/\[e\d+\]/g, "")
+              .replace(/[^a-z0-9 ]+/g, " ")
+              .replace(/\s+/g, " ")
+              .trim();
+          if (answered.some((seen) => flat(String(seen.answer || "")) === flat(text))) {
+            log.info("answer", `multi_question_part_deduped part="${String(ask).slice(0, 90)}"`);
+            continue;
+          }
           answered.push(part as AnswerResult);
         }
       } finally {
@@ -2483,6 +2494,17 @@ async function answerOrChat(
           // A part the bot cannot answer gets the help-channel line, which belongs in a reply of
           // its own and reads as a dodge in the middle of answers to the parts it did have.
           if (/^I don't have that one\b/i.test(text)) continue;
+          const flat = (value: string) =>
+            String(value)
+              .toLowerCase()
+              .replace(/\[e\d+\]/g, "")
+              .replace(/[^a-z0-9 ]+/g, " ")
+              .replace(/\s+/g, " ")
+              .trim();
+          if (answered.some((seen) => flat(String(seen.answer || "")) === flat(text))) {
+            log.info("answer", `multi_question_part_deduped part="${String(ask).slice(0, 90)}"`);
+            continue;
+          }
           answered.push(part as AnswerResult);
         }
       } finally {
