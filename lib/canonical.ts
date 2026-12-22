@@ -63,7 +63,7 @@ const ANSWERS: CanonicalAnswer[] = [
     source: "Loadout docs",
   },  {
     // "how do i submit a project?", "how do i ship it?"
-    ask: /\bhow (?:do|can) i (?:submit|ship|hand in)\b|\bhow to (?:submit|ship)\b|\bwhere do i submit\b/i,
+    ask: /\bhow (?:do|can) i (?:submit|ship|hand in)\b(?!\s+(?:a |an |the )?(?:tickets?|bugs?|reports?|forms?|pull requests?))|\bhow to (?:submit|ship)\b|\bwhere do i submit\b/i,
     answer:
       "Share a working version with public source, instructions, and evidence, and explain what you built, any AI help, and what still needs work. The team then checks the project and your hours and either accepts it or sends it back with a short written reason.",
     doc: 'The loop: "3. Share a working version with public source, instructions, and evidence. Explain what you built, any AI help, and what still needs work. 4. Get your work reviewed. The team checks the project and your hours, then accepts it or sends it back with a short written reason."',
@@ -71,7 +71,7 @@ const ANSWERS: CanonicalAnswer[] = [
   },
   {
     // "how do i join?", "how do i sign up?", "where do i rsvp?"
-    ask: /\bhow (?:do|can) i (?:join|sign up|register)\b|\brsvp\b|\bsign ?up\b/i,
+    ask: /\bhow (?:do|can) i (?:join|sign up|register)\b(?![\s\S]*\bprojects?\b)|\brsvp\b|\bsign ?up\b/i,
     answer: "RSVP at rsvp.soon.it/loadout and follow along in the Loadout Slack. RSVP is interest, not acceptance or enrollment.",
     doc: 'FAQ: "How do I join? RSVP at rsvp.soon.it/loadout and follow along in Slack #loadout. RSVP is interest, not acceptance or enrollment."',
     source: "Loadout docs",
