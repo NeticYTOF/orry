@@ -150,7 +150,9 @@ function planEngagement({
   // someone closing a loop or reacting, and answering them is what makes a bot read as listening
   // for its name instead of reading the room. This sits above every other branch, so an ack is
   // silent even when it is a mention, a thread reply or a DM.
-  if (ackOnly(question)) return { proceed: false, reason: "acknowledgement" };
+  // An ack is only silence when nobody addressed the bot: "done" or "lol" aimed at it is an
+  // invitation to say something short back, and a mention that hears nothing reads as broken.
+  if (!addressed && ackOnly(question)) return { proceed: false, reason: "acknowledgement" };
 
   // Orry answers questions and nothing else. Wherever the gate cannot tell
   // (classifier error), or the message is not a question, it says nothing.
@@ -174,14 +176,17 @@ function planEngagement({
         // misread as chat, not a chat reply: "@orry what are toolbelts" got "no idea on that one,
         // sorry - that is outside what i know" because the brief path answered before the docs
         // were ever consulted.
+        // An addressed chat message gets a reply in the bot's own voice, not the old deflect line:
+        // a bot people talk to answers "lol" with a line, and the docs path is only for questions
+        // the program's own sources answer.
         if (CHAT_INTENTS.has(e.intent ?? "") && !programSubject(question))
-          return { proceed: true, kind: "brief", reason: "mention_reply" };
+          return { proceed: true, kind: "general", reason: "mention_chat" };
         // A mention that does name the program goes down the program path. Left to fall through it
         // was read as general chat and silenced: "@orry which ysws gives sponsor grant" got no reply
         // at all, which is the one thing a mention must never get.
         const asked = String(question || "").replace(/^\s*(?:hey|hi|hello|yo)?[,\s]*(?:orry|loadout\s+bot|bot)\b[,\s]*/i, "");
         if (programSubject(question) && !questionShaped(asked) && !questionShaped(question))
-          return { proceed: true, kind: "brief", reason: "mention_not_a_question" };
+          return { proceed: true, kind: "general", reason: "mention_program_chat" };
         if (programSubject(question)) return { proceed: true, kind: "program", reason: "mention_program_question" };
       }
       // A thread reply that names something the program owns is a program question even when the
