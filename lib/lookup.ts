@@ -2280,14 +2280,22 @@ function participationAnswer(
   let candidates = passages;
   if (!candidates.some((passage) => phrase.test(String(passage.text || "")))) {
     try {
-      const index = require("./knowledge").getIndex(programId);
-      const extra = ((index && index.docs) || [])
-        .map((doc: any) => doc.chunk)
-        .filter((chunk: any) => chunk && phrase.test(String(chunk.text || "")))
-        .slice(0, 3);
-      if (extra.some((passage: any) => phrase.test(String(passage.text || "")))) {
-        candidates = [...passages, ...extra];
-        log.info("answer", `participation_passage_fetched question="${question}"`);
+      // Neither retrieval nor the chunk index carries the homepage FAQ line, so read the sentence
+      // out of the corpus text itself: that is the text the answer model is given.
+      const corpusText = String(require("./knowledge").getCorpus(programId) || "");
+      const at = corpusText.search(phrase);
+      if (at >= 0) {
+        const after = corpusText
+          .slice(at)
+          .replace(phrase, " ")
+          .replace(/\((?:https?:\/\/|\/)[^)]*\)/g, " ")
+          .replace(/\s+/g, " ")
+          .trim();
+        const sentence = (after.match(/^[^.?!]{12,320}[.?!]/) || [])[0];
+        if (sentence) {
+          log.info("answer", `participation_sentence_from_corpus question="${question}"`);
+          return { source: "Loadout site", answer: sentence.trim(), direct: true };
+        }
       }
     } catch (error: unknown) {
       log.debug("answer", `participation fetch failed: ${error instanceof Error ? error.message : String(error)}`);
