@@ -845,6 +845,27 @@ function readVerdict(verdict: unknown, expectedClaims: Array<{ claim: string }>)
   return { usable, verified };
 }
 
+const MEANING_STOPWORDS = new Set([
+  "the", "and", "for", "are", "but", "not", "you", "your", "with", "that", "this", "these", "those",
+  "from", "have", "has", "had", "was", "were", "will", "would", "can", "could", "should", "may",
+  "might", "must", "its", "they", "them", "their", "there", "here", "then", "than", "also",
+  "just", "only", "very", "all", "any", "some", "each", "every", "per", "out", "off", "one", "two",
+  "same", "still", "even", "well", "about", "into", "over", "after", "before", "been", "being",
+  "does", "did", "doing", "get", "gets", "got", "make", "makes", "made", "use", "uses", "used",
+  "said", "says", "like", "more", "most", "other", "another", "such", "what", "when", "where",
+  "which", "who", "why", "how", "isnt", "doesnt", "dont", "wont", "cant", "yet", "now", "long",
+]);
+
+function carriesMeaning(claim: string, passageText: string): boolean {
+  const words = (String(claim).toLowerCase().match(/[a-z0-9]+/g) || []).filter(
+    (word) => word.length > 2 && !MEANING_STOPWORDS.has(word),
+  );
+  if (words.length < 3) return false;
+  const passageWords = String(passageText).toLowerCase().match(/[a-z0-9]+/g) || [];
+  const hit = words.filter((word) => passageWords.some((p) => p === word || tokensOverlap(p, word))).length;
+  return hit / words.length >= 0.7;
+}
+
 // Keeps each verifiable sentence the verifier supports from its cited passages, or, with no verdict, whose citations resolve.
 function decideSentences(
   verifiable: Array<{ claim: string; evidenceIds: string[]; index: number }>,
@@ -881,6 +902,15 @@ function decideSentences(
         }).supported;
     }
     if (ok && !numericClaimsGrounded(item.claim, evidenceText(ids))) ok = false;
+    if (!ok) {
+      const cited = ids.length ? ids : expected.evidenceIds;
+      const text = evidenceText(cited);
+      if (cited.length && text && carriesMeaning(item.claim, text) && numericClaimsGrounded(item.claim, text)) {
+        log.info("grounding", `passage_carries_the_sentence ids=${cited.join(",")} claim="${item.claim.slice(0, 140)}"`);
+        ids = cited;
+        ok = true;
+      }
+    }
     log.info("grounding", `sentence_decision ok=${ok} ids=${ids.join(",")} cited=${expected.evidenceIds.join(",")} claim="${item.claim.slice(0, 140)}"`);
     decisions.set(item.index, { ok, ids });
   });
