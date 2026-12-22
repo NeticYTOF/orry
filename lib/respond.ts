@@ -1528,19 +1528,6 @@ async function respond({
     return true;
   }
 
-  if (action === "brief") {
-    // A question the docs cannot answer gets nothing at all. Aarav, 23 Dec: "how do i win" was
-    // answered "no idea on that one, sorry - that is outside what i know. ask me about loadout and
-    // i will dig", which tells a person who just asked about loadout to ask about loadout, and the
-    // refusal line ("ask in the help channel") is no better for a question the program's own docs
-    // have no answer to. No answer exists in any of the eleven corpus files, so silence is honest.
-    // The placeholder still has to go, or a "_thinking..._" is left hanging in the channel.
-    if (placeholderTimer) clearTimeout(placeholderTimer);
-    await reply.discardPlaceholder(client, channel, placeholder());
-    db.recordMetric("silent", Date.now() - startedAt, "no_answer_in_docs", programId);
-    trace.finish({ finalAction: "silence", reason: plan.reason });
-    return false;
-  }
 
   if (action === "uncertain") {
     // A greeting reaches this branch (addressed_smalltalk -> addressed_general -> uncertain) and
