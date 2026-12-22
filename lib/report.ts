@@ -7,6 +7,7 @@ const teachThread = require("./teachThread");
 const { config, answerProviderOptions } = require("./config");
 const programs = require("./programs");
 const costReport = require("./costReport");
+const { dayStart } = require("./daySeries");
 
 const llm = require("./llm");
 const log = require("./log");
@@ -445,7 +446,9 @@ async function postWeekly(client: SlackClient, programId: string | null = null):
 }
 
 async function postDailyCosts(client: SlackClient): Promise<boolean> {
-  const at = new Date();
+  // Report the IST day that has finished. Today's is still being spent.
+  const todayStart = dayStart(Date.now());
+  const at = new Date(todayStart - 1);
   const day = costReport.dayKey(at);
   const lease = await jobLease.runOnce(`daily-cost-report:${day}`, 5 * 60 * 1000, async () => {
     if (!costReport.isCostReportDue(at)) return false;
@@ -453,9 +456,7 @@ async function postDailyCosts(client: SlackClient): Promise<boolean> {
     if (!channel) return false;
     let rows: Array<Record<string, unknown>> = [];
     try {
-      const windowStart = Date.parse(day + "T00:00:00.000Z");
-      const windowEnd = at.getTime() + 1;
-      rows = db.llmUsageSummary(windowEnd - windowStart, windowEnd);
+      rows = db.llmUsageSummary(costReport.DAY_MS, todayStart);
     } catch (e: unknown) {
       log.debug("report", `cost digest read failed: ${e instanceof Error ? e.message : String(e)}`);
       return false;

@@ -403,10 +403,11 @@ async function handleMute({
 const link = require("./link");
 
 async function handleSensitiveMatch({ trimmed, prog, programId, channel, threadTs, userId, startedAt }: SensitiveArgs) {
-  if (!require("./eligibility").sensitiveHit(trimmed, prog)) return false;
+  const eligibility = require("./eligibility");
+  if (!eligibility.sensitiveHit(trimmed, prog)) return false;
   log.debug("respond", `sensitive-category match, not answering`);
   db.recordMetric("silent", Date.now() - startedAt, "sensitive", programId);
-  db.recordGap(trimmed, userId, channel, threadTs, programId);
+  if (!eligibility.selfHarmHit(trimmed)) db.recordGap(trimmed, userId, channel, threadTs, programId);
   return true;
 }
 

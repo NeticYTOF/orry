@@ -499,13 +499,14 @@ async function answerSensitive({
   question: string;
   addressed: boolean;
 }): Promise<void> {
-  db.recordGap(question, event.user, event.channel, threadTs, prog.id);
   const elig = eligibilityModule;
   const selfHarm = elig.selfHarmHit(question) || elig.selfHarmHit(event.text || "");
   if (selfHarm) {
+    // Never a documentation gap: gap text is listed in the dashboard and reports.
     await postCrisisReply({ client, prog, event, threadTs });
     return;
   }
+  db.recordGap(question, event.user, event.channel, threadTs, prog.id);
   if (!addressed) {
     db.recordMetric("silent", null, "eligibility:sensitive_escalation", prog.id);
     return;
@@ -741,7 +742,13 @@ async function handleTeachRequest({
       "handlers",
       mentionOnly ? `teach thread on mention failed: ${messageIfAny(e)}` : `!teach failed: ${messageIfAny(e)}`,
     );
-    return false;
+    await client.chat.postEphemeral({
+      channel: event.channel,
+      user: event.user,
+      thread_ts: event.thread_ts,
+      text: "failed to memorize the thread, check logs",
+    });
+    return true;
   }
 }
 

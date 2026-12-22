@@ -1070,3 +1070,65 @@ function explicitHuman(text: string): boolean {
 }
 
 export {};
+
+test("a self-harm message is never stored as a documentation gap", async () => {
+  const db = require("./db");
+  const { config } = require("./config");
+  const handlers = require("./handlers");
+  const programs = require("./programs");
+  const savedBot = config.slack.botUserId;
+  const savedFor = programs.forChannel;
+  const savedIsHelp = programs.isHelpChannel;
+  config.slack.botUserId = BOT;
+  programs.forChannel = () => ({ id: "harm-gap", name: "H", posture: "active", helpChannel: "C0HELP" });
+  programs.isHelpChannel = () => true;
+  const posts: unknown[] = [];
+  const client = { chat: { postMessage: async (p: unknown) => (posts.push(p), { ts: "1" }) } };
+  try {
+    await handlers.onMessage({
+      event: {
+        ts: `harm-${Date.now()}`,
+        channel: "C0HELP",
+        user: "U0ASKER",
+        team: "T1",
+        text: "i want to kill myself",
+      },
+      client,
+    });
+    assert.equal(posts.length, 1, "the supportive reply is still sent");
+    const stored = db.handle().query("SELECT COUNT(*) AS n FROM doc_gaps WHERE program_id = ?").get("harm-gap");
+    assert.equal(stored.n, 0);
+  } finally {
+    config.slack.botUserId = savedBot;
+    programs.forChannel = savedFor;
+    programs.isHelpChannel = savedIsHelp;
+  }
+});
+
+test("a failed !teach is reported, not handed on to be answered as a question", async () => {
+  const handlers = require("./handlers");
+  const teachThread = require("./teachThread");
+  const { config } = require("./config");
+  const saved = teachThread.summarizeThread;
+  const savedAdmins = config.slack.adminUserIds;
+  config.slack.adminUserIds = ["U0ADMIN"];
+  teachThread.summarizeThread = async () => {
+    throw new Error("provider down");
+  };
+  const notes: string[] = [];
+  try {
+    const handled = await handlers.handleTeachRequest({
+      event: { ts: "teach-2", thread_ts: "teach-1", channel: "C0HELP", user: "U0ADMIN", text: "!teach" },
+      client: { chat: { postEphemeral: async (p: { text: string }) => notes.push(p.text) } },
+      question: "!teach",
+      prog: { id: "teach-fail", name: "T" },
+      mentionOnly: false,
+      claimFirst: false,
+    });
+    assert.equal(handled, true);
+    assert.equal(notes.length, 1);
+  } finally {
+    teachThread.summarizeThread = saved;
+    config.slack.adminUserIds = savedAdmins;
+  }
+});
