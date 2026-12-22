@@ -229,7 +229,7 @@ function mentionsOrryByName(text: string): boolean {
     return asked || greeted;
   }
   // "who is jerry, orry?" asks the bot even though the name comes last.
-  return /,\s*$/.test(before) && /[?!]\s*$/.test(after.trim()) === false && /\?/.test(body);
+  return /,\s*$/.test(before) && /^[\s!.]*\?[\s?!.]*$/.test(after);
 }
 
 function teachPattern(mentionOnly = false): RegExp {
@@ -780,7 +780,8 @@ async function handleSumRequest({
   }
   if (claimFirst && !db.claimMessage(event.ts, event.channel)) return true;
 
-  const isPublic = /\b(?:public|share|all|post)\b/i.test(question);
+  // Only as the command's first word: "!sum the blog post" must not publish the summary.
+  const isPublic = /^(?:public|share|post|all)\b/i.test(question.replace(sumPattern(mentionOnly), "").trim());
   try {
     const summary = await sumThread.summarizeThreadForHelper({
       client,
@@ -1227,7 +1228,8 @@ async function onMessageCore({ event, client, body }: HandlerArgs): Promise<void
     return;
   }
 
-  if (pinged) {
+  // A DM has no app_mention of its own, and the mention path would treat it as a channel.
+  if (pinged && !isDm) {
     await onAppMention({ event, client, body });
     return;
   }
@@ -1241,7 +1243,7 @@ async function onMessageCore({ event, client, body }: HandlerArgs): Promise<void
       channel: event.channel,
       threadTs: event.thread_ts || undefined,
       userId: event.user,
-      question,
+      question: stripBotMention(question) || question,
       messageTs: event.ts,
       mode: respond.ALWAYS,
       addressedHow: "dm",

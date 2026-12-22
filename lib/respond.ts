@@ -350,28 +350,37 @@ async function replyFromCache({
   return true;
 }
 
+// A mute request is the whole message, never a word found somewhere inside it: "orry how do i
+// stop the server" is a question, and muting on it leaves the thread unanswered from then on.
 function isMuteRequest(text: string) {
-  const clean = (text || "")
+  const raw = (text || "")
     .trim()
     .toLowerCase()
-    .replace(/^<@[^>]+>\s*/, "")
+    .replace(/^<@[^>]+>\s*/, "");
+  if (/^!(?:mute|stfu)\b/.test(raw)) return true;
+  const clean = raw
     .replace(/[.,!?:;_-]+/g, " ")
+    .replace(/\s+/g, " ")
     .trim();
 
   const names = [...new Set([brand.slug(), brand.name().toLowerCase(), brand.DEFAULT_SLUG])]
     .map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
     .join("|");
-  const shush = "stfu|shut\\s*up|quiet|shutup|silence|mute|stop";
+  const unnamed = clean
+    .replace(new RegExp(`(?<![a-z])(?:${names})(?![a-z])|^(?:${names})(?=stop$)|(?<=^stop)(?:${names})$`, "g"), " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const named = unnamed !== clean;
+  const core = unnamed
+    .replace(/^(?:(?:please|pls|hey|ok|okay|yo|just) )+/, "")
+    .replace(/(?: (?:please|pls|now))+$/, "");
 
+  if (/^(?:stfu|shut ?up|leave ?thread|stop ping(?:ing)?(?: (?:me|us|him|her|them))?)$/.test(core)) return true;
   return (
-    new RegExp(`^(?:${shush})\\b.*?\\b(?:${names})\\b`, "i").test(clean) ||
-    new RegExp(`\\b(?:${names})\\b.*?\\b(?:${shush}|leave)\\b`, "i").test(clean) ||
-    new RegExp(
-      `^(?:stfu|shut\\s*up|shutup|leave\\s*thread|!mute|!stfu|(?:stfu|shutup|stop)\\s*(?:${names})|(?:${names})\\s*stfu)$`,
-      "i",
-    ).test(clean) ||
-    new RegExp(`^(?:${names})stop$|^stop(?:${names})$`, "i").test(clean) ||
-    /\bstop\s+ping(?:ing)?\b/i.test(clean)
+    named &&
+    /^(?:stfu|shut ?up|quiet|silence|mute|stop|leave)(?: (?:it|me|us|talking|replying|responding|this|the|thread))*$/.test(
+      core,
+    )
   );
 }
 

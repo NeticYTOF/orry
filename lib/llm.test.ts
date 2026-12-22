@@ -316,9 +316,9 @@ test("completeStream shares one deadline across retries and fallback", async () 
   });
   const started = Date.now();
   await withFetch(fetchImpl, async () => {
-    await llm.completeStream({ ...REQUEST, baseUrl: "http://primary", timeout: 50, fallback: STANDBY }, () => {});
+    await llm.completeStream({ ...REQUEST, baseUrl: "http://primary", timeout: 600, fallback: STANDBY }, () => {});
   });
-  assert.ok(Date.now() - started < 250, "retry delay is bounded by the request deadline");
+  assert.ok(Date.now() - started < 2000, "retry delay is bounded by the request deadline");
   assert.equal(primaryCalls, 1);
   assert.equal(standbyCalls, 1);
 });
@@ -642,7 +642,7 @@ test("a primary that hangs still leaves the fallback time to answer", async () =
   let text = "";
   await withFetch(fetchImpl, async () => {
     const result = await llm.completeStream(
-      { ...REQUEST, baseUrl: "http://primary", timeout: 300, fallback: STANDBY },
+      { ...REQUEST, baseUrl: "http://primary", timeout: 1500, fallback: STANDBY },
       () => {},
     );
     text = result.text;

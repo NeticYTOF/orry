@@ -240,6 +240,10 @@ const HUMAN_ASK_RES = new RegExp(
     `\\b(?:can|could|would|will|should|may)\\s+(?:a|an|the|any|some|one\\s+of\\s+the)?\\s*${PERSON_NOUN}\\s+(?:please\\s+)?${PERSONAL_ASK_VERB}\\b`,
     // "I need an organizer to look at my account", "want someone to approve it"
     `\\b(?:need|needs|want|wants)\\s+(?:a|an|the|any|some)?\\s*${PERSON_NOUN}\\s+to\\s+${PERSONAL_ASK_VERB}\\b`,
+    // "i need a human", "get me a real person", "can a human help?" as the end of the message,
+    // so "i need a person to test my game" is not one.
+    `\\b(?:(?:i\\s+)?(?:need|want)|get\\s+me)\\s+(?:a|an)\\s+(?:real\\s+)?(?:human|person|helper|organi[sz]er)(?:\\s+(?:please|pls))?\\s*[.!?]*$`,
+    `\\bcan\\s+(?:a|an)\\s+(?:real\\s+)?(?:human|person|helper|organi[sz]er)\\s+help(?:\\s+me)?(?:\\s+(?:please|pls))?\\s*[.!?]*$`,
     // "human please", "talk to a person", "speak with an organizer"
     `\\b${PERSON_NOUN}\\s+(?:please|pls)\\b`,
     `\\b(?:talk|speak|get\\s+in\\s+touch)\\s+(?:to|with)\\s+(?:a|an|the|some)?\\s*${PERSON_NOUN}\\b`,
