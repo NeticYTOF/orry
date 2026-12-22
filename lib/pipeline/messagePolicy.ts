@@ -287,6 +287,11 @@ function finalAction({
   // cover it, and an unrelated one is silence however it was aimed. The old "addressed is never
   // silence / ambient is silence" pair is gone, because nobody aimed at the bot in the ambient
   // cases either and they still wanted the answer.
+  // An addressed chat message that has an answer gets it, before the ambient rules below. The
+  // kind !== program line was written to keep unaddressed chat quiet, and it silenced the
+  // addressed case too: "@orry how is the mine today" reached the conversational path, produced a
+  // reply, and was dropped here.
+  if (addressed && kind === "general" && hasAnswer && !unclear) return "reply_chat";
   if (kind !== "program" && role !== "dm") return "silence_ambient";
   // An ambient message that names nothing the program owns is not the program's question, however
   // the classifier read it: "is it overkill to make a torrent engine for a streaming service?" was
