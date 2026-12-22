@@ -1470,7 +1470,13 @@ if (/\b(rivet|orry|the mole)\b/i.test(trimmed) && engagement.isIdentityQuestion(
     if (threadTs) db.recordAnsweredThread({ question: trimmed, channel, threadTs });
     // A greeting gets one short human line even when the chat path produces nothing: silence on
     // "helo?" reads as a dead bot, which is the one thing a ping is testing for.
-    const chatText = isGreetingOnly(trimmed) ? pickVariant(trimmed, GREETING_LINES) : result.answer;
+    const chatText =
+      (isGreetingOnly(trimmed) ? pickVariant(trimmed, GREETING_LINES) : result.answer) ||
+      pickVariant(trimmed, [
+        "haha, i'm here. ask me anything about loadout and i'll dig it out.",
+        "still here, still digging. what do you need?",
+        "i'm around. say the word and i'll start digging.",
+      ]);
     await publishReply({
       silencedBefore,
       client,

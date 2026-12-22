@@ -296,7 +296,10 @@ function finalAction({
   // kind !== program line was written to keep unaddressed chat quiet, and it silenced the
   // addressed case too: "@orry how is the mine today" reached the conversational path, produced a
   // reply, and was dropped here.
-  if (addressed && kind === "general" && hasAnswer && !unclear) return "reply_chat";
+  // An addressed chat message always gets a line, whether or not the model produced one: "lol"
+  // aimed at the bot is an invitation, and a model that returns nothing is not a reason to stay
+  // quiet at someone who spoke to it.
+  if (addressed && kind === "general") return "reply_chat";
   if (kind !== "program" && role !== "dm") return "silence_ambient";
   // An ambient message that names nothing the program owns is not the program's question, however
   // the classifier read it: "is it overkill to make a torrent engine for a streaming service?" was
