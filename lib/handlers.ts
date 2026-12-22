@@ -202,7 +202,30 @@ function mentionsOrryByName(text: string): boolean {
     .filter(Boolean);
   const names = [...new Set([brand.name(), brand.slug(), ...customNames])];
   const pattern = eligibilityModule.botNamePattern(names);
-  return new RegExp(`\\b(?:${pattern})\\w*\\b`, "i").test(text || "");
+  // The name has to be aimed at the bot, not merely present. Typing "orry" on its own, or saying
+  // "I think orry is down", used to count as addressing it and got a reply; a name buried in a
+  // sentence is talk about the bot, and only a name that opens the message (after a greeting) or
+  // closes it as a vocative is talk to it. A real @mention and a reply in the bot's thread never
+  // reach this function.
+  const body = String(text || "")
+    .replace(/<https?:\/\/[^>]*>/gi, " ")
+    .replace(/https?:\/\/\S+/gi, " ");
+  const match = body.match(new RegExp(`\\b(?:${pattern})\\w*\\b`, "i"));
+  if (!match) return false;
+  const index = match.index ?? -1;
+  const before = body.slice(0, index);
+  const after = body.slice(index + match[0].length);
+  const opening = /^\s*(?:(?:hey|hi|hello|yo|ok|okay|so|um|uh|please|pls)[\s,.:;!?-]*)*$/i.test(before);
+  if (opening) {
+    // "orry help" and "orrys are cool" are aimed at it; so is "hey Orry!", which is a greeting even
+    // though it asks nothing. Just the name on its own is not: nobody is talking to the bot when
+    // they type its name into a channel and nothing else.
+    const greeted = /[a-z]/i.test(before);
+    const asked = /[a-z0-9]/i.test(after);
+    return asked || greeted;
+  }
+  // "who is jerry, orry?" asks the bot even though the name comes last.
+  return /,\s*$/.test(before) && /[?!]\s*$/.test(after.trim()) === false && /\?/.test(body);
 }
 
 function teachPattern(mentionOnly = false): RegExp {

@@ -3,6 +3,27 @@ import type { ChannelRole } from "../types";
 const PROGRAM_INTENTS = new Set(["support_question", "direct_program_question", "ambiguous_followup"]);
 const GENERAL_INTENTS = new Set(["addressed_general_request", "addressed_smalltalk"]);
 const CHAT_INTENTS = new Set([...GENERAL_INTENTS, "human_conversation", "unrelated_chatter"]);
+// The acknowledgement class. Kept as whole words, so "nice work on the docs" is not an ack while
+// "nice" on its own is. Emoji and Slack emoji names are stripped before the test, so a message
+// that is only emoji counts as an ack.
+const ACK_WORDS = new Set([
+  "done", "ok", "okay", "k", "cool", "nice", "thanks", "thank", "you", "ty", "thx", "lol",
+  "lmao", "rofl", "got", "it", "sure", "yes", "yeah", "yep", "yea", "no", "nope", "+1",
+]);
+function ackOnly(text: string): boolean {
+  const cleaned = String(text || "")
+    .replace(/<@[A-Z0-9]+(?:\|[^>]+)?>/gi, " ")
+    .replace(/:[a-z0-9_+-]+:/gi, " ")
+    .replace(/[^a-z0-9+\s]/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+  // An empty question is not an ack: a message that was only a mention is handled by the mention
+  // branches, and ackOnly must not decide it here. Emoji-only text does count.
+  if (!cleaned) return String(text || "").replace(/<@[A-Z0-9]+(?:\|[^>]+)?>/gi, "").trim().length > 0;
+  const words = cleaned.split(" ").filter(Boolean);
+  return words.length > 0 && words.every((word) => ACK_WORDS.has(word));
+}
 // Greetings and thanks to Orry are addressed, but they ask nothing.
 const NOT_A_QUESTION = new Set(["human_conversation", "unrelated_chatter", "addressed_smalltalk"]);
 interface EngagementSettings {
@@ -125,6 +146,11 @@ function planEngagement({
 }: PlanOptions) {
   const e = engagement || {};
   if (role === "none") return { proceed: false, reason: "unclaimed_channel" };
+  // An acknowledgement is not a conversation opener. "done", "ok", "lol", a lone emoji: these are
+  // someone closing a loop or reacting, and answering them is what makes a bot read as listening
+  // for its name instead of reading the room. This sits above every other branch, so an ack is
+  // silent even when it is a mention, a thread reply or a DM.
+  if (ackOnly(question)) return { proceed: false, reason: "acknowledgement" };
 
   // Orry answers questions and nothing else. Wherever the gate cannot tell
   // (classifier error), or the message is not a question, it says nothing.
