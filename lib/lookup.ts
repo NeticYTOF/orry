@@ -309,12 +309,18 @@ function editDistance(a: string, b: string) {
 
 // One expansion per normalised question. A typo ("waht are the four traks") reuses the entry
 // written for the clean spelling, so the two do not drift apart.
+// Bumped whenever the way a question is turned into searches changes. An entry written under an
+// older version is a query the current code would not have produced, so serving it means the fix
+// never reaches the question it was written for.
+const EXPANSION_CACHE_VERSION = "v2";
+
 async function stableExpansions(question: string, prog: ProgramLike | string | null, channel: string | null) {
-  const key = normalizeForExpansion(question);
+  const key = `${EXPANSION_CACHE_VERSION}:${normalizeForExpansion(question)}`;
   if (!key) return answer.expandSearchQueries(question, prog, channel);
   try {
     db.handle().exec("CREATE TABLE IF NOT EXISTS expansion_cache (norm_key TEXT PRIMARY KEY, queries TEXT NOT NULL, created_at INTEGER NOT NULL)");
-    const rows = db.handle().query("SELECT norm_key, queries FROM expansion_cache").all() as Array<{ norm_key: string; queries: string }>;
+    // Only entries from this version: a cached query list outlives the retrieval code that made it.
+    const rows = db.handle().query("SELECT norm_key, queries FROM expansion_cache WHERE norm_key LIKE ?").all(`${EXPANSION_CACHE_VERSION}:%`) as Array<{ norm_key: string; queries: string }>;
     const exact = rows.find((row) => row.norm_key === key);
     const near = exact || rows.find((row) => editDistance(row.norm_key, key) <= 2);
     if (near) {
