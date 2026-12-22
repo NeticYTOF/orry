@@ -2263,6 +2263,7 @@ function subjectOf(question: string): string | null {
 function participationAnswer(
   question: string,
   passages: Array<{ source?: string; heading?: string | null; text?: string }>,
+  programId: string | null = null,
 ): AnswerResult | null {
   const asksWhetherItCounts =
     !/\bwhat counts\b/i.test(question) &&
@@ -2274,7 +2275,26 @@ function participationAnswer(
       /\bwhat should i build\b/i.test(question));
   const phrase = asksWhetherItCounts ? /\bwhat counts as a project\?/i : asksFirstProject ? /\bwhat can i build\?/i : null;
   if (!phrase) return null;
-  for (const passage of passages) {
+  // Retrieval is written by a model and does not always bring the passage that answers this ask, so
+  // the ask went unanswered on the runs where it did not. Fetch the passage itself when it is missing.
+  let candidates = passages;
+  if (!candidates.some((passage) => phrase.test(String(passage.text || "")))) {
+    try {
+      const fetched = require("./knowledge").getEvidenceContext(
+        asksWhetherItCounts ? "What counts as a project?" : "What can I build?",
+        programId,
+        { semanticFallback: false },
+      );
+      const extra = (fetched && fetched.passages) || [];
+      if (extra.some((passage: any) => phrase.test(String(passage.text || "")))) {
+        candidates = [...passages, ...extra];
+        log.info("answer", `participation_passage_fetched question="${question}"`);
+      }
+    } catch (error: unknown) {
+      log.debug("answer", `participation fetch failed: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+  for (const passage of candidates) {
     const text = String(passage.text || "").replace(/\s+/g, " ");
     const at = text.search(phrase);
     if (at < 0) continue;
@@ -2581,7 +2601,7 @@ async function answerOrChat(
   // "can i do ads asw" asks whether a thing counts as a project, and the docs answer that by
   // defining a project. The definition is the answer and the asker judges from it; nothing about
   // the thing asked is added. Read out of the corpus at runtime, so a docs edit carries through.
-  let result: any = participationAnswer(question, passages);
+  let result: any = participationAnswer(question, passages, programId);
   if (result) {
     result = applyGroundingBoundary(withPassageCitations(result, passages, prog), prog, question, corpus);
     // Marked as the docs' own definition: it does not name the thing that was asked about (nothing
