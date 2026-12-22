@@ -71,22 +71,30 @@ function invocationAnalysis(
   { botUserId = null, botNames = [] }: BotNameOptions = {},
 ): { addressed: boolean; invocation: boolean; referential: boolean } {
   const body = String(text || "");
-  const mentioned = directMention(body, botUserId);
-  const named = nameMentionAt(body, botNames);
+  // A name inside a link is not someone talking to the bot: a message whose whole text was a link
+  // to the bot's own repository ("github.com/NeticYTOF/orry") counted as addressing it by name and
+  // got an answer about itself. Links are blanked to spaces so the match positions still line up
+  // with body, which the anchor slicing below depends on.
+  const judged = body
+    .replace(/<https?:\/\/[^>]*>/gi, (m) => " ".repeat(m.length))
+    .replace(/<mailto:[^>]*>/gi, (m) => " ".repeat(m.length))
+    .replace(/https?:\/\/\S+/gi, (m) => " ".repeat(m.length));
+  const mentioned = directMention(judged, botUserId);
+  const named = nameMentionAt(judged, botNames);
   if (!mentioned && !named) return { addressed: false, invocation: false, referential: false };
 
-  const stripped = body.replace(/^[\s,.;:!?-]+/, "");
+  const stripped = judged.replace(/^[\s,.;:!?-]+/, "");
   const namePattern = botNamePattern(botNames);
   const referential =
     new RegExp(
       `\\b(ask|tell|ping|invite|thank|thanks|replace|blame|ignore|listen to)\\b[^.!?]{0,40}(?:\\b(?:${namePattern})\\w*|<@)`,
       "i",
-    ).test(body) ||
+    ).test(judged) ||
     new RegExp(
       `\\b(?:${namePattern})\\w*\\s+(already\\s+)?(said|answered|replied|replies|thinks?|knows?|told)\\b`,
       "i",
-    ).test(body) ||
-    new RegExp(`\\breplace\\s+\\S+\\s+with\\s+(?:\\b(?:${namePattern})\\w*|<@)`, "i").test(body);
+    ).test(judged) ||
+    new RegExp(`\\breplace\\s+\\S+\\s+with\\s+(?:\\b(?:${namePattern})\\w*|<@)`, "i").test(judged);
   if (referential) return { addressed: true, invocation: false, referential: true };
   const startsWithMention = !!botUserId && stripped.startsWith(`<@${botUserId}>`);
   const startsWithName = new RegExp(
