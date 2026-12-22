@@ -57,9 +57,14 @@ interface FinalActionOptions {
 function questionShaped(text: string) {
   const t = String(text || "").replace(/<@[^>]+>/g, " ").replace(/\s+/g, " ").trim();
   if (!t) return false;
-  if (/\?$/.test(t)) return true;
-  return /^(?:what|whats|who|whos|when|whens|where|wheres|why|whys|how|hows|which|is|are|was|were|can|could|do|does|did|should|will|would|any)\b/i.test(
+  if (/\?/.test(t)) return true;
+  if (/^(?:what|whats|who|whos|when|whens|where|wheres|why|whys|how|hows|which|is|are|was|were|can|could|do|does|did|should|will|would|any)\b/i.test(
     t,
+  ))
+    return true;
+  return (
+    /\b(?:how|what|where|when|why|who|which)\s+(?:do|does|did|is|are|was|were|can|could|should|would|will)\b/i.test(t) ||
+    /\b(?:can|could|should|do|does|did|is|are|will|would)\s+(?:i|we|you)\b/i.test(t)
   );
 }
 
