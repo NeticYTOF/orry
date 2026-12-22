@@ -873,6 +873,17 @@ async function respond({
 }: RespondOptions) {
   const trimmed = (question || "").replace(/\s+\*?sent using\*?\s*<@[A-Z0-9]+(?:\|[^>]+)?>[^\n]*/gi, "").trim();
   if (!trimmed) return false;
+  // A message that is only a link has no words of its own, and the words inside a URL are not the
+  // message: a pasted link to the bot's own repository ("github.com/NeticYTOF/orry") was answered
+  // with a description of the bot, because "orry" in the path read as naming the program.
+  if (/https?:\/\//i.test(trimmed)) {
+    const linkless = trimmed
+      .replace(/<https?:\/\/[^>]*>/gi, " ")
+      .replace(/https?:\/\/\S+/gi, " ")
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
+      .trim();
+    if (!linkless) return false;
+  }
 
   const explicitDm = isDm === true || surface === "dm";
   const policy = channelPolicy.resolve(channel, workspaceId, { isDm: explicitDm });
