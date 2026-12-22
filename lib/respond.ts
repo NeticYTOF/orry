@@ -101,13 +101,14 @@ interface RespondOptions {
   programSettings?: Record<string, boolean> | null;
 }
 
-const MENTION_FALLBACK = "hmm not totally sure about that one :oke:";
-const ERROR_FALLBACK = "having trouble thinking rn, try again in a sec :sob:";
+// Every short line the bot says when it has nothing else to say, in one table: the wording and the
+// voice live here instead of in three constants scattered through the file.
+const SHORT_LINES = {
+  unsure: "hmm not totally sure about that one :oke:",
+  error: "having trouble thinking rn, try again in a sec :sob:",
+  brief: "no idea on that one, sorry - that is outside what i know. ask me about loadout and i will dig.",
+} as const;
 const UNCLEAR_MARKER = "UNCLEAR";
-// A direct ping that is not a program question still gets words. Not a docs-style refusal and
-// not silence: someone who pings and hears nothing reads the bot as broken.
-const BRIEF_NONANSWER =
-  "no idea on that one, sorry - that is outside what i know. ask me about loadout and i will dig.";
 
 const DOCS_ONLY: AnswerMode = "docs-only";
 const HELP_ONLY: AnswerMode = "help-only";
@@ -502,8 +503,8 @@ async function handleLookupFailure({
   silencedBefore = null,
 }: LookupFailureArgs) {
   if (mayChat) {
-    await reply.finalize(client, channel, threadTs, placeholder(), ERROR_FALLBACK, { program: prog, silencedBefore });
-    context.addToThread(threadTs, "assistant", ERROR_FALLBACK, null, channel);
+    await reply.finalize(client, channel, threadTs, placeholder(), SHORT_LINES.error, { program: prog, silencedBefore });
+    context.addToThread(threadTs, "assistant", SHORT_LINES.error, null, channel);
     db.recordMetric("error", Date.now() - startedAt, "chat_error_fallback", programId);
     return true;
   }
@@ -1099,10 +1100,10 @@ if (/\b(rivet|orry|the mole)\b/i.test(trimmed) && engagement.isIdentityQuestion(
       channel,
       threadTs,
       placeholder: Promise.resolve(null),
-      text: BRIEF_NONANSWER,
+      text: SHORT_LINES.brief,
       program: prog,
     });
-    context.addToThread(threadTs, "assistant", BRIEF_NONANSWER, null, channel);
+    context.addToThread(threadTs, "assistant", SHORT_LINES.brief, null, channel);
     db.recordMetric("fallback", Date.now() - startedAt, "brief_nonanswer", programId);
     trace.finish({ finalAction: "brief", reason: plan.reason });
     return true;
@@ -1128,10 +1129,10 @@ if (/\b(rivet|orry|the mole)\b/i.test(trimmed) && engagement.isIdentityQuestion(
         channel,
         threadTs,
         placeholder: Promise.resolve(null),
-        text: MENTION_FALLBACK,
+        text: SHORT_LINES.unsure,
         program: prog,
       });
-      context.addToThread(threadTs, "assistant", MENTION_FALLBACK, null, channel);
+      context.addToThread(threadTs, "assistant", SHORT_LINES.unsure, null, channel);
     }
     db.recordMetric(isAddressed ? "fallback" : "silent", Date.now() - startedAt, "ai_answers_disabled", programId);
     trace.finish({ finalAction: isAddressed ? "uncertain" : "silence", reason: "ai_answers_disabled" });
@@ -1266,11 +1267,11 @@ if (/\b(rivet|orry|the mole)\b/i.test(trimmed) && engagement.isIdentityQuestion(
       if (isAddressed) {
         // Addressed never means silence: a person who pinged a bot that cannot think gets the
         // error line in the placeholder, not a dangling thinking line and not nothing.
-        await reply.finalize(client, channel, threadTs, Promise.resolve(thinkingTs), ERROR_FALLBACK, {
+        await reply.finalize(client, channel, threadTs, Promise.resolve(thinkingTs), SHORT_LINES.error, {
           program: prog,
           silencedBefore,
         });
-        context.addToThread(threadTs, "assistant", ERROR_FALLBACK, null, channel);
+        context.addToThread(threadTs, "assistant", SHORT_LINES.error, null, channel);
         db.recordMetric("error", Date.now() - startedAt, "provider_unavailable_reply", programId);
         trace.finish({ finalAction: "error_reply", reason: "provider_unavailable" });
         return true;
@@ -1506,10 +1507,10 @@ if (/\b(rivet|orry|the mole)\b/i.test(trimmed) && engagement.isIdentityQuestion(
       channel,
       threadTs,
       placeholder: placeholder(),
-      text: BRIEF_NONANSWER,
+      text: SHORT_LINES.brief,
       program: prog,
     });
-    context.addToThread(threadTs, "assistant", BRIEF_NONANSWER, null, channel);
+    context.addToThread(threadTs, "assistant", SHORT_LINES.brief, null, channel);
     context.updateUserHistory(userId, trimmed, false);
     db.recordMetric("fallback", Date.now() - startedAt, "brief_nonanswer", programId);
     trace.finish({ finalAction: "brief", reason: plan.reason });
@@ -1595,8 +1596,10 @@ export = {
   DOCS_ONLY,
   HELP_ONLY,
   ALWAYS,
-  MENTION_FALLBACK,
-  ERROR_FALLBACK,
+  SHORT_LINES,
+  // Kept for anything that still imports the old names; both point at the one table.
+  MENTION_FALLBACK: SHORT_LINES.unsure,
+  ERROR_FALLBACK: SHORT_LINES.error,
   isGroundedAnswer,
   stripChannelMentions,
   clarifyAnswer,
