@@ -432,24 +432,6 @@ function canonicalFaqQuestion(question: string, prog: ProgramLike | string | nul
     ) {
       return "How do projects earn Bolts?";
     }
-    // "can i do ads asw" asks whether a thing counts as a project, and the docs answer that by
-    // defining one: "something technical you built yourself". Answering with the definition is the
-    // docs speaking, and the asker judges from it; nothing about the thing asked is added.
-    if (
-      /\bcounts? as a project\b|\bas a project\b|\bbe a project\b|\bis it a project\b/i.test(normalized) ||
-      /\bcan i (?:do|use|build|make|submit|count)\b[^?]{0,40}\b(?:asw|as (?:a )?(?:project|ship))\b/i.test(normalized)
-    ) {
-      return "What counts as a project?";
-    }
-    // "whats a good first project" is the docs' own "What can I build?", which says what belongs in
-    // LOADOUT and gives examples to judge an idea by.
-    if (
-      /\b(?:first|good|starter|beginner|easy)\b/i.test(normalized) &&
-      /\b(?:project|build|make)\b/i.test(normalized) &&
-      /\b(?:what|whats|which|any|idea|ideas|suggest)\b/i.test(normalized)
-    ) {
-      return "What can I build?";
-    }
     if (
       /\b(?:lead|org|organiz|co-organiz|co-organis)\w*\b/i.test(normalized) &&
       /\b(?:loadout|ysws)\b/i.test(normalized) &&
