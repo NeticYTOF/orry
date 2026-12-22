@@ -364,6 +364,12 @@ function isProviderFailure(error: unknown) {
   );
 }
 
+// The whole request has one deadline. With a fallback configured, the primary may only use two
+// thirds of what is left, or a hung primary would leave the fallback no time at all.
+function primaryDeadline(deadlineAt: number, fallback: unknown) {
+  return fallback ? Date.now() + ((deadlineAt - Date.now()) * 2) / 3 : deadlineAt;
+}
+
 async function complete(options: CompletionOptions, scope = "llm") {
   const deadlineAt = options.deadlineAt || Date.now() + (options.timeout || DEFAULT_TIMEOUT_MS);
   const requestId = options.telemetry?.requestId || crypto.randomUUID();
@@ -374,7 +380,7 @@ async function complete(options: CompletionOptions, scope = "llm") {
   };
 
   try {
-    return await completeAttempts(primary, scope);
+    return await completeAttempts({ ...primary, deadlineAt: primaryDeadline(deadlineAt, fallback) }, scope);
   } catch (error: unknown) {
     const err = toLlmError(error);
     if (!fallback) {
@@ -612,7 +618,7 @@ async function completeStream(
   };
 
   try {
-    return await streamAttempts(primary, track, scope);
+    return await streamAttempts({ ...primary, deadlineAt: primaryDeadline(deadlineAt, fallback) }, track, scope);
   } catch (error: unknown) {
     const err = toLlmError(error);
     if (!fallback || streamedAny) {

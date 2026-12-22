@@ -5,7 +5,6 @@ import audit = require("./audit");
 
 const AUDIT_MIN_DAYS = 365;
 const DEFAULTS = {
-  contextDays: 30,
   ticketsDays: 180,
   tracesDays: 30,
   analyticsDays: 365,
@@ -17,7 +16,6 @@ const SWEEPABLE_STATUSES = ["resolved", "closed", "duplicate", "spam"];
 const DAY_MS = 86400000;
 
 interface RetentionRow {
-  retention_context_days: number | null;
   retention_tickets_days: number | null;
   retention_traces_days: number | null;
   retention_analytics_days: number | null;
@@ -25,7 +23,6 @@ interface RetentionRow {
 }
 
 interface RetentionPatch {
-  contextDays?: number | string;
   ticketsDays?: number | string;
   tracesDays?: number | string;
   analyticsDays?: number | string;
@@ -49,13 +46,12 @@ function policyFor(programId: string) {
     db
       .handle()
       .query<RetentionRow, [string]>(
-        `SELECT retention_context_days, retention_tickets_days,
+        `SELECT retention_tickets_days,
             retention_traces_days, retention_analytics_days, retention_audit_days
      FROM programs WHERE id = ?`,
       )
       .get(programId) || ({} as RetentionRow);
   return {
-    contextDays: toPositiveDays(row.retention_context_days, DEFAULTS.contextDays),
     ticketsDays: toPositiveDays(row.retention_tickets_days, DEFAULTS.ticketsDays),
     tracesDays: toPositiveDays(row.retention_traces_days, DEFAULTS.tracesDays),
     analyticsDays: toPositiveDays(row.retention_analytics_days, DEFAULTS.analyticsDays),

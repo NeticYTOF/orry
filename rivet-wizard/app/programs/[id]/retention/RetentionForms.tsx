@@ -10,7 +10,6 @@ import { IconCheck, IconHourglass } from "@/app/_components/icons";
 const initialState: ActionState = { error: null };
 
 const FIELDS: Array<[string, string, number]> = [
-  ["contextDays", "Short-term context", 30],
   ["ticketsDays", "Tickets + timeline + notes", 180],
   ["tracesDays", "AI traces/gaps", 30],
   ["analyticsDays", "Analytics", 365],

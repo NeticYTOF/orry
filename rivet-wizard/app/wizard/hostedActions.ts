@@ -922,7 +922,7 @@ export async function hostedRetentionPolicy(_prev: ActionState, formData: FormDa
   const programId = String(formData.get("programId") ?? "");
   if (!programId) return { error: "Missing program." };
   const policy: Record<string, number> = {};
-  for (const key of ["contextDays", "ticketsDays", "notesDays", "tracesDays", "analyticsDays", "auditDays"]) {
+  for (const key of ["ticketsDays", "notesDays", "tracesDays", "analyticsDays", "auditDays"]) {
     const v = Number(formData.get(key) ?? "");
     if (Number.isFinite(v) && v > 0) policy[key] = v;
   }

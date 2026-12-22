@@ -522,3 +522,64 @@ test("/orry-check dispatches to the deterministic path", async () => {
   }
 });
 export {};
+
+test("/orry answers a self-harm message with the crisis reply, not a usage hint", async () => {
+  const sent: any[] = [];
+  await commands.askCommand({
+    command: { text: "i want to kill myself", user_id: "U1", channel_id: "C-NOBODY" },
+    ack: async () => {},
+    respond: async (p: any) => sent.push(p),
+  });
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].response_type, "ephemeral");
+  assert.equal(sent[0].text, require("./crisisReply").buildCrisisReply());
+});
+
+async function runTeachCommand(text: string) {
+  const handlers: Record<string, (args: any) => Promise<unknown>> = {};
+  commands.register({
+    command: (name: string, handler: any) => (handlers[name] = handler),
+    action: () => {},
+    shortcut: () => {},
+    event: () => {},
+    view: () => {},
+  });
+  const sent: any[] = [];
+  await handlers[require("./brand").cmd("teach")]({
+    command: { text, user_id: ADMIN, channel_id: "C-teach" },
+    ack: async () => {},
+    respond: async (p: any) => sent.push(p),
+    client: { conversations: { history: async () => ({ messages: [{ ts: "1", reply_count: 2 }] }) } },
+  });
+  return sent;
+}
+
+test("/orry-teach never publishes a guessed thread without review", async () => {
+  const programs = require("./programs");
+  const savedEnv = process.env.ORRY_PROGRAMS_JSON;
+  const savedSummary = teachThread.summarizeThread;
+  process.env.ORRY_PROGRAMS_JSON = JSON.stringify([{ id: "teachp", name: "T", channels: ["C-teach"] }]);
+  programs.invalidate();
+  teachThread.summarizeThread = async () => ({ question: "unrelated question", answer: "unrelated answer" });
+  try {
+    await runTeachCommand("how do i join - ask jerry");
+    assert.equal(learn.approved(10, "teachp").length + learn.pending(10, "teachp").length, 0, "a typo teaches nothing");
+
+    await runTeachCommand("");
+    assert.equal(learn.approved(10, "teachp").length, 0);
+    assert.equal(learn.pending(10, "teachp").length, 1);
+  } finally {
+    teachThread.summarizeThread = savedSummary;
+    if (savedEnv === undefined) delete process.env.ORRY_PROGRAMS_JSON;
+    else process.env.ORRY_PROGRAMS_JSON = savedEnv;
+    programs.invalidate();
+  }
+});
+
+test("the Home tab shows other people's unanswered questions to admins only", () => {
+  const db = require("./db");
+  const home = require("./home");
+  for (const user of ["U-a", "U-b"]) db.recordGap("where is my missing parcel", user, "C1", "1", "teachp");
+  assert.doesNotMatch(JSON.stringify(home.homeBlocks("U-nobody")), /missing parcel/);
+  assert.match(JSON.stringify(home.homeBlocks(ADMIN)), /missing parcel/);
+});

@@ -1904,7 +1904,6 @@ function internalRetentionPolicy(programId: string, body: RetentionBody = {}): A
   if (problem) return { error: problem };
   const p = body.policy || {};
   const map = {
-    contextDays: "retention_context_days",
     ticketsDays: "retention_tickets_days",
     notesDays: "retention_notes_days",
     tracesDays: "retention_traces_days",

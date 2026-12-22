@@ -26,7 +26,7 @@ test("retention validatePolicy enforces the audit floor and knowledge keep", () 
   assert.match(retention.validatePolicy({ knowledge: "drop" }), /only 'keep'/);
   assert.match(retention.validatePolicy({ ticketsDays: 0 }), /positive number/);
   assert.match(retention.validatePolicy({ ticketsDays: -5 }), /positive number/);
-  assert.match(retention.validatePolicy({ contextDays: "nope" }), /positive number/);
+  assert.match(retention.validatePolicy({ ticketsDays: "nope" }), /positive number/);
 });
 
 test("retention policyFor floors auditDays and keeps knowledge", () => {
@@ -42,7 +42,6 @@ test("retention policyFor floors auditDays and keeps knowledge", () => {
   assert.equal(p.auditDays, 365);
   assert.equal(p.ticketsDays, 30);
   assert.equal(p.knowledge, "keep");
-  assert.equal(p.contextDays, 30);
   assert.equal(p.tracesDays, 30);
   assert.equal(p.analyticsDays, 365);
   const d = retention.policyFor("char-ret-missing");

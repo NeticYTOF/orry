@@ -316,14 +316,11 @@ test("completeStream shares one deadline across retries and fallback", async () 
   });
   const started = Date.now();
   await withFetch(fetchImpl, async () => {
-    await assert.rejects(
-      () => llm.completeStream({ ...REQUEST, baseUrl: "http://primary", timeout: 50, fallback: STANDBY }, () => {}),
-      /timed out/i,
-    );
+    await llm.completeStream({ ...REQUEST, baseUrl: "http://primary", timeout: 50, fallback: STANDBY }, () => {});
   });
   assert.ok(Date.now() - started < 250, "retry delay is bounded by the request deadline");
   assert.equal(primaryCalls, 1);
-  assert.equal(standbyCalls, 0);
+  assert.equal(standbyCalls, 1);
 });
 
 test("completeStream does not fall back once text has reached the reader", async () => {
@@ -633,3 +630,22 @@ test("provider exhaustion with no fallback left rejects (defined degradation)", 
   );
 });
 export {};
+
+test("a primary that hangs still leaves the fallback time to answer", async () => {
+  const fetchImpl = byBaseUrl({
+    "http://primary": (_url: unknown, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(new Error("aborted")));
+      }),
+    "http://standby": (...args: Parameters<typeof fetch>) => fakeFetch([sse("standby")])(...args),
+  });
+  let text = "";
+  await withFetch(fetchImpl, async () => {
+    const result = await llm.completeStream(
+      { ...REQUEST, baseUrl: "http://primary", timeout: 300, fallback: STANDBY },
+      () => {},
+    );
+    text = result.text;
+  });
+  assert.equal(text, "standby");
+});

@@ -159,7 +159,8 @@ function safeSources(): SourceRow[] {
 function homeBlocks(userId: string): KnownBlock[] {
   const sources = safeSources();
 
-  const gaps = db.topGaps(5);
+  // Other people's words: admins only, as with the gaps command.
+  const gaps = isAdmin(userId) ? db.topGaps(5) : [];
   const topics = db.getTopics(userId).slice(0, 5);
 
   const blocks: KnownBlock[] = [

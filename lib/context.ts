@@ -25,15 +25,23 @@ interface RecentMessage {
   userId: string | null;
 }
 
-const SEED_LIMIT = 30;
+// No more than addToThread retains, or the question would be trimmed off again.
+const SEED_LIMIT = 24;
+const SEED_FETCH_LIMIT = 200;
 const INTENT_CONTEXT_LIMIT = 8;
 const MAX_CONTEXT_MESSAGES = 8;
 const MAX_CONTEXT_CHARS = 4000;
-const transientThreads = new Map<string, ThreadMessage[]>();
+// The same hour the database keeps the thread row (THREAD_TTL_MS). Outliving it would make
+// the next seed append a second copy of the thread.
+const THREAD_IDLE_MS = 60 * 60 * 1000;
+const transientThreads = new Map<string, { rows: ThreadMessage[]; touchedAt: number }>();
 const seedingThreads = new Map<string, Promise<void>>();
 
 function threadRows(threadTs: string): ThreadMessage[] {
-  return transientThreads.get(threadTs) || [];
+  const thread = transientThreads.get(threadTs);
+  if (thread && Date.now() - thread.touchedAt <= THREAD_IDLE_MS) return thread.rows;
+  transientThreads.delete(threadTs);
+  return [];
 }
 
 function addToThread(
@@ -48,7 +56,13 @@ function addToThread(
   const rows = threadRows(threadTs);
   rows.push({ role, content, user_id: userId, channel, workspace_id: workspaceId });
   if (rows.length > MAX_CONTEXT_MESSAGES * 3) rows.splice(0, rows.length - MAX_CONTEXT_MESSAGES * 3);
-  transientThreads.set(threadTs, rows);
+  // Re-inserting keeps the map ordered by last use, so idle threads are all at the front.
+  transientThreads.delete(threadTs);
+  transientThreads.set(threadTs, { rows, touchedAt: Date.now() });
+  for (const [key, thread] of transientThreads) {
+    if (Date.now() - thread.touchedAt <= THREAD_IDLE_MS) break;
+    transientThreads.delete(key);
+  }
   db.touchThread(threadTs, channel, { orrySpoke: role === "assistant" });
 }
 
@@ -188,8 +202,11 @@ function seedFromSlack(
 
   const seeding = (async () => {
     try {
-      const res = await client.conversations.replies({ channel, ts: threadTs, limit: SEED_LIMIT });
-      const messages = res.messages || [];
+      // Slack returns a thread oldest first, so ask for more than is kept and take the end.
+      const res = await client.conversations.replies({ channel, ts: threadTs, limit: SEED_FETCH_LIMIT });
+      const all = res.messages || [];
+      // The first message is the question, so it is kept along with the latest replies.
+      const messages = all.length > SEED_LIMIT ? [all[0], ...all.slice(-(SEED_LIMIT - 1))] : all;
       for (const m of messages) {
         if (currentTs && m.ts === currentTs) continue;
         const text = (m.text || "").trim();

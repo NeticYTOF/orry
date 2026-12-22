@@ -16,6 +16,8 @@ import outboundLog = require("./outboundLog");
 import audit = require("./audit");
 import brand = require("./brand");
 import configModule = require("./config");
+import eligibility = require("./eligibility");
+import crisisReply = require("./crisisReply");
 import stats = require("./stats");
 import type { Program, SlackClient } from "./types";
 import type { LearnedRow } from "./db.types";
@@ -193,6 +195,15 @@ async function askCommand({ command, ack, respond: sendEphemeral }: CommandArgs)
   await ack();
 
   const question = (command.text || "").trim();
+  // Before any topic gate: someone in distress must not get a usage hint.
+  if (eligibility.selfHarmHit(question)) {
+    const program = channelPolicy.resolve(command.channel_id, command.team_id || null).program;
+    await sendEphemeral({
+      response_type: "ephemeral",
+      text: crisisReply.buildCrisisReply(program?.crisisResources),
+    });
+    return;
+  }
   const askPolicy = channelPolicy.resolve(command.channel_id, command.team_id || null);
   const askProgram = askPolicy.role === "none" ? null : askPolicy.program;
   if (!question || !engagement.looksLikeQuestion(question) || !engagement.looksTopical(question, askProgram)) {
@@ -362,7 +373,8 @@ async function teachCommand({ command, ack, respond: sendEphemeral, client }: Co
   const channel = command.channel_id as string;
   const user = command.user_id as string;
 
-  if (!threadTs && client && client.conversations && client.conversations.history) {
+  // A guess at which thread was meant, so only for a bare command; text that did not parse is a typo.
+  if (!text && !threadTs && client && client.conversations && client.conversations.history) {
     try {
       const history = await client.conversations.history({ channel, limit: 10 });
       const recentWithThread = (history.messages || []).find(
@@ -377,15 +389,21 @@ async function teachCommand({ command, ack, respond: sendEphemeral, client }: Co
     }
   }
 
-  if (threadTs && client) {
+  if (!text && threadTs && client) {
     try {
       const threadResult = await teachThread.summarizeThread({ client, channel, threadTs });
       if (threadResult) {
-        const id = teach({ ...threadResult, authorId: user, threadTs, channel, programId: teachProgramId });
+        const id = learn.captureFromThread({
+          ...threadResult,
+          authorId: user,
+          threadTs,
+          channel,
+          programId: teachProgramId,
+        });
         await sendEphemeral({
           response_type: "ephemeral",
           text: id
-            ? `🧚 Summarized and added this thread to active memory! :yesyes:\n>*Q:* ${threadResult.question}\n>*A:* ${threadResult.answer}\n\n_#${id} — remove with \`/orry-forget ${id}\`_`
+            ? `queued a recent thread for review :thonk:\n>*Q:* ${threadResult.question}\n>*A:* ${threadResult.answer}\n\n_#${id} — approve with \`/orry-approve ${id}\`, or \`/orry-forget ${id}\` to drop it_`
             : "already memorized this thread or couldn't save it",
         });
         return;
