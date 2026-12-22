@@ -1531,9 +1531,17 @@ const TIME_QUESTION_RE = /\bwhen\b|\bhow long\b|\bwhat (?:date|time|day)\b|\bdea
 const TIME_ANSWER_RE =
   /\b\d|\b(?:day|days|week|weeks|month|months|year|years|today|tomorrow|tonight|soon|later|after|before|within|deadline|date|tba|as soon as|not yet|no fixed|no set|isn'?t set|hasn'?t been set)\b/i;
 
+// "When does it start?" is answered by saying it has not started and there is no date yet: the
+// docs' own line is "Not yet. You can RSVP for updates, then register when we open." A not-yet
+// answer answers a when question, and it is not a dodge.
+const NOT_YET_RE =
+  /\bnot yet\b|\bhasn'?t (?:launched|opened|started)\b|\bhas not (?:launched|opened|started)\b|\bno (?:launch|start) date\b|\bno date\b|\bnot open\b|\bwhen (?:we|it) opens?\b|\bstill in development\b|\bnot been (?:launched|accepted)\b/i;
+
 function timeQuestionUnanswered(question: string, answer: string) {
   if (!TIME_QUESTION_RE.test(String(question || ""))) return false;
-  return !TIME_ANSWER_RE.test(String(answer || ""));
+  const text = String(answer || "");
+  if (NOT_YET_RE.test(text)) return false;
+  return !TIME_ANSWER_RE.test(text);
 }
 
 // The words that make a question specific: long enough not to match by accident.
