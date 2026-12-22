@@ -196,7 +196,12 @@ function planEngagement({
       // program and asks; that is the program path, whatever the thread was about.
       if (addressedHow !== "mention" && programSubject(question) && questionShaped(question))
         return { proceed: true, kind: "program", reason: "thread_program_question" };
-      if (silent === "chatter" && aliveCheck(question)) return { proceed: true, kind: "general", reason: "addressed_alive_check" };
+      // A message aimed at the bot that is not shaped like a question is conversation, whatever the
+      // classifier called it: "lol" and "you're dumb" got the deflect line or silence because the
+      // chat branch only fired for a recognised chat intent, and a classifier miss fell through to
+      // the docs path. The docs path is for asks; anything else aimed at the bot is chat.
+      if (!programSubject(question) && !questionShaped(question) && settings.generalMentionChat !== false)
+        return { proceed: true, kind: "general", reason: `${addressedHow}_chat` };      if (silent === "chatter" && aliveCheck(question)) return { proceed: true, kind: "general", reason: "addressed_alive_check" };
       if (silent) return { proceed: false, reason: silent === "chatter" ? `${addressedHow}_chatter` : silent };
       if (CHAT_INTENTS.has(e.intent ?? "") && settings.generalMentionChat === false) {
         // General chat off stops the model's chat answer, not the reply to someone who spoke to
