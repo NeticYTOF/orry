@@ -2929,7 +2929,10 @@ async function answerOrChat(
         }
         return false;
       });
-      if (!addressed && !liftedFromCoveringPassage && result.verbatim !== true && answerTokens.length <= 25) {
+      const answersTimeQuestion =
+        TIME_QUESTION_RE.test(question) &&
+        (TIME_ANSWER_RE.test(String(result.answer)) || NOT_YET_RE.test(String(result.answer)));
+      if (!addressed && !liftedFromCoveringPassage && result.verbatim !== true && !answersTimeQuestion && answerTokens.length <= 25) {
         log.info(
           "answer",
           `answer_does_not_address_the_ask question="${question}" subject="${subject.join(",")}" answer="${String(result.answer).slice(0, 120)}"`,
