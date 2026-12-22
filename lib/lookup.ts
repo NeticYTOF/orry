@@ -47,6 +47,8 @@ interface AnswerOptions {
   skipCache?: boolean;
   previousQuestion?: string | null;
   answerMode?: "program" | "general";
+  // false for the parts of an already split message.
+  split?: boolean;
 }
 interface WebResult {
   title?: string;
@@ -2142,11 +2144,15 @@ function splitAsks(text: string): string[] {
   // sentence that happened to contain an ask word used to be cut into fragments and each fragment
   // was answered as its own question ("ahh so there are organizers for each ysws ..." became three
   // parts, one of which was cached and answered as if someone had asked it).
-  const askShaped = (value: string) => /\?/.test(value) || ASK_WORD_RE.test(value.split(/\s+/).slice(0, 3).join(" "));
+  const askShaped = (value: string) =>
+    /\?/.test(value) ||
+    value
+      .split(/\s+/)
+      .slice(0, 3)
+      .some((word) => ASK_WORD_RE.test(word.replace(/[?!.,;:]+$/g, "")));
   if (!askShaped(raw) || !asks.every(askShaped)) return [raw];
   return asks;
 }
-let splittingAsks = false;
 async function answerOrChat(
   question: string,
   contextPrompt = "",
@@ -2160,47 +2166,44 @@ async function answerOrChat(
     skipCache = false,
     previousQuestion = null,
     answerMode = "program",
+    split = true,
   }: AnswerOptions = {},
 ) {
-  if (!splittingAsks) {
+  if (split) {
     const asks = splitAsks(question);
     if (asks.length > 1) {
       log.info("answer", `multi_question_split parts=${asks.length} question="${String(question).slice(0, 140)}"`);
-      splittingAsks = true;
       const answered: AnswerResult[] = [];
-      try {
-        for (const ask of asks) {
-          const part = await answerOrChat(ask, contextPrompt, {
-            inHelpChannel,
-            program: prog,
-            channel,
-            allowWebSearch,
-            isPing,
-            skipCache: true,
-            previousQuestion,
-            answerMode,
-          });
-          const text = String((part && part.answer) || "").trim();
-          if (!part || !text || (part as { silent?: boolean }).silent) continue;
-          if (HEDGE_RE.test(text)) continue;
-          // A part the bot cannot answer gets the help-channel line, which belongs in a reply of
-          // its own and reads as a dodge in the middle of answers to the parts it did have.
-          if (/^I don't have that one\b/i.test(text)) continue;
-          const flat = (value: string) =>
-            String(value)
-              .toLowerCase()
-              .replace(/\[e\d+\]/g, "")
-              .replace(/[^a-z0-9 ]+/g, " ")
-              .replace(/\s+/g, " ")
-              .trim();
-          if (answered.some((seen) => flat(String(seen.answer || "")) === flat(text))) {
-            log.info("answer", `multi_question_part_deduped part="${String(ask).slice(0, 90)}"`);
-            continue;
-          }
-          answered.push(part as AnswerResult);
+      for (const ask of asks) {
+        const part = await answerOrChat(ask, contextPrompt, {
+          inHelpChannel,
+          program: prog,
+          channel,
+          allowWebSearch,
+          isPing,
+          skipCache: true,
+          previousQuestion,
+          answerMode,
+          split: false,
+        });
+        const text = String((part && part.answer) || "").trim();
+        if (!part || !text || (part as { silent?: boolean }).silent) continue;
+        if (HEDGE_RE.test(text)) continue;
+        // A part the bot cannot answer gets the help-channel line, which belongs in a reply of
+        // its own and reads as a dodge in the middle of answers to the parts it did have.
+        if (/^I don't have that one\b/i.test(text)) continue;
+        const flat = (value: string) =>
+          String(value)
+            .toLowerCase()
+            .replace(/\[e\d+\]/g, "")
+            .replace(/[^a-z0-9 ]+/g, " ")
+            .replace(/\s+/g, " ")
+            .trim();
+        if (answered.some((seen) => flat(String(seen.answer || "")) === flat(text))) {
+          log.info("answer", `multi_question_part_deduped part="${String(ask).slice(0, 90)}"`);
+          continue;
         }
-      } finally {
-        splittingAsks = false;
+        answered.push(part as AnswerResult);
       }
       if (answered.length === 1) return answered[0];
       if (answered.length > 1) {

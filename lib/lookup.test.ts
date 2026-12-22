@@ -1035,6 +1035,40 @@ test("a number that appears only in the user's question never grounds an answer 
   }
 });
 
+test("two messages asking two things each are both split, even when they overlap", async () => {
+  const knowledge = require("./knowledge");
+  const answer = require("./answer");
+  const llm = require("./llm");
+  const original = {
+    evidence: knowledge.getEvidenceContext,
+    answer: answer.getAnswerOrChat,
+    grounded: answer.getGroundedAnswer,
+    complete: llm.complete,
+  };
+  const asked: string[] = [];
+  knowledge.getEvidenceContext = () => ({ passages: [] });
+  answer.getGroundedAnswer = async () => null;
+  llm.complete = async () => ({ text: "NONE", finishReason: "stop" });
+  answer.getAnswerOrChat = async (question: string) => {
+    asked.push(question);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    return { source: "Docs", answer: `answer to ${question}` };
+  };
+  try {
+    const options = { program: { id: "acme", name: "Acme" }, skipCache: true };
+    await Promise.all([
+      lookup.answerOrChat("what is restoration energy and how do i get a grant code?", "", options),
+      lookup.answerOrChat("when is the deadline and where do i submit?", "", options),
+    ]);
+    assert.equal(asked.length, 4, asked.join(" | "));
+  } finally {
+    knowledge.getEvidenceContext = original.evidence;
+    answer.getAnswerOrChat = original.answer;
+    answer.getGroundedAnswer = original.grounded;
+    llm.complete = original.complete;
+  }
+});
+
 export {};
 
 // The #loadout incident of 2026-12-19: "what are some other ysws" was answered with
