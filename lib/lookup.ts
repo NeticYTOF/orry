@@ -2822,7 +2822,30 @@ async function answerOrChat(
       // No escape hatch on shared words: the only word a roster answer shared with "like after the
       // loadout pfp?" was the program's own name, which is exactly what must not count. A short
       // answer that does not address the subject is silenced; a long one is left alone.
-      if (!addressed && answerTokens.length <= 25) {
+      // An answer that does not echo the question's own words can still answer it: "what counts as a
+      // project?" is answered by "Something technical you built yourself..." out of the passage that
+      // asks that same question, and this test silenced the right answer because it never says
+      // "project". So a short answer stands when it is lifted from a passage that covers every word
+      // asked about - the passage has to cover the ask, and the answer has to come out of it.
+      const answerWords = String(result.answer)
+        .toLowerCase()
+        .replace(/[^a-z0-9 ]+/g, " ")
+        .split(/\s+/)
+        .filter(Boolean);
+      const liftedFromCoveringPassage = passages.some((passage: any) => {
+        const text = `${passage.heading || ""} ${passage.text || ""}`.toLowerCase();
+        const passageTokens = retrieve.tokenize(text) as string[];
+        const covers = subject.every((token: string) =>
+          passageTokens.some((t: string) => tokensOverlap(t, token) || sharesStem(t, token)),
+        );
+        if (!covers) return false;
+        const padded = ` ${text.replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim()} `;
+        for (let i = 0; i + 4 <= answerWords.length; i += 1) {
+          if (padded.includes(` ${answerWords.slice(i, i + 4).join(" ")} `)) return true;
+        }
+        return false;
+      });
+      if (!addressed && !liftedFromCoveringPassage && answerTokens.length <= 25) {
         log.info(
           "answer",
           `answer_does_not_address_the_ask question="${question}" subject="${subject.join(",")}" answer="${String(result.answer).slice(0, 120)}"`,
