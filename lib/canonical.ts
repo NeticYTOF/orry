@@ -20,10 +20,53 @@ const ANSWERS: CanonicalAnswer[] = [
     source: "Loadout docs",
   },
   {
+    // "how much is the raspberry pi 5?" and friends: the price of the thing that was asked about,
+    // not the whole table. These sit before the prize-list entry so the specific question wins.
+    ask: /\b(?:raspberry pi|pi 5)\b/i,
+    answer: "Raspberry Pi 5, 8GB is 400 Ore.",
+    doc: 'Prizes: "Raspberry Pi 5, 8GB | 400 Ore".',
+    source: "Loadout docs",
+  },
+  {
+    ask: /\bsoldering iron\b/i,
+    answer: "The soldering iron kit is 80 Ore.",
+    doc: 'Prizes: "Soldering iron kit | 80 Ore".',
+    source: "Loadout docs",
+  },
+  {
+    ask: /\besp32\b/i,
+    answer: "The ESP32 starter kit is 30 Ore.",
+    doc: 'Prizes: "ESP32 starter kit | 30 Ore".',
+    source: "Loadout docs",
+  },
+  {
+    ask: /\bsamsung t7\b|\bssd\b/i,
+    answer: "The Samsung T7 SSD, 1TB, is 630 Ore.",
+    doc: 'Prizes: "Samsung T7 SSD, 1TB | 630 Ore".',
+    source: "Loadout docs",
+  },
+  {
+    ask: /\ba domain\b|\bdomain for (?:your|my) project\b/i,
+    answer: "A domain for your project is 25 Ore.",
+    doc: 'Prizes: "A domain for your project | 25 Ore".',
+    source: "Loadout docs",
+  },
+  {
+    ask: /\bbambu\b|\ba1 mini\b/i,
+    answer: "The Bambu Lab A1 Mini 3D printer is 505 Ore.",
+    doc: 'Prizes: "Bambu Lab A1 Mini 3D printer | 505 Ore".',
+    source: "Loadout docs",
+  },
+  {
+    ask: /\bframework 16\b|\bframework laptop\b/i,
+    answer: "The Framework 16 laptop, prebuilt, is 4,230 Ore.",
+    doc: 'Prizes: "Framework 16 laptop, prebuilt | 4,230 Ore".',
+    source: "Loadout docs",
+  },  {
     // "what prizes are there?", "how much is the raspberry pi 5?", "what can i buy?"
     ask: /\b(?:what prizes|prize list|what can i buy|how much (?:is|are|does) (?:the )?(?:raspberry pi|pi 5|soldering iron|esp32|a domain|bambu lab)|what does .{0,24} cost)\b/i,
-    answer: "ESP32 starter kit 30 Ore. Soldering iron kit 80 Ore. Raspberry Pi 5, 8GB 400 Ore.",
-    doc: 'Prizes: "ESP32 starter kit 30 Ore", "Soldering iron kit 80 Ore", "Raspberry Pi 5, 8GB 400 Ore".',
+    answer: "The working list has eight items: ESP32 starter kit 30 Ore, soldering iron kit 80 Ore, Raspberry Pi 5 400 Ore, Samsung T7 SSD 630 Ore, a project domain 25 Ore, Bambu Lab A1 Mini 505 Ore, an enclosed 3D printer 710 Ore, and a Framework 16 laptop 4,230 Ore. Prices are provisional examples before discounts, and nothing can be ordered yet.",
+    doc: 'Prizes: "ESP32 starter kit | 30 Ore", "Soldering iron kit | 80 Ore", "Raspberry Pi 5, 8GB | 400 Ore", "Samsung T7 SSD, 1TB | 630 Ore", "A domain for your project | 25 Ore", "Bambu Lab A1 Mini 3D printer | 505 Ore", "Enclosed 3D printer | 710 Ore", "Framework 16 laptop, prebuilt | 4,230 Ore".',
     source: "Loadout docs",
   },
   {
