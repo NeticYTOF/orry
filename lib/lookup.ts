@@ -2217,6 +2217,41 @@ function subjectOf(question: string): string | null {
   return asked.find((token: string) => !SUBJECT_FILLER.has(token) && !PROGRAM_WORDS.test(token)) || null;
 }
 
+// The two participation questions the docs answer by defining something rather than by naming it:
+// "can i do ads asw" is answered by "What counts as a project? Something technical you built
+// yourself...", and "whats a good first project" by "What can I build?". The docs' own sentence is
+// the whole reply: it is what the docs say, and the asker decides from it.
+function participationAnswer(
+  question: string,
+  passages: Array<{ source?: string; heading?: string | null; text?: string }>,
+): AnswerResult | null {
+  const asksWhetherItCounts =
+    !/\bwhat counts\b/i.test(question) &&
+    (/\bcounts? as a project\b|\bas a project\b|\bbe a project\b/i.test(question) ||
+      /\bcan i (?:do|use|build|make|submit|count)\b[^?]{0,40}\b(?:asw|as (?:a )?(?:project|ship))\b/i.test(question));
+  const asksFirstProject =
+    !/\bwhat can i build\b/i.test(question) &&
+    (/\b(?:first|good|starter|beginner|easy)\b[^?]{0,25}\bproject\b/i.test(question) ||
+      /\bwhat should i build\b/i.test(question));
+  const phrase = asksWhetherItCounts ? /\bwhat counts as a project\?/i : asksFirstProject ? /\bwhat can i build\?/i : null;
+  if (!phrase) return null;
+  for (const passage of passages) {
+    const text = String(passage.text || "").replace(/\s+/g, " ");
+    const at = text.search(phrase);
+    if (at < 0) continue;
+    const after = text
+      .slice(at)
+      .replace(phrase, " ")
+      .replace(/\((?:https?:\/\/|\/)[^)]*\)/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    const sentence = (after.match(/^[^.?!]{12,320}[.?!]/) || [])[0];
+    if (!sentence) continue;
+    return { source: passage.source || null, answer: sentence.trim(), direct: true };
+  }
+  return null;
+}
+
 function bodyMatchAnswer(question: string, passages: Array<{ source?: string; heading?: string | null; text?: string }>): AnswerResult | null {
   // Disabled: the answer model answers from the retrieved passages now, and a hardcoded producer
   // here answered or refused in its place. Kept as the reference for the tests that pinned its behaviour.
@@ -2504,7 +2539,14 @@ async function answerOrChat(
   // from the same corpus ("what is this ysws" vs "what is a ysws").
   // No hardcoded producer answers before the model. A question the decision model called ours
   // goes to the answer model with the passages, and the answer model produces the answer.
-  let result: any = null;
+  // "can i do ads asw" asks whether a thing counts as a project, and the docs answer that by
+  // defining a project. The definition is the answer and the asker judges from it; nothing about
+  // the thing asked is added. Read out of the corpus at runtime, so a docs edit carries through.
+  let result: any = participationAnswer(question, passages);
+  if (result) {
+    result = applyGroundingBoundary(withPassageCitations(result, passages, prog), prog, question, corpus);
+    log.info("answer", `participation_definition source=${(result && result.source) || "NONE"} question="${question}"`);
+  }
   if (!result) {
     result =
       onText && passages.length === 0
