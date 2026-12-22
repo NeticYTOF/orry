@@ -103,24 +103,9 @@ function namesAnotherProgramme(text: string) {
   return /\b(?:ysws|pixl|necrotic|horizon|masked)\b/i.test(String(text || ""));
 }
 
-function addressedSilence(e: EngagementResult, text = ""): string | null {
-  // The split is addressed versus ambient, not on-topic versus off-topic. A person who typed at
-  // Orry always gets something back: the answer, one short human line, or one short line saying it
-  // cannot answer and where to ask. Ambient chatter never reaches this function and stays silent.
-  void e;
-  void text;
-  return null;
-}
 
-// Someone checking that the bot is alive ("helo?", "you good?", "you there?") is the one ping
-// that silence makes worse: they are testing whether it is broken. A greeting or a thanks is not
-// a question and still gets nothing.
-function aliveCheck(text: string) {
-  const t = String(text || "");
-  // A question mark is the signal: the ping is asking something, whether it is "helo?" or "who is
-  // the best co org?". A greeting or a thanks without one is not a question and still gets nothing.
-  return /\?/.test(t);
-}
+
+
 // A message about a different program is not a Loadout question. Orry speaks for Loadout, so it
 // stays out of other programs rather than answering or declining them.
 const OTHER_PROGRAMS = /\b(?:pixl|necrotic|horizon)\b/i;
@@ -157,8 +142,6 @@ function planEngagement({
   // Orry answers questions and nothing else. Wherever the gate cannot tell
   // (classifier error), or the message is not a question, it says nothing.
   if (role === "dm") {
-    const silent = addressedSilence(e, question);
-    if (silent) return { proceed: false, reason: `dm_${silent}` };
     return { proceed: true, kind: CHAT_INTENTS.has(e.intent ?? "") ? "general" : "program", reason: "dm" };
   }
 
@@ -167,7 +150,6 @@ function planEngagement({
   if (role === "main" || role === "organizer") {
     if (addressed) {
       if (settings.mentionReplies === false) return { proceed: false, reason: "mention_replies_off" };
-      const silent = addressedSilence(e, question);
       // Someone typed at the bot on purpose. That is a reply whatever the content was, with one
       // exception: another programme's details are not this bot's business even when it is pinged.
       if (addressedHow === "mention" && !(e.intent === "unrelated_chatter" && namesAnotherProgramme(question))) {
@@ -208,8 +190,6 @@ function planEngagement({
         settings.generalMentionChat !== false
       )
         return { proceed: true, kind: "general", reason: `${addressedHow}_chat` };
-      if (silent === "chatter" && aliveCheck(question)) return { proceed: true, kind: "general", reason: "addressed_alive_check" };
-      if (silent) return { proceed: false, reason: silent === "chatter" ? `${addressedHow}_chatter` : silent };
       if (CHAT_INTENTS.has(e.intent ?? "") && settings.generalMentionChat === false) {
         // General chat off stops the model's chat answer, not the reply to someone who spoke to
         // Orry by name: the short line still goes out.
@@ -241,9 +221,6 @@ function planEngagement({
   }
 
   if (addressed) {
-    const silent = addressedSilence(e, question);
-    if (silent === "chatter" && aliveCheck(question)) return { proceed: true, kind: "general", support: false, reason: "addressed_alive_check" };
-    if (silent) return { proceed: false, reason: silent === "chatter" ? `${addressedHow}_chatter` : silent };
     if (CHAT_INTENTS.has(e.intent ?? ""))
       return { proceed: true, kind: "general", support: false, reason: "addressed_general" };
     return { proceed: true, kind: "program", support: true, reason: "addressed_support" };
