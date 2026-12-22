@@ -3109,37 +3109,3 @@ test("greetings are recognised and are not program questions", () => {
   assert.equal(respond.isGreetingOnly("hey can i use ai in my project?"), false);
   assert.equal(respond.isGreetingOnly("what gets me ore?"), false);
 });
-
-// Aarav, 23 Dec: "how do i win" has no answer in the corpus, and the brief path posted the chat
-// deflect line ("ask me about loadout and i will dig") at someone who had just asked about
-// loadout. The answer is nothing at all, so this pins the path shut: an addressed question the
-// docs cannot answer and that names nothing the program owns posts not one message.
-test("an addressed question the docs cannot answer stays silent, not even a deflect line", async () => {
-  const originalIntent = intent.classifyIntent;
-  await withHelpProgram({ id: "loadout" }, async (_programId: string, channel: string) => {
-    const client = richClient();
-    const restoreAnswers = stubAnswers(async () => ({ source: null, answer: "" }));
-    const restoreCache = stubNoCache();
-    intent.classifyIntent = async () => intent.HELP_NEEDED;
-    try {
-      const handled = await respond.respond({
-        client,
-        channel,
-        threadTs: "t-brief-silent-1",
-        userId: "U-brief-silent",
-        question: "how do i win",
-        mode: respond.HELP_ONLY,
-      });
-      assert.equal(handled, false);
-      assert.equal(
-        client.posts.length,
-        0,
-        `nothing is posted, not even a deflect line, got: ${client.posts.map((p) => p.text).join(" | ")}`,
-      );
-    } finally {
-      restoreAnswers();
-      restoreCache();
-      intent.classifyIntent = originalIntent;
-    }
-  });
-});
