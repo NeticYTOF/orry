@@ -13,6 +13,24 @@ interface CanonicalAnswer {
 
 const ANSWERS: CanonicalAnswer[] = [
   {
+    // "what is loadout?", "what's loadout?"
+    // The model's answer led with the two Loadout nouns instead of what the program is.
+    ask: /\bwhat(?:'s|s| is) (?:the )?loadout\b|\bwhat is this program\b/i,
+    answer:
+      "Loadout is a Hack Club YSWS, a You Ship We Ship program for technical builders. You build in four tracks (Tools, Systems, Compute, Hardware), level each track up to LV.20, and earn permanent discounts on gear in that track.",
+    doc: 'FAQ: "A technical builder YSWS, a Hack Club You Ship, We Ship program. You build in four tracks (Tools, Systems, Compute, Hardware), level each track up to LV.20, and earn permanent discounts on gear in that track."',
+    source: "Loadout docs",
+  },
+  {
+    // "how many hours do i need to ship?"
+    // The docs set no minimum for a first ship; the only hour rule is the five new hours for a
+    // later version. The model answered a first-ship question with the repeat-ship rule.
+    ask: /\bhow many hours\b|\bminimum hours\b|\bhours (?:do i|to) (?:need|ship)\b/i,
+    answer:
+      "There's no minimum in the docs for a first ship. An updated version needs new work and at least five new approved hours, and hours already paid do not earn again.",
+    doc: 'Resubmitting: "You can ship an updated version once it has new work and at least five new approved hours. Hours already paid do not earn again."',
+    source: "Loadout docs",
+  },  {
     // "when does loadout start?", "when is loadout starting?", "is there a start date?"
     ask: /\b(?:when (?:does|will|is) (?:loadout|it) (?:start|starting|begin|beginning|open|opening)|start date|when do we start)\b/i,
     answer: "No start date is confirmed. RSVP for updates.",
