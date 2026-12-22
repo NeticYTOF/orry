@@ -2280,12 +2280,11 @@ function participationAnswer(
   let candidates = passages;
   if (!candidates.some((passage) => phrase.test(String(passage.text || "")))) {
     try {
-      const fetched = require("./knowledge").getEvidenceContext(
-        asksWhetherItCounts ? "What counts as a project?" : "What can I build?",
-        programId,
-        { semanticFallback: false },
-      );
-      const extra = (fetched && fetched.passages) || [];
+      const index = require("./knowledge").getIndex(programId);
+      const extra = ((index && index.docs) || [])
+        .map((doc: any) => doc.chunk)
+        .filter((chunk: any) => chunk && phrase.test(String(chunk.text || "")))
+        .slice(0, 3);
       if (extra.some((passage: any) => phrase.test(String(passage.text || "")))) {
         candidates = [...passages, ...extra];
         log.info("answer", `participation_passage_fetched question="${question}"`);
