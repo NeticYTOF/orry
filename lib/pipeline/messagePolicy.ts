@@ -287,10 +287,19 @@ function finalAction({
   // classifier read it, because the channel it was posted in is not a subject.
   if (!addressed) return topical ? "uncertain" : "silence_ambient";
 
-  if (hasAnswer && !unclear && !requireGrounded && settings?.generalMentionChat !== false) return "reply_chat";
+  // An improvised answer to a question that names nothing the program owns is not an answer, it is
+  // the model guessing at something the docs never covered. "how do i win" has no answer in the
+  // corpus, and when the model improvised one it went out as a chat reply and skipped the
+  // relevance check below entirely. Relevance comes first, whether or not there is an answer.
+  if (hasAnswer && !unclear && !requireGrounded && settings?.generalMentionChat !== false && topical)
+    return "reply_chat";
   // A person who pings the bot and gets nothing thinks it is broken, so an ask that is not about
-  // the program gets a short human non-answer rather than a docs-style refusal.
-  return role === "dm" || topical ? "uncertain" : "brief";
+  // the program got a short human non-answer rather than a docs-style refusal. Aarav, 23 Dec:
+  // not any more. "how do i win" has no answer in the corpus, and the non-answer it got ("ask me
+  // about loadout and i will dig") told someone who had just asked about loadout to ask about
+  // loadout. A question that names nothing the program owns gets nothing; the policy says so, so
+  // respond() only has one silence path to keep right.
+  return role === "dm" || topical ? "uncertain" : "silence";
 }
 
 export = { planEngagement, finalAction, programSubject, inScope };

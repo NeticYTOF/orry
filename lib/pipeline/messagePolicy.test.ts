@@ -185,3 +185,55 @@ test("an ungrounded ambient question gets a line only when it is about the progr
     assert.equal(finalAction({ ...base, role, topical: false }), "silence_ambient");
   }
 });
+
+// Aarav, 23 Dec: an addressed question the docs cannot answer and that names nothing the program
+// owns gets silence, not a deflect line. The policy decides it here so there is one silence path.
+test("an addressed question that names nothing the program owns is silence, not a deflect line", () => {
+  const base = {
+    role: "main",
+    settings,
+    addressed: true,
+    kind: "program",
+    grounded: false,
+    hasAnswer: false,
+    unclear: false,
+    requireGrounded: false,
+  };
+  assert.equal(
+    finalAction({ ...base, topical: false } as never),
+    "silence",
+    "nothing to answer and nothing the program owns: say nothing",
+  );
+  assert.equal(
+    finalAction({ ...base, topical: true } as never),
+    "uncertain",
+    "a program question with no answer still refuses where a human can pick it up",
+  );
+  assert.equal(
+    finalAction({ ...base, topical: false, role: "dm" } as never),
+    "uncertain",
+    "a DM is never silence: there is nobody else in the conversation",
+  );
+});
+
+test("an improvised answer to a question that names nothing the program owns is still silence", () => {
+  const base = {
+    role: "main",
+    settings,
+    addressed: true,
+    kind: "program",
+    grounded: false,
+    unclear: false,
+    requireGrounded: false,
+  };
+  assert.equal(
+    finalAction({ ...base, hasAnswer: true, topical: false } as never),
+    "silence",
+    "the model answered something, but the question was not the program's to answer",
+  );
+  assert.equal(
+    finalAction({ ...base, hasAnswer: true, topical: true } as never),
+    "reply_chat",
+    "a topical question the docs do not cover keeps its answer",
+  );
+});
