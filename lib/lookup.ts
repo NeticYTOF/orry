@@ -2545,6 +2545,9 @@ async function answerOrChat(
   let result: any = participationAnswer(question, passages);
   if (result) {
     result = applyGroundingBoundary(withPassageCitations(result, passages, prog), prog, question, corpus);
+    // Marked as the docs' own definition: it does not name the thing that was asked about (nothing
+    // in the docs does), so the ask checks below would throw it away as a non-sequitur.
+    if (result) result.verbatim = true;
     log.info("answer", `participation_definition source=${(result && result.source) || "NONE"} question="${question}"`);
   }
   if (!result) {
@@ -2887,7 +2890,7 @@ async function answerOrChat(
         }
         return false;
       });
-      if (!addressed && !liftedFromCoveringPassage && answerTokens.length <= 25) {
+      if (!addressed && !liftedFromCoveringPassage && result.verbatim !== true && answerTokens.length <= 25) {
         log.info(
           "answer",
           `answer_does_not_address_the_ask question="${question}" subject="${subject.join(",")}" answer="${String(result.answer).slice(0, 120)}"`,
@@ -2955,7 +2958,7 @@ async function answerOrChat(
         answerTokens.some((t: string) => tokensOverlap(t, token) || sharesStem(t, token)),
       );
       const fullQuestion = /\?/.test(question) && String(question).trim().split(/\s+/).length >= 4;
-      if (!addressed && fullQuestion) {
+      if (!addressed && fullQuestion && result.verbatim !== true) {
         log.info(
           "answer",
           `passage_does_not_cover_the_ask question="${question}" subject="${subject.join(",")}" answer="${String(result.answer).slice(0, 120)}"`,
