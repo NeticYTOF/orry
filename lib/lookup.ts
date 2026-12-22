@@ -3040,7 +3040,10 @@ async function answerOrChat(
   // readme and then dropped here because the sentence carried a citation marker and a parenthetical
   // link, which is what this test looks for in fragments.
   const sourcedAnswer = Boolean(result?.source && String(result.source).trim().toUpperCase() !== "NONE");
-  if (result?.answer && result.direct !== true && !sourcedAnswer && debrisAnswer(String(result.answer), question)) {
+  // Debris is a docs-answer judgement: a fragment, a heading, a stray citation. A chat line is none
+  // of those, and this dropped "hehe, glad that landed" as debris, which left the addressed chat
+  // path with nothing and the message silent.
+  if (answerMode !== "general" && result?.answer && result.direct !== true && !sourcedAnswer && debrisAnswer(String(result.answer), question)) {
     const entry = faqHeadingAnswer(question, programId);
     if (entry && !debrisAnswer(String(entry.answer))) {
       log.info("answer", `debris_answer_replaced_by_faq_entry question="${question}"`);
