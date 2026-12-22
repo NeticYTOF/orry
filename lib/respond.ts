@@ -1231,9 +1231,7 @@ if (/\b(rivet|orry|the mole)\b/i.test(trimmed) && engagement.isIdentityQuestion(
       }
     : null;
 
-  // The other-program scope test used to end the turn here. Relevance is the decision model's
-  // call now, and a hardcoded test that ended a turn is exactly what the owner ordered out: a
-  // question the decision model called ours reaches the answer model with the passages.
+
 
   let result: AnswerResult | null = null;
   const answerStartedAt = Date.now();

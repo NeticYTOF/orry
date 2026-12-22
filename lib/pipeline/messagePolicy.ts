@@ -163,7 +163,6 @@ function planEngagement({
   }
 
   if (!settings || settings.enabled === false) return { proceed: false, reason: `${role}_disabled` };
-  // The other-program scope test used to sit here; the decision model's verdict carries relevance now.
 
   if (role === "main" || role === "organizer") {
     if (addressed) {
@@ -223,7 +222,6 @@ function planEngagement({
     }
     // Ambient is not silence any more: nobody aimed at the bot and they still wanted the answer.
     // The decision model decides relevance, so its program verdict proceeds and its chatter verdict
-    // stays quiet. The hardcoded named-program-question test that used to decide this is gone.
     if (
       PROGRAM_INTENTS.has(e.intent ?? "") &&
       questionShaped(question) &&
