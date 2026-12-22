@@ -860,10 +860,10 @@ function carriesMeaning(claim: string, passageText: string): boolean {
   const words = (String(claim).toLowerCase().match(/[a-z0-9]+/g) || []).filter(
     (word) => word.length > 2 && !MEANING_STOPWORDS.has(word),
   );
-  if (words.length < 3) return false;
+  if (words.length < 4) return false;
   const passageWords = String(passageText).toLowerCase().match(/[a-z0-9]+/g) || [];
   const hit = words.filter((word) => passageWords.some((p) => p === word || tokensOverlap(p, word))).length;
-  return hit / words.length >= 0.7;
+  return hit / words.length >= 0.6;
 }
 
 // Keeps each verifiable sentence the verifier supports from its cited passages, or, with no verdict, whose citations resolve.
