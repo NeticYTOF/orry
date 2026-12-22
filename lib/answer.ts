@@ -947,10 +947,15 @@ async function retryIfTruncated(
   program: ProgramRef,
   { onText = null }: Pick<AnswerOptions, "onText"> = {},
 ) {
-  if (!parsed?.answer || !looksTruncated(parsed.answer)) return parsed;
+  const empty = !parsed?.answer;
+  if (!empty && !looksTruncated(String(parsed.answer))) return parsed;
   const fallbackTier = req.fallback || answerFallbackWithHeadroom;
   if (fallbackTier) {
     try {
+      log.info(
+        "answer",
+        `answer_fallback_fired primary=${req.model || "?"} fallback=${fallbackTier.model || "?"} reason=${empty ? "empty" : "truncated"}`,
+      );
       const retryRes = await llm.complete({ ...req, ...fallbackTier, maxTokens: FALLBACK_MAX_TOKENS }, "answer");
       const retryParsed = parseAnswerOrChat(retryRes.text, program);
       if (retryParsed?.answer && !looksTruncated(retryParsed.answer)) {
