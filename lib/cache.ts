@@ -38,13 +38,17 @@ function normalize(question: string) {
       /\b(?:\d+(?:\.\d+)?|not|no|never|cannot|cant|dont|doesnt|didnt|wont|isnt|arent|wasnt|werent|shouldnt|couldnt|wouldnt|hasnt|havent|without|except)\b/g,
     ) || [];
   terms.push(...identityTerms);
+  // So does the question word: "how do i earn ore?" and "where do i earn ore?" differ. A question
+  // word alone names nothing, so it never makes a key by itself.
+  if (terms.length)
+    for (const [, word] of text.matchAll(/\b(what|when|where|why|how|who|which)(?:'?s)?\b/g)) terms.push(word);
   return [...new Set(terms)].sort().join(" ");
 }
 
 // The key carries what the answer was derived from: the answer logic version and the corpus
 // the answer was built from. Without them a shipped fix or a docs edit kept serving the old
 // answer until the entry aged out, which made every measurement after it fiction.
-const CACHE_KEY_VERSION = 2;
+const CACHE_KEY_VERSION = 3;
 
 function corpusStamp(programId: string | null) {
   try {

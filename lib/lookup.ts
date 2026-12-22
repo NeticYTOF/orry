@@ -1269,7 +1269,15 @@ async function lookupAnswer(
   // Retry once, through the same grounding checks, before giving up on a question
   // the corpus can answer.
   if (!result && passages.length) {
-    let retry = await answer.getGroundedAnswer(question, corpus, contextPrompt, prog, channel, { isPing });
+    let retry: AnswerResult | null = null;
+    try {
+      retry = await answer.getGroundedAnswer(question, corpus, contextPrompt, prog, channel, { isPing });
+    } catch (error: unknown) {
+      log.info(
+        "answer",
+        `retry_failed question="${question}": ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
     if (retry) {
       if (!retry.direct) retry = await applyPassageCitations(retry, passages, prog, question);
       retry = applyGroundingBoundary(retry, prog, question, corpus);

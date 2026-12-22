@@ -91,10 +91,16 @@ async function refreshStale({
   let refreshed = 0;
   for (const entry of stale) {
     try {
-      if (await warmOne(entry.question, { refreshed: true, programId: entry.program_id })) {
+      const ok = await warmOne(entry.question, { refreshed: true, programId: entry.program_id });
+      if (ok) {
         refreshed += 1;
         log.debug("warm", `refreshed "${entry.question.slice(0, 40)}" (asked ${entry.ask_count}x)`);
       }
+      // A row the docs no longer cover, or one keyed to an older corpus, is never written again:
+      // left in place it stays stale and is regenerated every cycle. A provider error throws
+      // above and keeps the row.
+      if (!ok || cache.keyFor(entry.question, entry.program_id) !== entry.question_hash)
+        cache.forget(entry.question_hash);
     } catch (error: unknown) {
       log.debug(
         "warm",

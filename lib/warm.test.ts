@@ -81,6 +81,26 @@ test("warmOne bypasses the old answer and refreshes in the original program scop
   }
 });
 
+test("a stale row the docs no longer cover is dropped instead of regenerated forever", async () => {
+  cache.clearCache();
+  cache.put("who can join?", { source: "Old docs", answer: "old" });
+  db.handle().query("UPDATE answer_cache SET created_at = 0, refreshed_at = NULL").run();
+  const original = lookup.answerOrChat;
+  let calls = 0;
+  lookup.answerOrChat = async () => {
+    calls += 1;
+    return { source: null, answer: "" };
+  };
+  try {
+    await warm.refreshStale({ spacingMs: 0 });
+    await warm.refreshStale({ spacingMs: 0 });
+    assert.equal(calls, 1);
+    assert.equal(cache.get("who can join?"), null);
+  } finally {
+    lookup.answerOrChat = original;
+  }
+});
+
 test("warmFaq answers the FAQ questions and skips the ones already known", async () => {
   cache.clearCache();
   const original = knowledge.faqEntries;

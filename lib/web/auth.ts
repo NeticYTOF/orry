@@ -4,6 +4,7 @@ const log = require("../log");
 
 const COOKIE_NAME = "rivet_sid";
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const STATE_TTL_MS = 10 * 60 * 1000;
 const DEV_CLIENT_ID = "dev-testing";
 const DEV_USER_ID = "dev-user";
 const LOOPBACK_HOSTS: Record<string, true> = { "127.0.0.1": true, "[::1]": true, "0.0.0.0": true };
@@ -135,6 +136,8 @@ function requireSession(req: AuthRequest): Session | null {
 
 function loginUrl(redirect: string): string | null {
   const state = crypto.randomBytes(16).toString("hex");
+  // Anyone can open the login page, so states that were never used are dropped once they expire.
+  for (const [key, pending] of sessions) if (Date.now() - pending.created > STATE_TTL_MS) sessions.delete(key);
   sessions.set(state, { redirect: redirect || "/", created: Date.now() });
 
   const webUrl = process.env.ORRY_WEB_URL ?? process.env.RIVET_WEB_URL;
@@ -156,7 +159,7 @@ async function handleCallback(req: AuthRequest): Promise<AuthResult> {
 
   const session = sessions.get(state || "");
   sessions.delete(state || "");
-  if (!session || Date.now() - session.created > 10 * 60 * 1000) {
+  if (!session || Date.now() - session.created > STATE_TTL_MS) {
     return { status: 400, body: { error: "invalid or expired state" } };
   }
 

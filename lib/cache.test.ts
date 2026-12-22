@@ -8,11 +8,16 @@ const cache = require("./cache");
 db.open(":memory:");
 
 test("normalize collapses punctuation, case, spacing and filler", () => {
-  assert.equal(cache.normalize("Whats  the DEADLINE??"), "deadline");
+  assert.equal(cache.normalize("Whats  the DEADLINE??"), "deadline what");
+});
+
+test("questions that differ only by their question word get different keys", () => {
+  assert.notEqual(cache.keyFor("how do i earn ore?"), cache.keyFor("where do i earn ore?"));
+  assert.notEqual(cache.keyFor("when does loadout start?"), cache.keyFor("why does loadout start?"));
 });
 
 test("normalize drops user mentions so a ping does not split the key", () => {
-  assert.equal(cache.normalize("<@U0ORRY> whats the deadline"), "deadline");
+  assert.equal(cache.normalize("<@U0ORRY> whats the deadline"), "deadline what");
 });
 
 test("keyFor treats a contraction and its apostrophe form as one question", () => {
