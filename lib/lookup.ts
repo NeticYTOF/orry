@@ -1535,7 +1535,7 @@ const TIME_ANSWER_RE =
 // docs' own line is "Not yet. You can RSVP for updates, then register when we open." A not-yet
 // answer answers a when question, and it is not a dodge.
 const NOT_YET_RE =
-  /\bnot yet\b|\bhasn'?t (?:launched|opened|started)\b|\bhas not (?:launched|opened|started)\b|\bno (?:launch|start) date\b|\bno date\b|\bnot open\b|\bwhen (?:we|it) opens?\b|\bstill in development\b|\bnot been (?:launched|accepted)\b/i;
+  /\bnot yet\b|\bno (?:launch|start) date\b|\bno date\b|\bnot open\b|\bwhen (?:we|it) opens?\b|\b(?:still|currently) in development\b|\b(?:hasn'?t|haven'?t|has not|have not|isn'?t|is not)\b[^.]{0,40}\b(?:yet|launched|opened|started|accepted|live)\b|\bnot been (?:launched|accepted)\b/i;
 
 function timeQuestionUnanswered(question: string, answer: string) {
   if (!TIME_QUESTION_RE.test(String(question || ""))) return false;
