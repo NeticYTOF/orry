@@ -1307,73 +1307,9 @@ async function lookupAnswer(
   channel: string | null = null,
   { isPing = false, skipCache = false }: Pick<AnswerOptions, "isPing" | "skipCache"> = {},
 ) {
-  if (!splittingAsks) {
-    const asks = splitAsks(question);
-    if (asks.length > 1) {
-      log.info("answer", `multi_question_split parts=${asks.length} question="${String(question).slice(0, 140)}"`);
-      splittingAsks = true;
-      const answered: AnswerResult[] = [];
-      try {
-        for (const ask of asks) {
-          const part = await answerOrChat(ask, contextPrompt, {
-            inHelpChannel,
-            program: prog,
-            channel,
-            allowWebSearch,
-            isPing,
-            skipCache: true,
-            previousQuestion,
-            answerMode,
-          });
-          const text = String((part && part.answer) || "").trim();
-          if (!part || !text || (part as { silent?: boolean }).silent) continue;
-          if (HEDGE_RE.test(text)) continue;
-          // A part the bot cannot answer gets the help-channel line, which belongs in a reply of
-          // its own and reads as a dodge in the middle of answers to the parts it did have.
-          if (/^I don't have that one\b/i.test(text)) continue;
-          const flat = (value: string) =>
-            String(value)
-              .toLowerCase()
-              .replace(/\[e\d+\]/g, "")
-              .replace(/[^a-z0-9 ]+/g, " ")
-              .replace(/\s+/g, " ")
-              .trim();
-          if (answered.some((seen) => flat(String(seen.answer || "")) === flat(text))) {
-            log.info("answer", `multi_question_part_deduped part="${String(ask).slice(0, 90)}"`);
-            continue;
-          }
-          answered.push(part as AnswerResult);
-        }
-      } finally {
-        splittingAsks = false;
-      }
-      if (answered.length === 1) return answered[0];
-      if (answered.length > 1) {
-        log.info("answer", `multi_question_answered parts=${answered.length}`);
-        return {
-          source: answered[0].source,
-          answer: (() => {
-            const seenSentences = new Set<string>();
-            const keptSentences: string[] = [];
-            for (const part of answered) {
-              for (const sentence of String(part.answer).split(/(?<=[.!?])\s+/)) {
-                const clean = sentence.trim();
-                if (!clean) continue;
-                const flat = clean.toLowerCase().replace(/\[e\d+\]/g, "").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
-                if (seenSentences.has(flat)) continue;
-                seenSentences.add(flat);
-                keptSentences.push(clean);
-              }
-            }
-            return keptSentences.join(" ");
-          })(),
-          direct: true,
-          passageCitations: answered.flatMap((part: AnswerResult) => part.passageCitations || []),
-          citationEvidence: answered.flatMap((part: AnswerResult) => part.citationEvidence || []),
-        } as AnswerResult;
-      }
-    }
-  }
+  // Splitting lives in answerOrChat. This copy referenced inHelpChannel, allowWebSearch,
+  // previousQuestion and answerMode, none of which are in this function's scope, so it could
+  // only ever throw if it ran. One split site, one place to fix.
   question = canonicalFaqQuestion(question, prog);
   const programId = idOf(prog);
   const hit = cacheHit(question, contextPrompt, cacheScope(prog), skipCache);
