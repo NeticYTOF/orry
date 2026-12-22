@@ -173,7 +173,11 @@ function planEngagement({
     // Ambient is not silence any more: nobody aimed at the bot and they still wanted the answer.
     // The decision model decides relevance, so its program verdict proceeds and its chatter verdict
     // stays quiet. The hardcoded named-program-question test that used to decide this is gone.
-    if (PROGRAM_INTENTS.has(e.intent ?? "") && questionShaped(question))
+    if (
+      PROGRAM_INTENTS.has(e.intent ?? "") &&
+      questionShaped(question) &&
+      (programSubject(question) || programSubject(threadText))
+    )
       return { proceed: true, kind: "program", reason: "ambient_program_question" };
     // The classifier is a provider call and it does go down. When it does, a question in the channel
     // still gets its retrieval attempt instead of silence: the shape test is the floor under the
