@@ -200,8 +200,16 @@ function planEngagement({
       // classifier called it: "lol" and "you're dumb" got the deflect line or silence because the
       // chat branch only fired for a recognised chat intent, and a classifier miss fell through to
       // the docs path. The docs path is for asks; anything else aimed at the bot is chat.
-      if (!programSubject(question) && !questionShaped(question) && settings.generalMentionChat !== false)
-        return { proceed: true, kind: "general", reason: `${addressedHow}_chat` };      if (silent === "chatter" && aliveCheck(question)) return { proceed: true, kind: "general", reason: "addressed_alive_check" };
+      // The message has to have words in it: an empty question is nothing to answer, and it used to
+      // fall through to the older branches where the reason is addressed_general.
+      if (
+        String(question || "").trim() &&
+        !programSubject(question) &&
+        !questionShaped(question) &&
+        settings.generalMentionChat !== false
+      )
+        return { proceed: true, kind: "general", reason: `${addressedHow}_chat` };
+      if (silent === "chatter" && aliveCheck(question)) return { proceed: true, kind: "general", reason: "addressed_alive_check" };
       if (silent) return { proceed: false, reason: silent === "chatter" ? `${addressedHow}_chatter` : silent };
       if (CHAT_INTENTS.has(e.intent ?? "") && settings.generalMentionChat === false) {
         // General chat off stops the model's chat answer, not the reply to someone who spoke to
