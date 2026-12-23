@@ -76,6 +76,11 @@ test("canonicalFaqQuestion cleans Orry addressing and routes common Loadout para
       "who made Loadout, and who leads the organizing team?",
     ],
     ["Orry, can I work with a team?", "Can I work across tracks or with a team?"],
+    // These share a keyword with a rewrite and ask something else.
+    ["how many hours to max a track?", "how many hours to max a track?"],
+    ["will loadout have a leaderboard?", "will loadout have a leaderboard?"],
+    ["what is track xp?", "what is track xp?"],
+    ["do requisitions expire?", "do requisitions expire?"],
   ];
 
   for (const [question, expected] of cases) {
@@ -86,25 +91,6 @@ test("canonicalFaqQuestion cleans Orry addressing and routes common Loadout para
     true,
   );
   assert.equal(lookup.isFaqAlias("Orry, what is your favorite color?", { name: "Loadout" }), false);
-});
-
-test("exact FAQ answers support bold and heading-style live docs", () => {
-  const passages = [
-    {
-      source: "Loadout FAQ",
-      text: "## What currency do I earn?\n\nBolts are global and spendable; Track XP is separate and non-spendable.",
-    },
-  ];
-  assert.deepEqual(lookup.exactFaqAnswer("What currency do I earn?", passages), {
-    source: "Loadout FAQ",
-    answer: "Bolts are global and spendable; Track XP is separate and non-spendable. [E1]",
-  });
-  assert.deepEqual(
-    lookup.exactFaqAnswer("What currency do I earn?", [
-      { source: "Loadout FAQ", heading: "What currency do I earn?", text: "Bolts are spendable." },
-    ]),
-    { source: "Loadout FAQ", answer: "Bolts are spendable. [E1]" },
-  );
 });
 
 test("answerOrChat uses a preceding answered question for retrieval, not the answer prompt", async () => {
@@ -1070,17 +1056,6 @@ test("two messages asking two things each are both split, even when they overlap
 });
 
 export {};
-
-// The #loadout incident of 2026-12-19: "what are some other ysws" was answered with
-// "Some rules are settled, while others still need a decision: Topic Decided Still to finish
-// Progress Four lifetime tracks." A question about other programs is not a Loadout question,
-// and the sentence shared only "some" and "other" with it.
-test("namesProgram treats a request for other programs as another program's question", () => {
-  assert.equal(lookup.namesProgram("what are some other ysws"), true);
-  assert.equal(lookup.namesProgram("what else is there"), true);
-  assert.equal(lookup.namesProgram("tell me about another program"), true);
-  assert.equal(lookup.namesProgram("what are toolbelts"), false);
-});
 
 // Loadout's curated answers are Loadout's numbers. Another program asking the same question got
 // Loadout's price list and Loadout's rules, because canonicalAnswer never asked who was speaking.

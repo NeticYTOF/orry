@@ -1,5 +1,6 @@
 const knowledge = require("./knowledge");
 const answer = require("./answer");
+const askWords = require("./askWords");
 const cache = require("./cache");
 const program = require("./program");
 const programs = require("./programs");
@@ -394,14 +395,25 @@ function canonicalFaqQuestion(question: string, prog: ProgramLike | string | nul
     return `What is ${programName}?`;
   }
   if (programName?.toLowerCase() === "loadout") {
-    if (/\b(?:(?:ore|bolts?)\s*(?:vs\.?|versus|and)|track\s*xp\s*(?:vs\.?|versus|and))\b/i.test(normalized)) {
+    // A rewrite answers a different sentence from the one typed, so it applies only when the message
+    // has no content word beyond the ones listed: "how many hours to max a track" was rewritten to
+    // "How many tracks are there?", and "will loadout have a leaderboard" to "Who is the org?".
+    const only = (words: string) => askWords.extraWords(normalized, words).length === 0;
+    if (
+      /\b(?:(?:ore|bolts?)\s*(?:vs\.?|versus|and)|track\s*xp\s*(?:vs\.?|versus|and))\b/i.test(normalized) &&
+      only("ore bolt vs versus track xp difference different between same thing compare")
+    ) {
       return "What currency do I earn?";
     }
     // "Is research mode a track?" is not "how many tracks are there?". The docs answer it
     // directly ("Is Research Mode a fifth track? No."), so the question is left as asked.
     // "What are the four tracks?" asks for the names, not the count. Rewriting it to the
     // count question made the bot answer "there are four tracks" and never name one.
-    if (/\bhow many\b|\bnumber of\b/i.test(normalized) && /\btracks?\b/i.test(normalized)) {
+    if (
+      /\bhow many\b|\bnumber of\b/i.test(normalized) &&
+      /\btracks?\b/i.test(normalized) &&
+      only("many number track builder different total")
+    ) {
       return "How many tracks are there?";
     }
     // "which track should i pick?" is a choosing question, not a naming one: rewriting it to "What
@@ -409,31 +421,46 @@ function canonicalFaqQuestion(question: string, prog: ProgramLike | string | nul
     if (
       /\b(?:four|which|what|list|name)\b/i.test(normalized) &&
       /\btracks?\b/i.test(normalized) &&
-      !/\b(?:pick|choose|should i|go(?:es)? in|belongs?|fits?)\b/i.test(normalized)
+      !/\bshould i\b/i.test(normalized) &&
+      only("four list name track builder different available")
     ) {
       return "What are the tracks?";
     }
     if (
       /\b(?:criteria|judg(?:e|ed|ing)|scor(?:e|ed|ing)|grading)\b/i.test(normalized) &&
-      /\bproject\b/i.test(normalized)
+      /\bprojects?\b/i.test(normalized) &&
+      only("criteria judge judged judging score scored scoring grading graded project used review reviewed")
     ) {
       return "How is my project reviewed?";
     }
     if (
       /\b(?:lead|org|organiz|co-organiz|co-organis)\w*\b/i.test(normalized) &&
       /\b(?:loadout|ysws)\b/i.test(normalized) &&
-      !/\b(?:made|built|created)\b/i.test(normalized)
+      only("lead leader leading org organizer organiser organizing organized organize co team main")
     ) {
       return "Who is the org of this YSWS?";
     }
-    if (/\bteam\b/i.test(normalized) && /\bwork\b/i.test(normalized)) {
+    if (
+      /\bwork (?:with|in|on|as) (?:a |my )?team\b/i.test(normalized) &&
+      only("work team across track project together friend")
+    ) {
       return "Can I work across tracks or with a team?";
     }
-    if (/\brequisitions?\b/i.test(normalized)) return "What are Requisitions?";
-    if (/\bcustom\s+orders?\b/i.test(normalized) && /\b(?:tier|level|unlock)\b/i.test(normalized)) {
+    if (/\brequisitions?\b/i.test(normalized) && only("field requisition work use used")) {
+      return "What are Requisitions?";
+    }
+    if (
+      /\bcustom\s+orders?\b/i.test(normalized) &&
+      /\b(?:tier|level|unlock)\b/i.test(normalized) &&
+      only("custom order tier level unlock")
+    ) {
       return "What if what I want is not in the shop?";
     }
-    if (/\b(?:maximum|max|cap)\b/i.test(normalized) && /\btrack\s+(?:level|levels)\b/i.test(normalized)) {
+    if (
+      /\b(?:maximum|max|cap)\b/i.test(normalized) &&
+      /\btrack\s+(?:level|levels)\b/i.test(normalized) &&
+      only("maximum max cap track level")
+    ) {
       return "Are there levels and what do they do?";
     }
   }
@@ -447,46 +474,6 @@ function isFaqAlias(question: string, prog: ProgramLike | string | null) {
     .trim()
     .toLowerCase();
   return canonicalFaqQuestion(question, prog).toLowerCase() !== cleaned;
-}
-function exactFaqAnswer(
-  question: string,
-  passages: Array<{ source: string; heading?: string; text: string }>,
-): AnswerResult | null {
-  const ignoredWords = new Set(["a", "an", "the", "this", "that"]);
-  const normalize = (value: string) =>
-    value
-      .replace(/<@[A-Z0-9]+(?:\|[^>]+)?>/gi, " ")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, " ")
-      .split(/\s+/)
-      .filter((word) => word && !ignoredWords.has(word))
-      .join(" ")
-      .trim();
-  const expected = normalize(question);
-  if (!expected) return null;
-
-  for (const [index, passage] of passages.entries()) {
-    if (!/faq|frequently asked/i.test(`${passage.source}\n${passage.text.slice(0, 100)}`)) continue;
-    if (passage.heading && normalize(passage.heading) === expected && passage.text.trim()) {
-      return { source: passage.source, answer: `${passage.text.trim()} [E${index + 1}]` };
-    }
-    const lines = passage.text.split(/\r?\n/);
-    for (let line = 0; line < lines.length; line += 1) {
-      const boldMatch = lines[line].match(/^\s*\*\*([^*\n]+)\*\*\s*(.*)$/);
-      const markdownMatch = lines[line].match(/^\s*#{1,6}\s+(.+?)\s*#*\s*$/);
-      const heading = boldMatch?.[1] || markdownMatch?.[1];
-      if (!heading || normalize(heading) !== expected) continue;
-      const answer = [boldMatch?.[2], ...lines.slice(line + 1)].map((part) => (part || "").trim());
-      const answerLines: string[] = [];
-      for (const part of answer) {
-        if (!part && answerLines.length) break;
-        if (/^(?:\*\*[^*]+\*\*|#{1,6}\s+)/.test(part)) break;
-        if (part) answerLines.push(part);
-      }
-      if (answerLines.length) return { source: passage.source, answer: `${answerLines.join(" ")} [E${index + 1}]` };
-    }
-  }
-  return null;
 }
 
 function separateExplicitUncertainty(answer: string, question: string) {
@@ -1366,57 +1353,8 @@ function questionTokens(text: string) {
     .tokenize(String(text || "").toLowerCase())
     .filter((token: string) => token.length > 2 && !QUESTION_STOPWORDS.has(token));
 }
-
-// Words that appear in almost every question and in many headings ("my project", "what should i
-// build"). They add noise to heading coverage rather than signal: "can i use ai in my project?"
-// failed to match the "Can I use AI?" heading because that heading does not say "project", and
-// the passage about team authorship won instead.
-const HEADING_SCAFFOLD = new Set([
-  "project",
-  "projects",
-  "thing",
-  "things",
-  "stuff",
-  "work",
-  "working",
-  "build",
-  "building",
-]);
 const PROGRAM_WORDS =
   /\b(?:loadout|orry|ore|tracks?|ship(?:ping|ped|s)?|hackatime|review|prizes?|kits?|hardware|hack ?club|proposals?|submissions?|resubmit\w*|docs?|documentation|gear|discord|swag|merch|deadline|reimburs\w*|travel|flights?|visas?|physical)\b/i;
-
-function headingCoversQuestion(heading: string, question: string) {
-  const all = questionTokens(question);
-  const focused = all.filter((token: string) => !HEADING_SCAFFOLD.has(token));
-  const asked = focused.length ? focused : all;
-  if (!asked.length) return false;
-  // A one-word question reaches the heading tier only when a heading is that word: "Toolbelt"
-  // answers "what are toolbelts", while "Git and GitHub setup" does not answer "github?". The
-  // test is against the headings that exist in the corpus, so a new docs heading needs no list
-  // update and no word list can fall behind the docs.
-  const singleWordFits = (headingTokens: string[]) => {
-    const head = headingTokens.filter((h: string) => h.length > 1 && !QUESTION_STOPWORDS.has(h));
-    return head.length > 0 && head.length <= 2 && head.every((h: string) => tokensOverlap(h, asked[0]));
-  };
-  const headingTokens = retrieve.tokenize(String(heading || "").toLowerCase()) as string[];
-  if (asked.length === 1 && !singleWordFits(headingTokens)) return false;
-  const hits = asked.filter((token: string) =>
-    headingTokens.some((h) => h === token || (token.length >= 5 && h.startsWith(token.slice(0, 5)))),
-  ).length;
-  return hits / asked.length >= 0.75;
-}
-
-// A sentence worth answering with: a full one, or a short one that states a number or
-// something you can do. "Buy gear for your next build." is a tagline and answers nothing.
-function isSubstantive(sentence: string) {
-  const said = String(sentence || "").trim();
-  if (!said) return false;
-  if (said.length >= 60) return true;
-  if (/\d/.test(said)) return true;
-  return /\b(?:you|your)\b[^.!?]{0,60}\b(?:can|could|earn|earns|earned|get|gets|need|needs|must|should|will|are|is)\b/i.test(
-    said,
-  );
-}
 
 // "When is the next review?" answered with "Once it passes review, we'll award Ore..." is
 // true and does not answer the question. A time question needs a time in the answer.
@@ -1437,146 +1375,12 @@ function timeQuestionUnanswered(question: string, answer: string) {
   return !TIME_ANSWER_RE.test(text);
 }
 
-// The words that make a question specific: long enough not to match by accident.
-function distinctiveTokens(question: string) {
-  return questionTokens(question).filter((token: string) => token.length >= 5);
-}
-
 // The assistant's own FAQ is the wrong source for a question about the program. It is
 // what a cold start answered from when the program corpus was not loaded yet, and the
 // reply was "/ Why are you greedy?" to "how much ore do i get per approved hour?".
 function wrongCorpus(source: string, question: string) {
   if (!/about orry/i.test(String(source || ""))) return false;
   return !/\b(?:orry|you|your|yourself)\b/i.test(question);
-}
-
-// A sentence that only restates the question is not the answer to it. The docs carry the
-// heading inside the body text, so the question itself ("What if I get stuck?") can rank as
-// the best sentence, and a question-shaped line then fails the clarifying-question check and
-// turns a real answer into a refusal. An answer has to say something the question did not.
-function restatesQuestion(question: string, sentence: string) {
-  const asked = questionTokens(question);
-  const said = questionTokens(sentence);
-  if (!said.length) return true;
-  if (/\?\s*$/.test(sentence.trim())) return true;
-  return said.every((token: string) => asked.includes(token));
-}
-
-function bestSentenceFor(text: string, question: string, heading = "") {
-  const body = String(text || "")
-    .split("\n")
-    .map((line) =>
-      line
-        .replace(/^#{1,6}\s*/, "")
-        .replace(/\((?:https?:\/\/|\/)[^)]*\)/g, " ")
-        .trim(),
-    )
-    .filter(Boolean)
-    .join(" ")
-    .trim();
-  const sentences = body
-    .split(/(?<=[.!?])\s+/)
-    .map((sentence) => sentence.trim())
-    .filter((sentence) => {
-      // A bare "No." is the answer to a yes/no question, and the furniture filter throws it away
-      // before the sentence after it can be joined to it. It is kept here and merged below.
-      if (YES_NO_QUESTION_RE.test(question) && /^(?:yes|no)\.?$/i.test(sentence)) return true;
-      return (
-        Boolean(sentence) &&
-        !NAV_JUNK_RE.test(sentence) &&
-        !isFurniture(sentence) &&
-        !restatesQuestion(question, sentence) &&
-        // Symbol soup ("&&$%xi!!;& &xxi& &%%i") survived the furniture and navigation
-        // filters and was offered as an answer. A sentence has letters in it.
-        (sentence.match(/[a-z]/gi) || []).length / sentence.length >= 0.6
-      );
-    });
-  if (!sentences.length) return "";
-  // "No." on its own is the answer to a yes/no question, and the sentence after it says why. Split
-  // apart, the bare "No." was dropped as not substantive and "is research mode a track?" was
-  // answered with the sentence about submitting an experiment. They are one answer.
-  for (let i = 0; i < sentences.length - 1; i += 1) {
-    if (/^(?:yes|no)\.?$/i.test(sentences[i])) {
-      sentences[i] = `${sentences[i].replace(/\.$/, "")}. ${sentences[i + 1]}`;
-      sentences.splice(i + 1, 1);
-      i -= 1;
-    }
-  }
-  const asked = new Set(questionTokens(question));
-  // "Give credit where the work appears." overlaps the question and answers nothing. When
-  // the passage has a full sentence to offer, prefer one of those; short fragments are a
-  // fallback, not a first choice.
-  // "Buy gear for your next build." is a tagline: it is short, has no number, and makes no
-  // claim about what you can do. A full sentence, a number, or a you-can/you-earn clause is
-  // what makes a candidate worth answering with. If none of the passage qualifies, the
-  // passage tier has nothing to say and says nothing.
-  // A yes/no answer is substantive even when it is short: "No. Your research belongs in the one
-  // track of its project." was filtered out for length and the passage answered the question with
-  // a nearby sentence about how to submit an experiment instead.
-  const yesNoAsk = YES_NO_QUESTION_RE.test(question);
-  const substantive = sentences.filter(
-    (sentence) => isSubstantive(sentence) || (yesNoAsk && /^(?:yes|no)\b/i.test(sentence)),
-  );
-  // A passage whose only sentence is short ("Buy gear for your next build.") still answers
-  // "what can i spend ore on?". Short sentences are a fallback, not a first choice.
-  const pool = substantive.length ? substantive : sentences;
-  // A docs heading is often the answer itself ("Research Mode is a modifier, not a fifth
-  // track"), and it sits on the same line as the body, so it was glued onto the first
-  // sentence instead of being a candidate of its own. Stripping it fixed the glue and took
-  // the answer away, so it goes into the pool as a candidate and keeps the same filters.
-  const headingText = String(heading || "")
-    .replace(/\((?:https?:\/\/|\/)[^)]*\)/g, " ")
-    .replace(/^#{1,6}\s*/, "")
-    .replace(/\s+/g, " ")
-    .trim();
-  if (
-    headingText &&
-    !NAV_JUNK_RE.test(headingText) &&
-    !isFurniture(headingText) &&
-    !restatesQuestion(question, headingText) &&
-    (headingText.match(/[a-z]/gi) || []).length / headingText.length >= 0.6 &&
-    !pool.some((sentence) => sentence.toLowerCase() === headingText.toLowerCase())
-  )
-    pool.push(headingText);
-  const distinctive = distinctiveTokens(question);
-  // A heading that names the question ("Spend your Ore" for "what can i spend ore on?") makes
-  // the sentences under it relevant even when they share none of the question words: the
-  // answering line there is a tagline ("Buy gear for your next build."). Without this the
-  // distinctive-word guard dropped it and the earning sentence answered a spending question.
-  const headingAnswers = headingCoversQuestion(heading, question);
-  let best = "";
-  let bestScore = -1;
-  for (const sentence of pool) {
-    const tokens = retrieve.tokenize(sentence.toLowerCase()) as string[];
-    const score = tokens.filter((token: string) => asked.has(token)).length;
-    // At least one specific word has to be there, or "ore" alone is enough to match
-    // "Why are you greedy?".
-    if (
-      !headingAnswers &&
-      distinctive.length &&
-      !tokens.some((token: string) => distinctive.some((word) => tokensOverlap(token, word)))
-    )
-      continue;
-    // "What can i spend ore on?" is not a quantity question, so a sentence carrying a number
-    // ("Approved hours times 10 Ore") is answering something else. On a tie, the sentence
-    // without a number wins.
-    const preferPlain = !QUANTITY_QUESTION_RE.test(question) && best !== "" && /\d/.test(best) && !/\d/.test(sentence);
-    // A yes/no question is answered by a sentence that answers it: "No, you spend Ore on gear
-    // and Track XP stays in the track you shipped in" beats a sentence that merely repeats the
-    // nouns of the question ("Research Mode explains how to submit an experiment"), and the old
-    // ranking could not tell them apart because both match the question's words.
-    const answersYesNo =
-      YES_NO_QUESTION_RE.test(question) &&
-      /^(?:yes|no|nope|never|not|it|it's|there|you|you'll|we|we've|they|this|that|loadout|the program)\b/i.test(
-        sentence,
-      );
-    const scored = score + (answersYesNo ? 2 : 0);
-    if (scored > bestScore || (scored === bestScore && preferPlain)) {
-      bestScore = scored;
-      best = sentence;
-    }
-  }
-  return best.length > 320 ? `${best.slice(0, 317).trimEnd()}...` : best;
 }
 
 // "What are the four tracks?" wants the rows of a table, not one sentence of it. The
@@ -1824,13 +1628,6 @@ function withPassageCitations<T extends AnswerResult | null>(
   } as T;
 }
 
-// A yes/no question is answered by the docs' own sentence, not by a paraphrase of it: "is
-// loadout a real hack club program?" got "Hack Club is a nonprofit community of teenagers",
-// which is true and never answers the question, while the docs say "LOADOUT is a proposal for
-// a Hack Club program. Acceptance hasn't been confirmed." When the heading names the question
-// the sentence is the answer, the same way an enumeration is.
-const YES_NO_QUESTION_RE = /^\s*(?:is|are|was|were|does|do|did|can|could|will|would|should|has|have|had|am)\b/i;
-
 // Two tokens are the same word for matching purposes when one is a prefix of the
 // other and both are long enough to mean something ("fakes"/"fake", "approved"/"approve").
 function tokensOverlap(a: string, b: string) {
@@ -2036,7 +1833,12 @@ function participationAnswer(
       /\bcan i (?:do|use|build|make|submit|count)\b[^?]{0,40}\b(?:asw|as (?:a )?(?:project|ship))\b/i.test(question));
   const asksFirstProject =
     !/\bwhat can i build\b/i.test(question) &&
-    (/\b(?:first|good|starter|beginner|easy)\b[^?]{0,25}\bproject\b/i.test(question) ||
+    // The adjective has to describe the project: "a good name for my project" and "is it easy to get
+    // my project approved" are not asking what to build.
+    ((/\b(?:first|good|starter|beginner|easy)\s+(?:(?:first|good|starter|beginner|easy|loadout)\s+)*projects?\b/i.test(
+      question,
+    ) &&
+      /\b(?:what|whats|which|any|ideas?|suggest\w*|recommend\w*)\b/i.test(question)) ||
       /\bwhat should i build\b/i.test(question));
   const phrase = asksWhetherItCounts
     ? /\bwhat counts as a project\?/i
@@ -2106,15 +1908,6 @@ function asksAboutOtherPrograms(text: string) {
   if (/\b(?:other|another|else)\b/i.test(t) && /\b(?:ysws|yswses|programs?|events?|hackathons?|channels?)\b/i.test(t))
     return true;
   return /\bwhat else (?:is|are) (?:there|out there)\b/i.test(t);
-}
-
-function namesProgram(text: string) {
-  const t = String(text || "");
-  if (PROGRAM_WORDS.test(t)) return true;
-  // "what are some other ysws", "what else is there", "another program" - the asker wants
-  // something outside this program, and this bot has nothing to say about it. Same family as
-  // naming a sibling program, without naming one.
-  return asksAboutOtherPrograms(t);
 }
 
 // A message carrying several questions was answered only for whichever one the canonical-FAQ
@@ -2841,7 +2634,6 @@ function knownAnswer({ question, contextPrompt, mode, program: prog = null, skip
 
 export = {
   idOf,
-  bestSentenceFor,
   cacheHit,
   dateFallback,
   retrievalQuery,
@@ -2849,7 +2641,6 @@ export = {
   isFaqAlias,
   lookupAnswer,
   answerOrChat,
-  namesProgram,
   asksAboutOtherPrograms,
   debrisAnswer,
   answerAboutQuestion,
@@ -2859,6 +2650,5 @@ export = {
   applyPassageCitations,
   isAuthoritativeOnlyTopic,
   numericClaimsGrounded,
-  exactFaqAnswer,
   askSubjectTokens,
 };

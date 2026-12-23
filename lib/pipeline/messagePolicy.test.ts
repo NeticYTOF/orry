@@ -280,3 +280,14 @@ test("a Loadout question the docs do not cover is a refusal, not silence", () =>
     assert.equal(finalAction({ ...base, question: q } as never), "uncertain", q);
   }
 });
+
+test("the classifier's program verdict is not overruled by a word list", () => {
+  const plan = (question: string, engagement: object) =>
+    planEngagement({ role: "main", settings, question, programId: "loadout", engagement } as never).proceed;
+  const program = { intent: "support_question", engage: true };
+  for (const q of ["can i use ai", "when does it start?", "explain requisitions", "how old do i have to be"])
+    assert.equal(plan(q, program), true, q);
+  assert.equal(plan("how do i do this", program), false, "names nothing and has no thread");
+  assert.equal(plan("is ai going to replace us", { intent: "human_conversation" }), false);
+  assert.equal(plan("is ai going to replace us", { error: "timeout" }), false, "no verdict, no subject");
+});

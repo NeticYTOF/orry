@@ -226,16 +226,6 @@ function validatePassageClaims({ verdict, expectedClaims = [], evidence = [], pr
   };
 }
 
-function createGroundingValidator({ parse = parseGroundingVerdict }: { parse?: (raw: unknown) => ParsedVerdict } = {}) {
-  if (typeof parse !== "function") throw new TypeError("parse must be a function");
-  return {
-    parse,
-    validate(input: ValidateOptions = {}) {
-      return validateClaimSupport({ ...input, parse });
-    },
-  };
-}
-
 // A sentence ends at . ! or ? followed by whitespace and a capital letter or digit, with any passage
 // citations that belong to it kept attached. Common abbreviations never end a sentence.
 const SENTENCE_END = /[.!?](?:\s*\[E\d+\])*(?=\s+[A-Z0-9])/g;
@@ -269,7 +259,6 @@ export = {
   validateClaimSupport,
   validatePassageCitations,
   validatePassageClaims,
-  createGroundingValidator,
   splitAnswerSentences,
   isHedgeSentence,
 };

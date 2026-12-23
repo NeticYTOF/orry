@@ -8,8 +8,8 @@ that have already been made here so you do not repeat them.
 
 Orry the ore Maulwürf is Netic's Slack help-channel bot (Bun + TypeScript,
 Socket Mode — it dials out to Slack, nothing listens inbound). Orry Core
-answers questions from a program's documentation corpus, routes what it cannot
-answer to human helpers, and learns from resolutions. It currently serves
+answers questions from a program's documentation corpus, says so when it cannot
+answer (it does not file tickets or ping helpers), and learns from resolutions. It currently serves
 **Loadout**, a Hack Club YSWS.
 Live in `#loadout` (main), `#loadout-help` (help/tickets), `#loadout-development`
 (report + mentions only).
@@ -107,9 +107,12 @@ Full verification before any commit: `typecheck` + `format:check` + `test`
 - `lib/lookup.ts` — 4-layer grounding: numeric claims verbatim in corpus,
   same-program evidence, no hedge phrases, `finalAction` matrix.
 - `lib/pipeline/messagePolicy.ts` — reply/uncertain/escalate/silence matrix.
-- `docs/behaviour.md` — what gets answered and what does not (the baseline).
   Ungrounded **program** questions → `uncertain` (honest decline out loud).
   Chatter (`kind: general`) → `silence`.
+- `docs/behaviour.md` — what gets answered and what does not (the baseline).
+- `lib/canonical.ts` — fixed answers for common questions. Each lists the words
+  its question is made of (`lib/askWords.ts`); any other content word means a
+  different question, which goes to the docs instead.
 - `lib/tickets.ts` — lifecycle, Slack cards, helper routing
   (`lib/helperRoute.ts`: expertise/load/recency).
 - `lib/learn.ts` + `learned_facts` — teach/active-learning store.

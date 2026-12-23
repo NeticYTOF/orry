@@ -11,7 +11,6 @@ const { config, requireGroundedAnswer } = require("./config");
 const { stripChannelMentions } = require("./textCleanup");
 const programs = require("./programs");
 const identity = require("./identity");
-require("./relatedThreads");
 require("./jevDecision");
 const channelPolicy = require("./channelPolicy");
 const engagement = require("./pipeline/engagement");
@@ -528,72 +527,6 @@ const UNCERTAINTY_FACT_RE = new RegExp(
   "i",
 );
 
-const TOPIC_FILLER_RE = /^(?:hey|hi|hello|yo|so|ok|okay|hmm|um|and|also|but|well)\b[\s,:;.!-]*/;
-const TOPIC_NO_START_WORDS = new Set([
-  "is",
-  "are",
-  "does",
-  "do",
-  "can",
-  "could",
-  "should",
-  "will",
-  "would",
-  "did",
-  "it",
-  "its",
-  "this",
-  "that",
-  "these",
-  "those",
-  "they",
-  "them",
-  "he",
-  "she",
-  "him",
-  "her",
-  "i",
-  "me",
-  "we",
-  "us",
-  "you",
-]);
-
-// A short topic phrase for the uncertainty line ("how to reset your account password"), or null for
-// yes/no questions, pronoun-led fragments, empty text, or anything longer than 12 words.
-function questionTopic(question: unknown): string | null {
-  let text = String(question || "")
-    .toLowerCase()
-    .replace(/<[^>]*>/g, " ")
-    .replace(/[*_`~|]/g, " ")
-    .replace(/\borry(?:'s|’s)?\b/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-  let previous = "";
-  while (previous !== text) {
-    previous = text;
-    text = text.replace(/^[\s,:;.!?-]+/, "").replace(TOPIC_FILLER_RE, "");
-  }
-  text = text
-    .replace(/[\s?!.,]+$/, "")
-    .replace(/^what's\b/, "what is")
-    .replace(/^how (?:do|can|would|could) (?:i|we) /, "how to ");
-  const what = text.match(/^what (is|are) (.+)$/);
-  if (what) text = `what ${what[2]} ${what[1]}`;
-  const when = text.match(/^when is (.+)$/);
-  if (when) text = `when ${when[1]} is`;
-  text = text
-    .replace(/\bmy\b/g, "your")
-    .replace(/\s+/g, " ")
-    .trim();
-  if (!text) return null;
-  const words = text.split(" ");
-  if (words.length > 12) return null;
-  const first = words[0].replace(/'.*$/, "");
-  if (TOPIC_NO_START_WORDS.has(first)) return null;
-  return text;
-}
-
 // Picks one of the stock lines from the question itself, so the same question always gets the same line.
 function pickVariant(seed: string, count: number) {
   const hash = [...seed].reduce((hashSoFar, ch) => (hashSoFar * 31 + (ch.codePointAt(0) ?? 0)) % 1000003, 0);
@@ -650,11 +583,13 @@ function uncertaintyText(
     personalLore = false,
     general = false,
     question = "",
+    inHelpChannel = false,
   }: {
     result?: AnswerResult | null;
     personalLore?: boolean;
     general?: boolean;
     question?: string;
+    inHelpChannel?: boolean;
   } = {},
 ) {
   const candidate = String(result?.uncertaintyReply || "").trim();
@@ -691,7 +626,9 @@ function uncertaintyText(
   const nextStep =
     modelLine || general || personalLore || asksForHelp.test(String(opener || ""))
       ? null
-      : "Ask in the help channel and a human will pick it up.";
+      : inHelpChannel
+        ? "Someone here might know."
+        : "Ask in the help channel and a human will pick it up.";
   return [opener, nextStep].filter(Boolean).join(" ");
 }
 
@@ -1613,6 +1550,7 @@ async function respond({
       personalLore,
       general: answerMode === "general",
       question: trimmed,
+      inHelpChannel,
     });
     await publishReply({
       silencedBefore,
@@ -1656,7 +1594,6 @@ export = {
   isMuteRequest,
   isIdentityQuestion: engagement.isIdentityQuestion,
   uncertaintyText,
-  questionTopic,
   DOCS_ONLY,
   HELP_ONLY,
   ALWAYS,

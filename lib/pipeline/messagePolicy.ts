@@ -100,6 +100,13 @@ function questionShaped(text: string) {
     .trim();
   if (!t) return false;
   if (/\?/.test(t)) return true;
+  // A request for an explanation is a question without the mark.
+  if (
+    /^(?:(?:please|pls|can you|could you)\s+)?(?:explain|describe|tell (?:me|us) (?:about|how|what|why|when|where|who))\b/i.test(
+      t,
+    )
+  )
+    return true;
   if (
     /^(?:what|whats|who|whos|when|whens|where|wheres|why|whys|how|hows|which|is|are|was|were|can|could|do|does|did|should|will|would|any)\b/i.test(
       t,
@@ -113,10 +120,10 @@ function questionShaped(text: string) {
   );
 }
 
-// The nouns this program owns. A question only reaches the answer path when one of them is in the
-// words, because question shape alone is not a Loadout question: "why are we sleeping", "who else
-// is up" and "why is it so quiet" are all questions with no subject, and being posted in the
-// Loadout channel does not give them one.
+// The nouns this program owns. They decide relevance only when the classifier gave no verdict, and
+// whether a question the docs miss is worth an "I don't have that one". They never overrule a
+// verdict: no list holds every word people ask with, and "can i use ai" and "when does it start" went
+// unanswered because theirs were not in it.
 const PROGRAM_SUBJECT =
   /\b(?:loadout|orry|ysws|hack\s*club|ores?|bolts?|points?|requisitions?|custom\s+orders?|xp|toolbelts?|tracks?|levels?|lv\.?\s?\d+|prizes?|gear|shop|catalog|discounts?|ship(?:ping|ped|s)?|submissions?|submit(?:ting)?|projects?|hours?|reviews?|reviewers?|drafts?|deadlines?|eligib\w*|applications?|themes?|research\s+mode|bount(?:y|ies)|orgs?|organi[sz]ers?|jerry|fazin|netic|kernel|hardware|compute|systems)\b/i;
 // The win question has no answer anywhere in the docs, and every wording of it was answered with
@@ -132,7 +139,7 @@ function programSubject(text: string) {
   return PROGRAM_SUBJECT.test(String(text || ""));
 }
 
-// The list above is Loadout's vocabulary. Another program's words are not in it, so for any other
+// PROGRAM_SUBJECT is Loadout's vocabulary. Another program's words are not in it, so for any other
 // program an ambient message is left to the classifier's verdict.
 // A bare "how do i do this" names nothing under any program.
 const BARE_ASK =
@@ -243,10 +250,12 @@ function planEngagement({
     if (settings.ambientProgramReplies === false) return { proceed: false, reason: "ambient_off" };
     // Ambient is not silence any more: nobody aimed at the bot and they still wanted the answer.
     // The decision model decides relevance, so its program verdict proceeds and its chatter verdict
+    // does not. If it is wrong about "why are we sleeping", the docs do not support an answer and
+    // finalAction keeps a question that names nothing of the program's silent.
     if (
       PROGRAM_INTENTS.has(e.intent ?? "") &&
       questionShaped(question) &&
-      (inScope(question, programId) || inScope(threadText, programId))
+      (!BARE_ASK.test(question) || inScope(threadText, programId))
     )
       return { proceed: true, kind: "program", reason: "ambient_program_question" };
     // The classifier is a provider call and it does go down. When it does, a question in the channel

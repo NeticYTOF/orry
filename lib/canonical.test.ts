@@ -24,7 +24,7 @@ const ANSWERS: Array<[string, string]> = [
   ["how do i join", "rsvp.soon.it/loadout"],
   ["how much does shipping to india cost", "not confirmed"],
   ["do you deliver to brazil", "not confirmed"],
-  ["what happens if my project gets rejected", "five new approved hours"],
+  ["what happens if my project gets rejected", "no minimum hours"],
   ["what is loadout", "Hack Club YSWS"],
   ["whats loadout", "Hack Club YSWS"],
   ["whats the point of loadout", "Hack Club YSWS"],
@@ -51,6 +51,18 @@ const NEAR_MISSES = [
   "when does the era start",
   "how much does a domain cost in usd",
   "how do i win",
+  // One word of these matches a curated question; the rest asks something else.
+  "can i use an esp32 in my project",
+  "is an ssd required",
+  "how many hours does review take",
+  "how many hours have i logged",
+  "hackatime isnt tracking my hours",
+  "why was my project rejected",
+  "what is the loadout repo",
+  "the rsvp link doesnt work",
+  "how do i ship to production",
+  "can i switch which track my project is in",
+  "eligibility for custom orders",
 ];
 
 test("every curated answer still answers the question it was written for", () => {

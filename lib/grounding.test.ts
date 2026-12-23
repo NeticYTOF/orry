@@ -153,19 +153,6 @@ test("allows only explicitly listed fixture-supported claims", () => {
   });
   assert.equal(notExplicit.supported, false);
 });
-
-test("uses an injected parser without calling a live model", () => {
-  let calls = 0;
-  const validator = grounding.createGroundingValidator({
-    parse() {
-      calls += 1;
-      return { ...supported, ok: true };
-    },
-  });
-  const result = validator.validate({ programId: "build-grant", fixtureClaims: [supported.claims[0].claim] });
-  assert.equal(result.supported, true);
-  assert.equal(calls, 1);
-});
 test("answer sentences end only at sentence punctuation, keeping citations with the sentence they end", () => {
   assert.deepEqual(
     grounding.splitAnswerSentences(

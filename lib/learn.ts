@@ -220,10 +220,6 @@ function relevantCorpusSection(
   return facts.map((f: Fact) => `Q: ${f.question}\nA: ${f.answer}`).join("\n\n");
 }
 
-function invalidateCorpusPublic() {
-  invalidateCorpus();
-}
-
 export = {
   parseTeach,
   teach,
@@ -240,7 +236,7 @@ export = {
   corpusSection,
   relevantFacts,
   relevantCorpusSection,
-  invalidateCorpus: invalidateCorpusPublic,
+  invalidateCorpus,
   PENDING,
   APPROVED,
   TEACH_SEPARATOR,

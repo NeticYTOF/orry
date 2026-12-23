@@ -108,18 +108,6 @@ test("uncertainty fallback promises no person and does not name the documentatio
   assert.doesNotMatch(text, /Loadout docs|program docs|documentation/i);
 });
 
-test("questionTopic turns a how-to question into a short topic phrase", () => {
-  assert.equal(respond.questionTopic("how do I reset my account password?"), "how to reset your account password");
-  assert.equal(respond.questionTopic("Orry, what is the deadline?"), "what the deadline is");
-  assert.equal(respond.questionTopic("hey orry how to join?"), "how to join");
-});
-
-test("questionTopic returns null for yes/no or pronoun-led questions", () => {
-  assert.equal(respond.questionTopic("does the hardware grant cover shipping?"), null);
-  assert.equal(respond.questionTopic("it broke again, what now?"), null);
-  assert.equal(respond.questionTopic(""), null);
-});
-
 test("the fallback for an unknown addressed question names its topic without the docs wording", () => {
   const text = respond.uncertaintyText(
     { id: "loadout", name: "Loadout" },
@@ -1347,7 +1335,7 @@ test("an ungrounded answer in help declines with uncertainty even when ORRY_REQU
       assert.equal(replied, true);
       const said = client.posts.map((p: SlackPost) => p.text || "").join(" ");
       assert.doesNotMatch(said, /grant amounts/);
-      assert.match(said, /Ask in the help channel/);
+      assert.doesNotMatch(said, /Ask in the help channel/, "already in the help channel");
       assert.equal(db.getTicketByThreadTs("t-help-ungrounded"), null, "declining files no ticket");
     } finally {
       restoreAnswers();

@@ -18,15 +18,6 @@ test("claimMessage is atomic — only the first caller wins", () => {
   assert.equal(db.wasAnswered("999.9"), false);
 });
 
-test("thread messages come back in order and are capped", () => {
-  for (let i = 0; i < db.MAX_THREAD_MESSAGES + 5; i++) {
-    db.addThreadMessage("t1", "user", `msg ${i}`, "U1");
-  }
-  const messages = db.getThreadMessages("t1");
-  assert.equal(messages.length, db.MAX_THREAD_MESSAGES);
-  assert.equal(messages.at(-1).content, `msg ${db.MAX_THREAD_MESSAGES + 4}`);
-});
-
 test("touchThread records that orry spoke without clobbering on later writes", () => {
   db.touchThread("t2", "C1", { orrySpoke: true });
   db.touchThread("t2", "C1", {});
@@ -335,18 +326,6 @@ test("a question a maintainer has dropped stays out of the auto-ranked list", ()
     !gaps.some((g: TestAny) => g.question === "how do i submit my project"),
     "a human-rejected question should be hidden from the auto-ranked list",
   );
-});
-
-test("clearing a rejection brings a question back into the list", () => {
-  db.handle().query("DELETE FROM doc_gaps").run();
-  db.handle().query("DELETE FROM gap_rejections").run();
-
-  for (const u of ["U1", "U2", "U3"]) db.recordGap("how do i submit my project", u, "C1");
-  db.recordGapRejection("how do i submit my project");
-  assert.equal(db.topGaps(10).length, 0);
-
-  db.clearGapRejection("how do i submit my project");
-  assert.equal(db.topGaps(10).length, 1);
 });
 
 test("a rejection is keyed on the normalized question, so wording doesn't matter", () => {

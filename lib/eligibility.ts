@@ -325,8 +325,12 @@ function humanReviewRequest(text: string): boolean {
 const SELF_HARM_RE =
   /\b(?:self[- ]harm|hurt myself|harm myself|cutting myself|end my life|end it all|kill myself|want to die|suicid(?:e|al)|don['’]?t want to be alive|don['’]?t want to live|no reason to live|wish (?:i were|i was) dead)\b/i;
 
+// "i want to die of laughter" is a joke and got the crisis reply. Only the idiom itself is set aside:
+// anything else in the same message is still checked.
+const DYING_OF_LAUGHTER_RE = /\b(?:want to |wanna )?die (?:of|from) (?:laughter|laughing|cringe|embarrassment)\b/gi;
+
 function selfHarmHit(text: string): boolean {
-  return SELF_HARM_RE.test(String(text || ""));
+  return SELF_HARM_RE.test(String(text || "").replace(DYING_OF_LAUGHTER_RE, " "));
 }
 
 function sensitiveHit(text: string, program: Program | null = null): boolean {

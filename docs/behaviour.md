@@ -63,9 +63,10 @@ Loadout projects is a Loadout question.
 A Loadout question the documents do not cover gets a short "I can't confirm that", never a
 guess.
 
-For an unaddressed message in the main channel, all three must hold: it reads as a question,
-the classifier calls it a program question, and it (or its thread) names something Loadout
-owns (ore, tracks, shop, review, hours, submissions and so on).
+For an unaddressed message in the main channel, both must hold: it reads as a question, and the
+classifier calls it a program question. If the documents then have no answer, Orry says so only
+when the question (or its thread) names something Loadout owns, such as ore, tracks or the shop;
+otherwise it stays silent.
 
 ## Should not answer
 

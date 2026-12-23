@@ -176,23 +176,6 @@ interface HistoryImportRow {
   [key: string]: unknown;
 }
 
-interface HistoryImportPatch {
-  updatedAt?: number;
-  cursor?: string | null;
-  newestTsDone?: string | null;
-  status?: string;
-  messagesScanned?: number;
-  ticketsCreated?: number;
-  ticketsEnriched?: number;
-  resolved?: number;
-  closed?: number;
-  queuedForJudge?: number;
-  lastError?: string | null;
-  startedAt?: number | null;
-  completedAt?: number | null;
-  rulesVersion?: number;
-}
-
 const DEFAULT_PATH = path.join(__dirname, "..", "rivet.db");
 
 const ANSWERED_TTL_MS = 24 * 60 * 60 * 1000;
@@ -384,13 +367,6 @@ function getThread(threadTs: string) {
   return query("SELECT * FROM threads WHERE thread_ts = ?").get(threadTs) || null;
 }
 
-function addThreadMessage(threadTs: string, role: string, content: string, userId = null) {
-  const list = ephemeralThreadMessages.get(threadTs) || [];
-  list.push({ role, content, user_id: userId, created_at: now() });
-  if (list.length > MAX_THREAD_MESSAGES) list.splice(0, list.length - MAX_THREAD_MESSAGES);
-  ephemeralThreadMessages.set(threadTs, list);
-}
-
 function getThreadMessages(threadTs: string) {
   const cutoff = now() - THREAD_TTL_MS;
   return (ephemeralThreadMessages.get(threadTs) || [])
@@ -472,12 +448,6 @@ function recordGapRejection(question: string) {
   const normalized = normalizeQuestion(question);
   if (!normalized) return;
   query("INSERT OR REPLACE INTO gap_rejections (question, created_at) VALUES (?, ?)").run(normalized, now());
-}
-
-function clearGapRejection(question: string) {
-  const normalized = normalizeQuestion(question);
-  if (!normalized) return;
-  query("DELETE FROM gap_rejections WHERE question = ?").run(normalized);
 }
 
 function topGaps(
@@ -1772,53 +1742,6 @@ function getHistoryImportProgress(
   );
 }
 
-function upsertHistoryImportProgress(programId: string, channelId: string, patch: HistoryImportPatch = {}) {
-  const current = getHistoryImportProgress(programId, channelId);
-  const t = patch.updatedAt === undefined ? now() : Number(patch.updatedAt);
-  const values = {
-    cursor: current?.cursor ?? null,
-    newestTsDone: current?.newest_ts_done ?? null,
-    status: current?.status || "pending",
-    messagesScanned: current?.messages_scanned || 0,
-    ticketsCreated: current?.tickets_created || 0,
-    ticketsEnriched: current?.tickets_enriched || 0,
-    resolved: current?.resolved || 0,
-    closed: current?.closed || 0,
-    queuedForJudge: current?.queued_for_judge || 0,
-    lastError: current?.last_error || null,
-    startedAt: current?.started_at || null,
-    completedAt: current?.completed_at || null,
-    rulesVersion: current?.rules_version || 1,
-    ...patch,
-  };
-  query(
-    `INSERT INTO history_import_progress (program_id, channel_id, cursor, newest_ts_done, status, messages_scanned, tickets_created, tickets_enriched, resolved, closed, queued_for_judge, last_error, started_at, completed_at, updated_at, rules_version)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT(program_id, channel_id) DO UPDATE SET cursor = excluded.cursor, newest_ts_done = excluded.newest_ts_done, status = excluded.status,
-       messages_scanned = excluded.messages_scanned, tickets_created = excluded.tickets_created, tickets_enriched = excluded.tickets_enriched,
-       resolved = excluded.resolved, closed = excluded.closed, queued_for_judge = excluded.queued_for_judge, last_error = excluded.last_error,
-       started_at = excluded.started_at, completed_at = excluded.completed_at, updated_at = excluded.updated_at, rules_version = excluded.rules_version`,
-  ).run(
-    programId,
-    channelId,
-    values.cursor,
-    values.newestTsDone,
-    values.status,
-    values.messagesScanned,
-    values.ticketsCreated,
-    values.ticketsEnriched,
-    values.resolved,
-    values.closed,
-    values.queuedForJudge,
-    values.lastError,
-    values.startedAt,
-    values.completedAt,
-    t,
-    values.rulesVersion,
-  );
-  return getHistoryImportProgress(programId, channelId);
-}
-
 function addTicketNote({ ticketId, programId, authorId, body }: Record<string, unknown>) {
   const clean = String(body || "").trim();
   if (!clean) return null;
@@ -1984,7 +1907,6 @@ export = {
   wasAnswered,
   touchThread,
   getThread,
-  addThreadMessage,
   getThreadMessages,
   recordUserMessage,
   recentUserMessages,
@@ -1992,7 +1914,6 @@ export = {
   getTopics,
   recordGap,
   recordGapRejection,
-  clearGapRejection,
   topGaps,
   unclassifiedGaps,
   setGapKind,
@@ -2077,7 +1998,6 @@ export = {
   listRecentTicketEvents,
   countTicketEvents,
   getHistoryImportProgress,
-  upsertHistoryImportProgress,
   addTicketNote,
   listTicketNotes,
   recordAuditEvent,

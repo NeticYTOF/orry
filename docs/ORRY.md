@@ -133,7 +133,7 @@ channel roles are:
 | Surface | Behavior |
 | --- | --- |
 | `#loadout` (main) | Answers eligible questions in the program channel. It can answer ambient questions according to program behavior settings. |
-| `#loadout-help` (help) | Answers support requests and can open tickets and route them to helpers. Top-level help-channel posts are treated as requests. |
+| `#loadout-help` (help) | Answers support requests. Top-level help-channel posts are treated as requests. |
 | `#loadout-development` (organizer/report-only) | Does not volunteer answers. Explicit `@Orry` mentions use the Loadout answer path; reports may be posted here when configured. |
 | Direct messages | Replies to the user directly, subject to DM rate limits for expensive paths such as image analysis. |
 | Other channels | A Slack @mention or a recognized name-address can reach the configured safety/answer path even when the channel is otherwise unclaimed. Without a direct address, an unclaimed channel stays quiet. |
@@ -154,8 +154,8 @@ messages.
    A fresh question in the same message can still be handled.
 3. **Channel and thread policy:** help channels answer help requests; main
    channels follow their ambient-reply settings; organizer channels do not
-   volunteer. In an existing thread, Orry follows along after it has spoken or
-   when directly invited. An acknowledgement such as “thanks” does not get a
+   volunteer. Thread replies are judged like channel messages, whether or not
+   Orry has spoken there. An acknowledgement such as “thanks” does not get a
    needless extra reply.
 4. **Human handoff:** explicit requests for a human, a helper's takeover, or
    an already-open escalation prevent Orry from talking over the helper.
@@ -167,9 +167,9 @@ messages.
 6. **Greetings and noise:** an unaddressed greeting, a short compliment, or an
    acknowledgement is generally ignored in a public channel. Direct greetings
    and DMs can receive a brief conversational response.
-7. **Safety/escalation precedence:** sensitive topics and requests that need a
-   human can go to the help/ticket path even if ordinary chatter would be
-   ignored. Human-directed messages are not reclassified as questions for Orry.
+7. **Safety/escalation precedence:** self-harm always gets the crisis reply. Other
+   matters that need a person are not guessed at: Orry says so when addressed
+   and stays silent otherwise. Human-directed messages are not reclassified as questions for Orry.
 8. **Verdict before heuristics:** engagement classification determines whether
    a message needs program help, is casual conversation, or is off-topic. A
    secondary “directed at a person” signal must not override a help-needed
@@ -199,9 +199,7 @@ every message containing its name; normal policy and safety checks still run.
   retrieval finds a relevant visible source, he can point to it as a likely
   place to check, without claiming it contains the answer. The uncertainty
   sentence should fit the question and Orry's voice instead of repeating one
-  stock line. In the help channel, an unanswered support request gets a visible
-  acknowledgement along with its helper handoff; that acknowledgement still
-  works if the answer model is unavailable. Unanswered questions can be
+  stock line. Unanswered questions can be
   recorded as documentation gaps.
 - **Compound questions:** supported parts may be answered while unsupported
   parts are identified separately. Follow-ups use thread context but are
@@ -210,7 +208,7 @@ every message containing its name; normal policy and safety checks still run.
 - **Saved answers:** learned Q/A entries are facts to adapt to the current
   question, not scripts to repeat. Orry should answer the asked part in the
   context of the thread, preserve exact rules and details, and clarify or
-  escalate when the saved answer does not cover the request. Personal lore is
+  decline when the saved answer does not cover the request. Personal lore is
   used only for questions about Orry, never as filler in program or technical
   answers.
 - **General help:** when the request is not about program-specific facts,
@@ -227,8 +225,8 @@ every message containing its name; normal policy and safety checks still run.
 
 ## Tickets, helpers, and learning
 
-- **Support tickets:** eligible help requests can create or update a ticket
-  from the Slack thread. Duplicate detection, ticket visibility, status,
+- **Support tickets:** Orry no longer files tickets from Slack messages.
+  Existing tickets can still be worked from the dashboard. Duplicate detection, ticket visibility, status,
   assignment, and resolution are tracked in SQLite.
 - **Helper routing:** candidates are ranked using expertise match, current
   load, recency, and ping fatigue. Helpers can claim, decline, release, or

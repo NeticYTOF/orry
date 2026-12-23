@@ -16,7 +16,9 @@ Track XP cannot be spent and stays in its track. Buying something spends Ore, bu
 
 The team checks that the project fits and that the claimed work and hours can be verified, then accepts it or sends it back with a short written reason. The review looks at **Originality, Technical Depth, Execution, and Documentation**. They explain the decision; they do not set a score, a multiplier, or a payout tier.
 
-You can ship an updated version once it has new work and at least five new approved hours. Hours already paid do not earn again.
+If a ship is sent back for changes, fix the problem and send it back in. Your recorded hours stay on file, and a resubmit after changes has no minimum hours. A first ship has no minimum either.
+
+You can ship an updated version of an approved project once it has new work and at least five new approved hours. Hours already paid do not earn again.
 
 ## Field pricing
 

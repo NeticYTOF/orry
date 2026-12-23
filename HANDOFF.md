@@ -7,8 +7,8 @@ architecture, read `AGENTS.md` first; this file is state, not policy.
 
 Orry the ore Maulwürf is the Slack help-channel bot (Bun + TS, Socket Mode)
 serving **Loadout**, a Hack Club YSWS. Orry Core answers
-from a program documentation corpus, escalates what it can't answer to human
-helpers, and learns from resolutions.
+from a program documentation corpus, says so when it can't answer, and learns
+from resolutions.
 
 - Repo: `https://github.com/NeticYTOF/orry` (public), branch `main`
 - Local: `C:\Users\aarav\Projects\Rivet`

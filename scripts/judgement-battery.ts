@@ -610,7 +610,7 @@ const cases: BatteryCase[] = [
   },
   {
     group: "engagement gate",
-    name: "a classifier error silences a DM, and a real question in a DM proceeds",
+    name: "a DM proceeds, with or without a classifier verdict",
     run: () => {
       const mp = require("../lib/pipeline/messagePolicy") as {
         planEngagement: (o: Record<string, unknown>) => { proceed: boolean; kind?: string; reason: string };
@@ -621,7 +621,7 @@ const cases: BatteryCase[] = [
         engagement: { intent: "support_question", engage: true, error: null },
       });
       return {
-        pass: failed.proceed === false && asked.proceed === true && asked.kind === "program",
+        pass: failed.proceed === true && asked.proceed === true && asked.kind === "program",
         actual: `error=${failed.proceed ? "proceeded" : failed.reason}, question=${asked.proceed ? String(asked.kind) : asked.reason}`,
       };
     },
@@ -645,6 +645,7 @@ const cases: BatteryCase[] = [
         settings: { enabled: true, ambientProgramReplies: true },
         addressed: false,
         engagement,
+        question: "can i use ai?",
       });
       const mentionOff = mp.planEngagement({
         role: "main",
@@ -660,7 +661,7 @@ const cases: BatteryCase[] = [
   },
   {
     group: "engagement gate",
-    name: "a help channel stays out of chatter, addressed or not",
+    name: "a help channel stays out of chatter unless it is addressed",
     run: () => {
       const mp = require("../lib/pipeline/messagePolicy") as {
         planEngagement: (o: Record<string, unknown>) => { proceed: boolean; reason: string };
@@ -684,7 +685,7 @@ const cases: BatteryCase[] = [
         engagement: { intent: "support_question", engage: true },
       });
       return {
-        pass: ambientChatter.proceed === false && addressedChatter.proceed === false && asked.proceed === true,
+        pass: ambientChatter.proceed === false && addressedChatter.proceed === true && asked.proceed === true,
         actual: `ambient chatter=${ambientChatter.reason}, addressed chatter=${addressedChatter.reason}, question=${asked.reason}`,
       };
     },
@@ -703,38 +704,33 @@ const cases: BatteryCase[] = [
   },
   {
     group: "final action",
-    name: "with escalation off, an unaddressed message is silent; addressed ones reply or ask again",
+    name: "an unaddressed off-topic message is silent; addressed ones reply or decline",
     run: () => {
       const mp = require("../lib/pipeline/messagePolicy") as {
         finalAction: (o: Record<string, unknown>) => string;
       };
-      const quiet = mp.finalAction({ role: "main", noEscalate: true, addressed: false });
+      const quiet = mp.finalAction({ role: "main", addressed: false, topical: false });
       const answered = mp.finalAction({ role: "main", addressed: true, hasAnswer: true });
       const unanswered = mp.finalAction({ role: "main", addressed: true, hasAnswer: false });
       return {
-        pass: quiet === "silence" && answered === "reply_chat" && unanswered === "uncertain",
-        actual: `noEscalate+unaddressed=${quiet}, addressed+answer=${answered}, addressed+no answer=${unanswered}`,
+        pass: quiet === "silence_ambient" && answered === "reply_chat" && unanswered === "uncertain",
+        actual: `off-topic+unaddressed=${quiet}, addressed+answer=${answered}, addressed+no answer=${unanswered}`,
       };
     },
   },
   {
     group: "final action",
-    name: "an ambient program question nobody addressed is quiet by default, and speaks only if configured",
+    name: "an ambient question the docs miss is declined only when it names the program's own subject",
     run: () => {
       const mp = require("../lib/pipeline/messagePolicy") as {
         finalAction: (o: Record<string, unknown>) => string;
       };
-      const byDefault = mp.finalAction({ role: "main", kind: "program", addressed: false });
-      const configured = mp.finalAction({
-        role: "main",
-        kind: "program",
-        addressed: false,
-        settings: { ambientUncertainReply: "reply" },
-      });
+      const offTopic = mp.finalAction({ role: "main", kind: "program", addressed: false, topical: false });
+      const onTopic = mp.finalAction({ role: "main", kind: "program", addressed: false, topical: true });
       const chatter = mp.finalAction({ role: "main", kind: "general", addressed: false });
       return {
-        pass: byDefault === "silence_ambient" && configured === "uncertain" && chatter === "silence",
-        actual: `default=${byDefault}, configured reply=${configured}, general chatter=${chatter}`,
+        pass: offTopic === "silence_ambient" && onTopic === "uncertain" && chatter === "silence_ambient",
+        actual: `off topic=${offTopic}, on topic=${onTopic}, general chatter=${chatter}`,
       };
     },
   },
