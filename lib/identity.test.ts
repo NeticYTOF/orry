@@ -131,3 +131,11 @@ test("identity text has no dash punctuation for model output", () => {
 });
 
 export {};
+
+// The maker answer is deterministic because the model invented an origin when asked plainly.
+test("the maker answer names Netic and the other organizers", () => {
+  const line = identity.makerAnswer("Loadout");
+  assert.match(String(line), /Netic/);
+  assert.match(String(line), /Jerry/);
+  assert.equal(identity.makerAnswer("Some Other Program"), null);
+});

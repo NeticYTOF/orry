@@ -10,6 +10,7 @@ const brand = require("./brand");
 const { config, requireGroundedAnswer } = require("./config");
 const { stripChannelMentions } = require("./textCleanup");
 const programs = require("./programs");
+const identity = require("./identity");
 require("./relatedThreads");
 require("./jevDecision");
 const channelPolicy = require("./channelPolicy");
@@ -308,6 +309,18 @@ function buildChatContext(threadContext: string | null, userContext: UserContext
   }
 
   return parts.join("");
+}
+
+// "who made you" is the identity question itself, and the identity section is keyed to that exact
+// wording. It was answered "Nobody's ever told me who dug me up" because the normalisation fired
+// only when the message also named the bot, so the plainest form of the question missed it.
+const ASKS_WHO_MADE_IT =
+  /\bwho\s*(?:made|created|built|build|builds|owns|runs|developed)\s*(?:you|u|rivet|orry|the mole)\b/i;
+function identityNormalisation(text: string): string | null {
+  const t = String(text || "");
+  if (ASKS_WHO_MADE_IT.test(t)) return "who made you?";
+  if (/\b(rivet|orry|the mole)\b/i.test(t) && engagement.isIdentityQuestion(t)) return "who made you?";
+  return null;
 }
 
 async function replyFromCache({
@@ -1085,8 +1098,24 @@ async function respond({
   // "who build rivet?" is "who made you?" with the bot's own repo name in it, and asking the model
   // the literal question got "the metal fastener or the Rivet dev tool?". Normalising the ask is
   // what makes the identity answer fire, rather than teaching the model a name it keeps forgetting.
-  if (/\b(rivet|orry|the mole)\b/i.test(trimmed) && engagement.isIdentityQuestion(trimmed)) {
-    effectiveQuestion = "who made you?";
+  const identityAsk = identityNormalisation(trimmed);
+  if (identityAsk) effectiveQuestion = identityAsk;
+  // Answered from the identity section rather than by the model: asked "who made you" with the
+  // lore section in front of it too, the model invented a mysterious origin for a stated fact.
+  const makerLine = identityAsk ? identity.makerAnswer(prog?.name || "") : null;
+  if (makerLine) {
+    await publishReply({
+      client,
+      channel,
+      threadTs,
+      placeholder: Promise.resolve(null),
+      text: reply.withReplySignature(makerLine, prog),
+      program: prog,
+    });
+    context.addToThread(threadTs, "assistant", makerLine, null, channel);
+    db.recordMetric("fallback", Date.now() - startedAt, "identity", programId);
+    trace.finish({ finalAction: "reply", reason: "identity" });
+    return true;
   }
   if (REFERENTIAL_QUERY.test(trimmed) && threadTs) {
     const messages = context.getThreadMessages(threadTs);
@@ -1641,4 +1670,5 @@ export = {
   clarifyAnswer,
   isGreetingOnly,
   smalltalkLine,
+  identityNormalisation,
 };

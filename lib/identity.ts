@@ -18,9 +18,16 @@ function sourceName() {
 
 function makerLine(programName: string) {
   if (programName === "Loadout") {
-    return `A: ${botName()} was built by Netic. Netic also built Orry for Loadout. Loadout itself is led by Jerry, with Fazin / Wind and Netic as co-organizers.`;
+    return `A: ${botName()} was built by Netic. Netic also built Orry for Loadout. Loadout itself is led by Jerry, with Fazin / Wind, Netic and Kernel as co-organizers.`;
   }
   return `A: This bot is configured to help with ${programName}.`;
+}
+
+// The maker question has one factual answer and the model would not stick to it: with the lore
+// section in front of it too, it invented a mysterious origin. Same fact as makerLine, voiced.
+function makerAnswer(programName: string): string | null {
+  if (programName !== "Loadout") return null;
+  return botName() + " was built by Netic, and they run it for Loadout. Loadout itself is led by Jerry, with Fazin / Wind, Netic and Kernel as co-organizers.";
 }
 
 const REPO_URL = (process.env.ORRY_REPO_URL ?? process.env.RIVET_REPO_URL) || "https://github.com/NeticYTOF/orry";
@@ -193,6 +200,7 @@ function corpusSection(program: IdentityProgram | null = null) {
 
 export = {
   corpusSection,
+  makerAnswer,
   defaultIdentity,
   sourceName,
 

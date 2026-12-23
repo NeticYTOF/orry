@@ -3127,3 +3127,16 @@ test("small talk answers in kind, not with a program pitch", () => {
   assert.equal(respond.isGreetingOnly("thanks"), true);
   assert.equal(respond.isGreetingOnly("you good?"), true);
 });
+
+// "who made you" was answered "Nobody's ever told me who dug me up", while the identity section
+// says plainly that Netic built Orry. The plainest maker question never reached that section.
+test("every maker phrasing is normalised to the identity question", () => {
+  assert.equal(respond.identityNormalisation("who made you"), "who made you?");
+  assert.equal(respond.identityNormalisation("who built you?"), "who made you?");
+  assert.equal(respond.identityNormalisation("who created orry"), "who made you?");
+  assert.equal(respond.identityNormalisation("who build rivet?"), "who made you?");
+  assert.equal(respond.identityNormalisation("who owns you"), "who made you?");
+  assert.equal(respond.identityNormalisation("who made this project"), null);
+  assert.equal(respond.identityNormalisation("who made the loadout site"), null);
+  assert.equal(respond.identityNormalisation("who are you"), null);
+});
