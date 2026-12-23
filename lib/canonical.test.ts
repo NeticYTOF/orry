@@ -10,6 +10,7 @@ const ANSWERS: Array<[string, string]> = [
   ["how much is the raspberry pi 5", "400 Ore"],
   ["how much is the soldering iron", "80 Ore"],
   ["what are the tracks", "LV.20"],
+  ["which track should i pick", "Pick the track that matches the work"],
   ["when does loadout start", "No start date is confirmed"],
   ["can i work with a team", "four collaborators"],
   ["how do i submit a project", "public source"],

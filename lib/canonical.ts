@@ -160,6 +160,15 @@ const ANSWERS: CanonicalAnswer[] = [
     source: "Loadout docs",
   },
   {
+    // "which track should i pick?", "what track does my project go in?"
+    // "which track should i pick" was answered with the four-track definition, which tells you what
+    // the tracks are and nothing about choosing. The site's own examples are the answer to the ask.
+    ask: /\bwhich track\b|\bwhat track\b|\bwhich of the (?:four )?tracks\b|\bhow do i (?:pick|choose) a track\b/i,
+    answer:
+      "Pick the track that matches the work: Tools (a command-line tool that removes a repeated step), Systems (a small database or chat server others can use), Compute (a program that runs a model on a GPU), or Hardware (a custom circuit board or a robot). One track per project, and all of its approved hours level that track.",
+    doc: 'Pick your track: "e.g. A command-line tool that removes a repeated step." / "e.g. A small database or chat server others can use." / "e.g. A program that runs a machine-learning model on a GPU." / "e.g. A custom circuit board or a robot." "One track per project. All of its approved hours level up that track."',
+    source: "Loadout site",
+  },  {
     // "how many tracks are there?", "what are the four tracks?"
     ask: /\bhow many (?:builder )?tracks\b|\bwhat (?:are the )?(?:four )?tracks\b/i,
     answer:
