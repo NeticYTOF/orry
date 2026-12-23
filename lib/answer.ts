@@ -1000,26 +1000,41 @@ async function getGroundedAnswer(
   const tier = selectAnswerTier({ isPing, inHelpChannel });
   const fallbackWithHeadroom = tier.fallback ? { ...tier.fallback, maxTokens: FALLBACK_MAX_TOKENS } : null;
 
-  const { text } = await llm.complete(
-    {
-      baseUrl: tier.baseUrl,
-      apiKey: tier.apiKey,
-      model: tier.model,
-      fallback: fallbackWithHeadroom,
-      onRateLimited: tier.onRateLimited,
-      maxTokens: MAX_TOKENS,
-      temperature: 0,
-      thinking: { type: "disabled" },
-      messages: [
-        {
-          role: "system",
-          content: systemPrompt(corpus, `${additionalContext}${secondLook ? SECOND_LOOK_RULE : ""}`, program, channel),
-        },
-        { role: "user", content: question },
-      ],
-      telemetry: { operation: "answer", programId: resolveProgram(program)?.id || null, channel },
-    },
+  const request = {
+    baseUrl: tier.baseUrl,
+    apiKey: tier.apiKey,
+    model: tier.model,
+    onRateLimited: tier.onRateLimited,
+    maxTokens: MAX_TOKENS,
+    temperature: 0,
+    thinking: { type: "disabled" },
+    messages: [
+      {
+        role: "system",
+        content: systemPrompt(corpus, `${additionalContext}${secondLook ? SECOND_LOOK_RULE : ""}`, program, channel),
+      },
+      { role: "user", content: question },
+    ],
+    telemetry: { operation: "answer", programId: resolveProgram(program)?.id || null, channel },
+  };
+
+  // The same question has to get the same model. A decline, or an empty reply, is a decision, and it
+  // stays with the model that made it; only an unreachable provider is not a decision, and there a
+  // reply from another model beats returning nothing.
+  let text = "";
+  let served = tier.model;
+  try {
+    ({ text } = await llm.complete(request, "answer"));
+  } catch (error: unknown) {
+    if (!fallbackWithHeadroom || !llm.isProviderFailure(error)) throw error;
+    log.warn("answer", `answer_model_unreachable primary=${tier.model} fallback=${fallbackWithHeadroom.model || "?"}`);
+    ({ text } = await llm.complete({ ...request, ...fallbackWithHeadroom }, "answer-fallback"));
+    served = fallbackWithHeadroom.model || served;
+  }
+  // Which model actually answered, so the fallback rate is a number and not a guess.
+  log.info(
     "answer",
+    `answer_model_served model=${served} secondLook=${secondLook} chars=${String(text || "").trim().length}`,
   );
 
   const parsed = parseReply(text, program);
