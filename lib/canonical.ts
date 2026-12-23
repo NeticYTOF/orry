@@ -56,10 +56,13 @@ const ANSWERS: CanonicalAnswer[] = [
     doc: 'Bans: "Its pending Ore stays pending for every teammate. It isn\'t confirmed while the project is banned. There\'s no route to lift a project ban yet. Its approved hours stop counting anywhere: your levels, Track XP, shop discounts and Requisitions, Custom Order eligibility and hours, and the current Era."',
     source: "Loadout site",
   },  {
-    // "can i work with a team?", "can i have collaborators?", "can i work across tracks?"
-    ask: /\b(?:work (?:with|in) (?:a )?team|with a team|teammates?|collaborators?|work across tracks|two tracks)\b/i,
+    // "can i work with a team?", "can i have collaborators?", "can i work across tracks?",
+    // "can i work alone?"
+    // "can i work alone" got the docs-gap line ("I don't have that one") while the docs answer it:
+    // collaborators are something an owner can invite, so solo is the default.
+    ask: /\b(?:work (?:with|in) (?:a )?team|with a team|teammates?|collaborators?|work across tracks|two tracks|work (?:alone|solo)|\bsolo\b|by myself|do i need (?:a )?team(?:mates?)?|without a team|no team)\b/i,
     answer:
-      "Yes. Each project has one track, so work in two tracks goes into two projects. A project owner can invite up to four collaborators, and the team's Ore is split by each person's approved hours.",
+      "You can work alone or with a team: collaborators are optional, a project owner can invite up to four collaborators, and the team's Ore is split by each person's approved hours. Each project has one track, so work in two tracks goes into two projects.",
     doc: 'FAQ: "Can I work across tracks or with a team? Yes. Each project has one track, so work in two tracks goes into two projects. A project owner can invite up to four collaborators, and the team Ore is split by each person approved hours."',
     source: "Loadout docs",
   },
