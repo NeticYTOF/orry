@@ -22,6 +22,9 @@ const ANSWERS: Array<[string, string]> = [
   ["whats loadout", "Hack Club YSWS"],
   ["whats the point of loadout", "Hack Club YSWS"],
   ["how many hours do i need to ship", "no minimum"],
+  ["who can join", "13 to 18"],
+  ["can i join if im 19", "13 to 18"],
+  ["am i eligible", "Hack Club Auth"],
   ["what prizes are there", "eight items"],
   ["what can i spend my ore on", "Physical Loadout"],
 ];
@@ -31,6 +34,7 @@ const NEAR_MISSES = [
   "how do i join two projects together",
   "how do i submit a ticket",
   "how do i submit a bug report",
+  "can i join two projects",
   "what is the digital loadout",
   "when does the era start",
   "how much does a domain cost in usd",
