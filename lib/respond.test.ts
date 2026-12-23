@@ -1465,10 +1465,10 @@ test("isGroundedAnswer judges a cited answer by its citations and channel links,
   );
 });
 
-test("stripChannelMentions removes Slack channel tags and links", () => {
+test("stripChannelMentions keeps a named channel and names an unnamed one", () => {
   const { stripChannelMentions } = respond;
-  assert.equal(stripChannelMentions("ask in <#C0CHAN00002|orry>"), "ask in");
-  assert.equal(stripChannelMentions("check #help-channel for updates"), "check for updates");
+  assert.equal(stripChannelMentions("ask in <#C0CHAN00002|orry>"), "ask in #orry");
+  assert.equal(stripChannelMentions("check #loadout-help for updates"), "check #loadout-help for updates");
   assert.equal(stripChannelMentions("regular text without channels"), "regular text without channels");
 });
 

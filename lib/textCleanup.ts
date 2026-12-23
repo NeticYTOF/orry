@@ -1,8 +1,14 @@
 export function stripChannelMentions(text: string) {
   if (!text) return "";
+  // A channel reference is not deleted any more: the sentence around it was written for a
+  // destination, and deleting it produced "Ask in, share a small example". A labelled link keeps
+  // its name, an unlabelled one becomes the help channel the bot already points people at, and a
+  // plain "#loadout-help" the model writes is left alone because it is the useful part.
+  const KEEP = "\u0000";
   return text
-    .replace(/<#[A-Z0-9]+(?:\|[^>]+)?>/gi, "")
-    .replace(/#[-a-zA-Z0-9_]+/gi, "")
+    .replace(/<#[A-Z0-9]+\|([^>]+)>/gi, (_m, label) => `${KEEP}${label}`)
+    .replace(/<#[A-Z0-9]+>/gi, "the help channel")
+    .replace(/\u0000/g, "#")
     .replace(/\s{2,}/g, " ")
     .trim();
 }

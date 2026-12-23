@@ -8,13 +8,14 @@ test("stripChannelMentions returns an empty string for nothing", () => {
   assert.equal(stripChannelMentions(null), "");
 });
 
-test("stripChannelMentions removes a Slack channel link with and without a label", () => {
-  assert.equal(stripChannelMentions("<#C0ABC|general> take a look"), "take a look");
-  assert.equal(stripChannelMentions("ask <#C0ABC> about it"), "ask about it");
+test("stripChannelMentions keeps a channel as a name instead of deleting the destination", () => {
+  assert.equal(stripChannelMentions("<#C0ABC|general> take a look"), "#general take a look");
+  assert.equal(stripChannelMentions("ask <#C0ABC> about it"), "ask the help channel about it");
+  assert.equal(stripChannelMentions("Head to <#C0ABC> and ask there"), "Head to the help channel and ask there");
 });
 
-test("stripChannelMentions removes a bare #channel but leaves a lone # alone", () => {
-  assert.equal(stripChannelMentions("see #help for that"), "see for that");
+test("stripChannelMentions leaves a written #channel alone", () => {
+  assert.equal(stripChannelMentions("see #loadout-help for that"), "see #loadout-help for that");
   assert.equal(stripChannelMentions("a bare # stays"), "a bare # stays");
 });
 
