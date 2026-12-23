@@ -273,10 +273,12 @@ function isGroundedAnswer(result: AnswerResult | null, program: ProgramLike | nu
   return true;
 }
 
-// The model's "Assuming you mean ..." note for an ambiguous question, shown in italics above the answer.
-function assumptionLine(result: AnswerResult) {
+// The model's "Assuming you mean ..." note for an ambiguous question. It is worth keeping, because it says
+// which reading was answered, but an italic disclaimer in front of a correct answer reads as doubt. The
+// answer leads; the note follows it, in plain words.
+function assumptionNote(result: AnswerResult) {
   const note = result.assumption?.trim();
-  return note ? `_${note}_\n` : "";
+  return note ? `\n${note}` : "";
 }
 
 function buildContextPrompt(threadContext: string | null) {
@@ -340,7 +342,7 @@ async function replyFromCache({
 
   const cacheProgramId = program ? program.id : null;
 
-  const text = reply.withReplySignature(`${assumptionLine(result)}${result.answer}`, program);
+  const text = reply.withReplySignature(`${result.answer}${assumptionNote(result)}`, program);
   try {
     const slackMessages = require("./slackMessages");
     await slackMessages.sendProgramMessage({
@@ -1464,7 +1466,7 @@ async function respond({
       .replace(/\s*\[E\d+\]/g, "")
       .replace(/[ \t]{2,}/g, " ")
       .trim();
-    const text = reply.withReplySignature(`${assumptionLine(result)}${shown}`, prog);
+    const text = reply.withReplySignature(`${shown}${assumptionNote(result)}`, prog);
     await publishReply({
       silencedBefore,
       client,
