@@ -70,6 +70,24 @@ const ANSWERS: CanonicalAnswer[] = [
     source: "Loadout docs",
   },
   {
+    // "what is hackatime?", "do i need to track my time?"
+    // The model invented what Hackatime does ("records time straight from your editor"), that
+    // software projects need it, and that "its connection isn't live yet". The docs say only that
+    // it and Lapse are the planned time tracking tools.
+    ask: /\bhackatime\b|\blapse\b|\btime track(?:ing|er)\b|\btrack (?:my )?time\b/i,
+    answer: "Hackatime (software) and Lapse (hardware) are the planned time tracking tools. A journal is optional.",
+    doc: 'The loop: "Hackatime (software) and Lapse (hardware) are the planned time tracking tools." Eligibility: "A journal is optional. Hackatime and Lapse are the planned tracking tools."',
+    source: "Loadout docs",
+  },
+  {
+    // "what happens if i fake my hours?", "can i get banned?"
+    // The model added "pending Ore is held", which the docs do not say.
+    ask: /\bfake (?:my |the )?hours\b|\bfake hours\b|\bpad(?:ded)? hours\b|\bfraud\b|\bget banned\b|\bbanned\b|\bban me\b/i,
+    answer:
+      "Fake or padded hours, copied work presented as your own, and invented evidence are fraud and can lead to a ban. A ban freezes your Ore; it does not take it away.",
+    doc: 'Economy: "Fake or padded hours, copied work presented as your own, and invented evidence are fraud and can lead to a ban. A ban freezes your Ore; it does not take it away."',
+    source: "Loadout docs",
+  },  {
     // "who can join?", "can i join if im 19?", "am i eligible?"
     // The model answered this one with "LOADOUT doesn't ask for your birthday", which is not in the
     // docs. Eligibility is a question people decide by, so it gets the docs' own line.
