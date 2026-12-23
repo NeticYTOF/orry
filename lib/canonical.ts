@@ -70,6 +70,15 @@ const ANSWERS: CanonicalAnswer[] = [
     source: "Loadout docs",
   },
   {
+    // "who can join?", "can i join if im 19?", "am i eligible?"
+    // The model answered this one with "LOADOUT doesn't ask for your birthday", which is not in the
+    // docs. Eligibility is a question people decide by, so it gets the docs' own line.
+    ask: /\bwho can join\b|\bcan i (?:join|take part|participate)\b(?![\s\S]*\bprojects?\b)|\bam i eligible\b|\bwhat age\b|\bhow old (?:do|must|should)\b|\beligibility\b/i,
+    answer:
+      "High-school students aged 13 to 18, including people who have not shipped a project before. Eligibility is decided from your Hack Club Auth verification status.",
+    doc: 'FAQ: "Who can join? High-school students aged 13 to 18, including people who have not shipped a project before. Eligibility is decided from your Hack Club Auth verification status."',
+    source: "Loadout docs",
+  },  {
     // "how do i join?", "how do i sign up?", "where do i rsvp?"
     ask: /\bhow (?:do|can) i (?:join|sign up|register)\b(?![\s\S]*\bprojects?\b)|\brsvp\b|\bsign ?up\b/i,
     answer: "RSVP at rsvp.soon.it/loadout and follow along in the Loadout Slack. RSVP is interest, not acceptance or enrollment.",
