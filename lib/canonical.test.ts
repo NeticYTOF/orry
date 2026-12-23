@@ -29,6 +29,8 @@ const ANSWERS: Array<[string, string]> = [
   ["who can join", "13 to 18"],
   ["can i join if im 19", "13 to 18"],
   ["am i eligible", "Hack Club Auth"],
+  ["do i need to be in high school", "13 to 18"],
+  ["what are the shop items", "eight items"],
   ["what is hackatime", "planned time tracking tools"],
   ["what happens if i fake my hours", "does not take it away"],
   ["what prizes are there", "eight items"],

@@ -109,7 +109,7 @@ const ANSWERS: CanonicalAnswer[] = [
     // "who can join?", "can i join if im 19?", "am i eligible?"
     // The model answered this one with "LOADOUT doesn't ask for your birthday", which is not in the
     // docs. Eligibility is a question people decide by, so it gets the docs' own line.
-    ask: /\bwho can join\b|\bcan i (?:join|take part|participate)\b(?![\s\S]*\bprojects?\b)|\bam i eligible\b|\bwhat age\b|\bhow old (?:do|must|should)\b|\beligibility\b/i,
+    ask: /\bwho can join\b|\bcan i (?:join|take part|participate)\b(?![\s\S]*\bprojects?\b)|\bam i eligible\b|\bwhat age\b|\bhow old (?:do|must|should)\b|\beligibility\b|\bneed to be (?:in )?(?:high ?school|a student)\b|\bdo i have to be (?:in )?(?:high ?school|a student)\b/i,
     answer:
       "High-school students aged 13 to 18, including people who have not shipped a project before. Eligibility is decided from your Hack Club Auth verification status.",
     doc: 'FAQ: "Who can join? High-school students aged 13 to 18, including people who have not shipped a project before. Eligibility is decided from your Hack Club Auth verification status."',
@@ -172,7 +172,7 @@ const ANSWERS: CanonicalAnswer[] = [
     source: "Loadout docs",
   },  {
     // "what prizes are there?", "how much is the raspberry pi 5?", "what can i buy?"
-    ask: /\b(?:what prizes|prize list|what can i buy|how much (?:is|are|does) (?:the )?(?:raspberry pi|pi 5|soldering iron|esp32|a domain|bambu lab)|what does .{0,24} cost)\b/i,
+    ask: /\b(?:what prizes|prize list|what can i buy|what(?:'s|s| are) (?:in )?the shop|shop items?|shop list|what items|what can i get|how much (?:is|are|does) (?:the )?(?:raspberry pi|pi 5|soldering iron|esp32|a domain|bambu lab)|what does .{0,24} cost)\b/i,
     answer: "The working list has eight items: ESP32 starter kit 30 Ore, soldering iron kit 80 Ore, Raspberry Pi 5 400 Ore, Samsung T7 SSD 630 Ore, a project domain 25 Ore, Bambu Lab A1 Mini 505 Ore, an enclosed 3D printer 710 Ore, and a Framework 16 laptop 4,230 Ore. Prices are provisional examples before discounts, and nothing can be ordered yet.",
     doc: 'Prizes: "ESP32 starter kit | 30 Ore", "Soldering iron kit | 80 Ore", "Raspberry Pi 5, 8GB | 400 Ore", "Samsung T7 SSD, 1TB | 630 Ore", "A domain for your project | 25 Ore", "Bambu Lab A1 Mini 3D printer | 505 Ore", "Enclosed 3D printer | 710 Ore", "Framework 16 laptop, prebuilt | 4,230 Ore".',
     source: "Loadout docs",
