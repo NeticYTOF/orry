@@ -2852,7 +2852,7 @@ test("a pinned CLARIFY rule asks in a main channel, and is skipped when the mess
   }
 });
 
-test("a grounded answer with an ASSUMPTION shows it in italics above the answer", async () => {
+test("a grounded answer with an ASSUMPTION leads with the answer and keeps the note after it", async () => {
   const client = fakeClient();
   const originalIntent = intent.classifyIntent;
   const restoreAnswers = stubAnswers(async () => ({
@@ -2873,7 +2873,8 @@ test("a grounded answer with an ASSUMPTION shows it in italics above the answer"
       mode: respond.ALWAYS,
     });
     const all = client.calls.posts.concat(client.calls.updates).join(" ");
-    assert.match(all, /_Assuming you mean the Acme program\._\s*Use flexbox to center it\./);
+    assert.match(all, /Use flexbox to center it\.\s*Assuming you mean the Acme program\./);
+    assert.doesNotMatch(all, /_Assuming you mean/, "the note is not an italic disclaimer in front of the answer");
   } finally {
     restoreAnswers();
     restoreCache();
