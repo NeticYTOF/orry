@@ -38,6 +38,24 @@ const ANSWERS: CanonicalAnswer[] = [
     source: "Loadout docs",
   },
   {
+    // "what happens if my teammate gets banned?", "is my project banned?"
+    // "what happens if my teammate gets banned" was answered with the team-and-tracks definition,
+    // because the word "teammate" matched that entry and nothing looked at "banned". The bans page
+    // has a section for each of these.
+    ask: /\b(?:teammates?|team ?mates?|team members?|collaborators?)\b[\s\S]*\bbann?(?:ed|ing)?\b|\bbann?(?:ed|ing)?\b[\s\S]*\b(?:teammates?|team ?mates?|collaborators?)\b/i,
+    answer:
+      "A banned teammate's share is frozen with them. Approving a team ship would confirm their share, so the whole approval waits until their ban is lifted, and the other teammates' pending Ore stays pending meanwhile.",
+    doc: 'Bans: "A banned teammate is frozen with them. Approving a team ship would confirm their share, so the whole approval waits until their ban is lifted. The other teammates\' pending Ore stays pending meanwhile."',
+    source: "Loadout site",
+  },
+  {
+    // "what happens if my project gets banned?"
+    ask: /\bproject (?:gets |is |was )?banned\b|\bbanned project\b/i,
+    answer:
+      "A banned project's pending Ore stays pending for every teammate and isn't confirmed while the ban holds, its approved hours stop counting toward levels, Track XP, shop discounts and Requisitions, and there's no route to lift a project ban yet.",
+    doc: 'Bans: "Its pending Ore stays pending for every teammate. It isn\'t confirmed while the project is banned. There\'s no route to lift a project ban yet. Its approved hours stop counting anywhere: your levels, Track XP, shop discounts and Requisitions, Custom Order eligibility and hours, and the current Era."',
+    source: "Loadout site",
+  },  {
     // "can i work with a team?", "can i have collaborators?", "can i work across tracks?"
     ask: /\b(?:work (?:with|in) (?:a )?team|with a team|teammates?|collaborators?|work across tracks|two tracks)\b/i,
     answer:
