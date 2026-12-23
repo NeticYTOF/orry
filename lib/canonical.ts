@@ -67,7 +67,7 @@ const ANSWERS: CanonicalAnswer[] = [
     // "how much is shipping to india?", "do you deliver to my country?"
     // 05-eligibility.md is explicit: delivery countries are not confirmed, do not state them as
     // fact. The old answer invented "you can choose a delivery region" and a tax position.
-    ask: /\b(?:shipping|ship (?:it )?to|delivery|deliver(?:ed)? to|postage|customs)\b/i,
+    ask: /\b(?:shipping|ship (?:it )?to|delivery|deliver(?:ed)? to|postage|customs)\b(?![\s\S]*\b(?:checklist|my project|a project|the project)\b)/i,
     answer: "Prize delivery countries are not confirmed yet. When they are, the team will share them, so RSVP for updates.",
     doc: 'Eligibility, Unconfirmed: "Prize delivery countries, participation numbers, sponsors, dates, funding, live shop stock, and final prices are not confirmed. Do not state any of these as fact. If a builder asks, say it is not confirmed yet and point them at the RSVP rather than inventing a number."',
     source: "Loadout docs",

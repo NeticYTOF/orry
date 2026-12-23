@@ -41,6 +41,7 @@ const NEAR_MISSES = [
   "how do i submit a ticket",
   "how do i submit a bug report",
   "can i join two projects",
+  "what is the shipping checklist",
   "what is the digital loadout",
   "when does the era start",
   "how much does a domain cost in usd",
