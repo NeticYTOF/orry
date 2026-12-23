@@ -268,12 +268,6 @@ function systemPrompt(
     "- CLARITY: if you cannot answer, say it in one short line and name where to ask. Do not hedge about where the answer came from, and do not offer a link instead of an answer.",
     "- CLARITY: at most one short flavour clause, after the fact, never between the reader and the fact, and never repeating the fact.",
     "- CLARITY: a 14 year old should understand it after one read.",
-    // Six answers in one night invented an operational detail the docs never wrote: a tax and
-    // delivery position for shipping, "your hours stay on file" after a rejection, "LOADOUT doesn't
-    // ask for your birthday", a Hackatime that reads your editor and whose connection isn't live,
-    // and pending Ore being held during a ban. Each one was plausible and each was a detail a person
-    // would rely on. This is the floor, not the fix: the curated answers and their test are what hold.
-    "- NAMED BUT NOT DESCRIBED: when the docs only name a thing - a tool, a prize, a rule - name it and stop. Do not add how it works, what it asks you for, whether it is live yet, a price, a tax or delivery position, a date, or what happens to your Ore, hours or work in a case the docs do not describe.",
   ];
 
   if (requireGrounded) {
