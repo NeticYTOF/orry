@@ -3109,3 +3109,21 @@ test("greetings are recognised and are not program questions", () => {
   assert.equal(respond.isGreetingOnly("hey can i use ai in my project?"), false);
   assert.equal(respond.isGreetingOnly("what gets me ore?"), false);
 });
+
+// Small talk is not one bucket: "thanks" was answered "ask me anything about the program", which
+// reads like a bot that ignores being thanked, and "you good?" got the same pitch.
+test("small talk answers in kind, not with a program pitch", () => {
+  const thanks = respond.smalltalkLine("thanks");
+  assert.doesNotMatch(thanks, /program/i);
+  assert.equal(thanks, respond.smalltalkLine("thanks"));
+  assert.doesNotMatch(respond.smalltalkLine("ty"), /program/i);
+  assert.doesNotMatch(respond.smalltalkLine("cheers!"), /program/i);
+  const checkin = respond.smalltalkLine("you good?");
+  assert.doesNotMatch(checkin, /program/i);
+  assert.doesNotMatch(respond.smalltalkLine("whats up"), /program/i);
+  // A greeting still gets a greeting line, not one of the two new buckets.
+  assert.notEqual(respond.smalltalkLine("hey"), respond.smalltalkLine("thanks"));
+  assert.notEqual(respond.smalltalkLine("hey"), respond.smalltalkLine("you good?"));
+  assert.equal(respond.isGreetingOnly("thanks"), true);
+  assert.equal(respond.isGreetingOnly("you good?"), true);
+});

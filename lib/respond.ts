@@ -591,11 +591,34 @@ function pickVariant(seed: string, count: number) {
 // program question and "helo?" is not.
 const GREETING_ONLY =
   /^(?:hi|hey|hello|helo|hallo|yo|sup|hiya|heya|moin|gm|gn|good (?:morning|afternoon|evening)|thanks|thank you|ty|cheers|you good|u good|how are you|how's it going|whats up|what's up|wassup)[\s!.?,]*$/i;
+// Small talk is three shapes, and only a greeting wants a program pitch. "thanks" was answered
+// "ask me anything about the program", which reads like a bot that ignores being thanked.
+const THANKS_ONLY = /^(?:thanks|thank you|thank u|ty|tysm|cheers)[\s!.?,]*$/i;
+const CHECKIN_ONLY =
+  /^(?:you good|u good|you ok|you okay|how are you|how's it going|how are things|whats up|what's up|wassup)[\s!.?,]*$/i;
 const GREETING_LINES = [
   () => "Moin. The mole is down the shaft - ask me about the program and I'll dig.",
   () => "Glück auf. Ask me anything about the program and I'll dig it out.",
   () => "Hallo. I'm in the tunnel if you need something - ask away.",
 ];
+const THANKS_LINES = [
+  () => "Anytime, friend. Glück auf.",
+  () => "No bother. Shout if you need more.",
+  () => "Any time. I'll be down the shaft.",
+];
+const CHECKIN_LINES = [
+  () => "Still digging. What do you need?",
+  () => "Tunnels are holding. Ask away.",
+  () => "All good down here. What do you need?",
+];
+
+// The line that fits what was said, so a thank-you is not answered with a pitch.
+function smalltalkLine(question: string): string {
+  const text = String(question || "").trim();
+  if (THANKS_ONLY.test(text)) return THANKS_LINES[pickVariant(text, THANKS_LINES.length)]();
+  if (CHECKIN_ONLY.test(text)) return CHECKIN_LINES[pickVariant(text, CHECKIN_LINES.length)]();
+  return GREETING_LINES[pickVariant(text, GREETING_LINES.length)]();
+}
 
 const CHAT_FLOOR_LINES = [
   "haha, i'm here. ask me anything about loadout and i'll dig it out.",
@@ -639,7 +662,7 @@ function uncertaintyText(
   const opener = modelLine
     ? modelLine
     : isGreetingOnly(question)
-      ? GREETING_LINES[pickVariant(question, GREETING_LINES.length)]()
+      ? smalltalkLine(question)
       : personalLore
         ? "I don't know that part of my story, and I won't invent it."
         : general
@@ -967,7 +990,7 @@ async function respond({
   // for, so it gets one short human line. A paused or switched-off channel still stays silent. An
   // unclaimed channel does not: a direct mention is consent to reply there.
   if (isAddressed && isGreetingOnly(trimmed) && (early.proceed || early.reason === "unclaimed_channel")) {
-    const line = GREETING_LINES[pickVariant(trimmed, GREETING_LINES.length)]();
+    const line = smalltalkLine(trimmed);
     await publishReply({
       client,
       channel,
@@ -1534,7 +1557,7 @@ async function respond({
     // A greeting reaches this branch (addressed_smalltalk -> addressed_general -> uncertain) and
     // used to fall into the silent case, so a ping got nothing. One short human line, here.
     if (isGreetingOnly(trimmed)) {
-      const line = GREETING_LINES[pickVariant(trimmed, GREETING_LINES.length)]();
+      const line = smalltalkLine(trimmed);
       await publishReply({
         silencedBefore,
         client,
@@ -1617,4 +1640,5 @@ export = {
   stripChannelMentions,
   clarifyAnswer,
   isGreetingOnly,
+  smalltalkLine,
 };
