@@ -25,7 +25,7 @@ const ANSWERS: CanonicalAnswer[] = [
     // "how many hours do i need to ship?"
     // The docs set no minimum for a first ship; the only hour rule is the five new hours for a
     // later version. The model answered a first-ship question with the repeat-ship rule.
-    ask: /\bhow many hours\b|\bminimum hours\b|\bhours (?:do i|to) (?:need|ship)\b/i,
+    ask: /\bhow many hours\b(?![\s\S]*\b(?:lv\.?|level)\s*\d)|\bminimum hours\b|\bhours (?:do i|to) (?:need|ship)\b/i,
     answer:
       "A first ship has no minimum, and neither does a resubmit after changes. An update of an approved project needs new work and at least five new approved hours, and hours already paid do not earn again.",
     doc: 'Shipping checklist: "That five-hour minimum applies only to an update of an approved project. A first ship has no minimum, and neither does a resubmit after changes." Economy: "Hours already paid do not earn again."',
@@ -160,6 +160,15 @@ const ANSWERS: CanonicalAnswer[] = [
     source: "Loadout docs",
   },
   {
+    // "what discount do i get at level 15?", "how many hours for LV.18?"
+    // The live docs page carries the milestone table; the answer path only knew the LV.15 and LV.20
+    // endpoints and said the steps in between were unset, which understates what is published.
+    ask: /\b(?:lv\.?|level)\s*\d{1,2}\b.*\b(?:discount|off|hours|percent)\b|\b(?:discount|hours)\b.*\b(?:lv\.?|level)\s*\d{1,2}\b|\bwhat discount do i get\b|\blevel milestones?\b|\bmax(?:imum)? discount\b|\bmost you can get off\b/i,
+    answer:
+      "The published milestones are LV.5 at 23 approved hours (1.9% off), LV.8 at 58 (4.8%), LV.11 at 104 (8.7%), LV.15 at 178 (15%), LV.18 at 236 (17.9%) and LV.20 at 275 (20%). The site calls these numbers a draft, and the cap is 20% off from your level plus 10% from one Requisition.",
+    doc: 'Levels: "LV. 5 23 h 1.9% off / LV. 8 58 h 4.8% off / LV. 11 104 h 8.7% off / LV. 15 178 h 15% off / LV. 18 236 h 17.9% off / LV. 20 275 h 20% off" and "These numbers are a draft." "Up to 30% off - 20% from your level - +10% from one ticket."',
+    source: "Loadout site",
+  },  {
     // "which track should i pick?", "what track does my project go in?"
     // "which track should i pick" was answered with the four-track definition, which tells you what
     // the tracks are and nothing about choosing. The site's own examples are the answer to the ask.

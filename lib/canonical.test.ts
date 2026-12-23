@@ -11,6 +11,7 @@ const ANSWERS: Array<[string, string]> = [
   ["how much is the soldering iron", "80 Ore"],
   ["what are the tracks", "LV.20"],
   ["which track should i pick", "Pick the track that matches the work"],
+  ["what discount do i get at level 15", "LV.15 at 178"],
   ["when does loadout start", "No start date is confirmed"],
   ["can i work with a team", "four collaborators"],
   ["how do i submit a project", "public source"],
