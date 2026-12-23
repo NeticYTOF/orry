@@ -79,6 +79,8 @@ type FinalAction = "reply" | "reply_chat" | "uncertain" | "brief" | "silence_amb
 interface FinalActionOptions {
   // Whether the message asks about the program at all: a refusal only makes sense if it does.
   topical?: boolean;
+  // The message itself, for the questions whose wording decides the action (the win class).
+  question?: string;
   role: ChannelRole;
   settings?: EngagementSettings | null;
   addressed?: boolean;
@@ -117,6 +119,15 @@ function questionShaped(text: string) {
 // Loadout channel does not give them one.
 const PROGRAM_SUBJECT =
   /\b(?:loadout|orry|ysws|hack\s*club|ores?|bolts?|points?|requisitions?|custom\s+orders?|xp|toolbelts?|tracks?|levels?|lv\.?\s?\d+|prizes?|gear|shop|catalog|discounts?|ship(?:ping|ped|s)?|submissions?|submit(?:ting)?|projects?|hours?|reviews?|reviewers?|drafts?|deadlines?|eligib\w*|applications?|themes?|research\s+mode|bount(?:y|ies)|orgs?|organi[sz]ers?|jerry|fazin|netic|kernel|hardware|compute|systems)\b/i;
+// The win question has no answer anywhere in the docs, and every wording of it was answered with
+// something: the chat line, an improvised Ore explanation, or "Assuming you mean...". Aarav, 23 Dec:
+// nothing goes out for it. This is the class, not one phrasing.
+const ASKS_HOW_TO_WIN =
+  /\bhow (?:do|can|could|would|does) (?:i|you|we|one|someone|u) win\b|\bhow to win\b|\bwhat(?:'s|s| is) the (?:win condition|way to win|point of winning)\b|\bhow (?:do|can) (?:i|you) come first\b/i;
+function asksHowToWin(text: string) {
+  return ASKS_HOW_TO_WIN.test(String(text || ""));
+}
+
 function programSubject(text: string) {
   return PROGRAM_SUBJECT.test(String(text || ""));
 }
@@ -275,7 +286,11 @@ function finalAction({
   unclear = false,
   requireGrounded = false,
   topical = true,
+  question = "",
 }: FinalActionOptions): FinalAction {
+  // Aarav, 23 Dec: the win question is not answered in any wording. "how do i win", "how do i win
+  // loadout" and "how can you win" all went out in some form; the class goes silent, not the phrasing.
+  if (asksHowToWin(question)) return "silence";
   if (grounded) return "reply";
   // An addressed chat message always gets a line, whether or not the model produced one: "lol"
   // aimed at the bot is an invitation, and a model that returns nothing is not a reason to stay
@@ -299,7 +314,10 @@ function finalAction({
   // about loadout and i will dig") told someone who had just asked about loadout to ask about
   // loadout. A question that names nothing the program owns gets nothing; the policy says so, so
   // respond() only has one silence path to keep right.
-  return role === "dm" || topical ? "uncertain" : "silence";
+  // A Loadout question the docs do not cover is not a non-Loadout question: it gets the short honest
+  // line rather than nothing, because a bot that goes quiet on a real question before someone starts
+  // reads broken. Only the win class above is silent.
+  return "uncertain";
 }
 
-export = { planEngagement, finalAction, programSubject, inScope };
+export = { planEngagement, finalAction, programSubject, inScope, asksHowToWin };

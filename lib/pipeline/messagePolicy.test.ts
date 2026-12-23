@@ -201,8 +201,8 @@ test("an addressed question that names nothing the program owns is silence, not 
   };
   assert.equal(
     finalAction({ ...base, topical: false } as never),
-    "silence",
-    "nothing to answer and nothing the program owns: say nothing",
+    "uncertain",
+    "a Loadout question the docs do not cover gets the honest line, not silence",
   );
   assert.equal(
     finalAction({ ...base, topical: true } as never),
@@ -228,12 +228,28 @@ test("an improvised answer to a question that names nothing the program owns is 
   };
   assert.equal(
     finalAction({ ...base, hasAnswer: true, topical: false } as never),
-    "silence",
-    "the model answered something, but the question was not the program's to answer",
+    "uncertain",
+    "an improvised answer to a question the program does not own is replaced by the honest line",
   );
   assert.equal(
     finalAction({ ...base, hasAnswer: true, topical: true } as never),
     "reply_chat",
     "a topical question the docs do not cover keeps its answer",
   );
+});
+
+// Aarav, 23 Dec via main: the win question is silent in every wording, and a Loadout question the
+// docs do not cover still gets a line. Both halves are pinned here.
+test("every wording of the win question is silence", () => {
+  const base = { role: "main", settings, addressed: true, kind: "program", grounded: false, hasAnswer: false, unclear: false, requireGrounded: false, topical: true };
+  for (const q of ["how do i win", "how do i win loadout", "how do i win at this", "how can you win", "how to win", "whats the win condition"]) {
+    assert.equal(finalAction({ ...base, question: q } as never), "silence", q);
+  }
+});
+
+test("a Loadout question the docs do not cover is a refusal, not silence", () => {
+  const base = { role: "main", settings, addressed: true, kind: "program", grounded: false, hasAnswer: false, unclear: false, requireGrounded: false, topical: false };
+  for (const q of ["can i use my own laptop", "do i get paid in cash"]) {
+    assert.equal(finalAction({ ...base, question: q } as never), "uncertain", q);
+  }
 });

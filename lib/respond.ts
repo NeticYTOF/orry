@@ -1423,6 +1423,7 @@ async function respond({
       (isAddressed ? messagePolicy.inScope(trimmed, programId) : messagePolicy.programSubject(trimmed)) ||
       messagePolicy.programSubject(String(threadContext || "")),
     unclear: cannotTell,
+    question: trimmed,
     requireGrounded: Boolean(requireGrounded),
   });
 
