@@ -404,7 +404,13 @@ function canonicalFaqQuestion(question: string, prog: ProgramLike | string | nul
     if (/\bhow many\b|\bnumber of\b/i.test(normalized) && /\btracks?\b/i.test(normalized)) {
       return "How many tracks are there?";
     }
-    if (/\b(?:four|which|what|list|name)\b/i.test(normalized) && /\btracks?\b/i.test(normalized)) {
+    // "which track should i pick?" is a choosing question, not a naming one: rewriting it to "What
+    // are the tracks?" answered it with the four-track definition and said nothing about choosing.
+    if (
+      /\b(?:four|which|what|list|name)\b/i.test(normalized) &&
+      /\btracks?\b/i.test(normalized) &&
+      !/\b(?:pick|choose|should i|go(?:es)? in|belongs?|fits?)\b/i.test(normalized)
+    ) {
       return "What are the tracks?";
     }
     if (
