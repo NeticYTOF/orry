@@ -1184,6 +1184,13 @@ function retrievalQuery(question: string, contextPrompt = "", prog: ProgramLike 
   return q;
 }
 
+// A reply with no answer is a miss whether the model returned nothing or returned an UNCLEAR
+// decline: the passages were there and it said nothing usable. Treating only a null result as a
+// miss is why the same question was answered on one run and declined on the next.
+function missedTheCorpus(result: any) {
+  return !result || !String(result.answer || "").trim();
+}
+
 async function lookupAnswer(
   question: string,
   contextPrompt = "",
@@ -1261,10 +1268,33 @@ async function lookupAnswer(
   // and passages come back grounded on one call and SOURCE: NONE on the next.
   // Retry once, through the same grounding checks, before giving up on a question
   // the corpus can answer.
-  if (!result && passages.length) {
+  if (missedTheCorpus(result) && passages.length) {
+    // A simpler query for the second attempt: the first pass may have searched a rewrite that
+    // landed on another page. Search the plain question too, so the retry sees both.
+    let retryPassages = passages;
+    let retryCorpus = corpus;
+    if (query !== question) {
+      try {
+        const plain = knowledge.getEvidenceContext(question, programId, {
+          semanticFallback: true,
+          matchQuestion: question,
+        });
+        const seen = new Set(passages.map((passage: any) => passage.id));
+        const extra = (plain.passages || []).filter((passage: any) => !seen.has(passage.id));
+        if (extra.length) {
+          retryPassages = [...passages, ...extra];
+          retryCorpus = evidencePrompt(retryPassages);
+        }
+      } catch (error: unknown) {
+        log.debug("answer", `plain retry retrieval failed: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
     let retry: AnswerResult | null = null;
     try {
-      retry = await answer.getGroundedAnswer(question, corpus, contextPrompt, prog, channel, { isPing });
+      retry = await answer.getGroundedAnswer(question, retryCorpus, contextPrompt, prog, channel, {
+        isPing,
+        secondLook: true,
+      });
     } catch (error: unknown) {
       log.info(
         "answer",
@@ -1272,10 +1302,12 @@ async function lookupAnswer(
       );
     }
     if (retry) {
-      if (!retry.direct) retry = await applyPassageCitations(retry, passages, prog, question);
-      retry = applyGroundingBoundary(retry, prog, question, corpus);
+      if (!retry.direct) retry = await applyPassageCitations(retry, retryPassages, prog, question);
+      retry = applyGroundingBoundary(retry, prog, question, retryCorpus);
     }
-    result = retry;
+    // The retry wins only when it answered: a second decline must not throw away the first one's
+    // uncertainty line.
+    if (retry && String(retry.answer || "").trim()) result = retry;
   }
 
   // A hedged reply ("I couldn't confirm this part") is the same failure as no

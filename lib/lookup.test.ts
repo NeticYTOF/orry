@@ -1073,3 +1073,55 @@ test("a curated Loadout answer is not served to another program", () => {
     "another program does not get Loadout's RSVP link",
   );
 });
+
+test("a decline with the passages in hand gets one more look before the honest line", async () => {
+  const knowledge = require("./knowledge");
+  const answer = require("./answer");
+  const original = {
+    ctx: knowledge.getEvidenceContext,
+    grounded: answer.getGroundedAnswer,
+    verify: answer.verifyGrounding,
+  };
+  const prog = { id: "retry-prog", name: "Retry", milestones: [], sharedSources: false };
+  const passage = {
+    id: "retry-1",
+    programId: "retry-prog",
+    kind: "source",
+    source: "Shop rules",
+    heading: "Prizes",
+    text: "A Samsung T7 SSD, 1TB sits in the prize catalog at 630 Ore.",
+  };
+  let calls = 0;
+  knowledge.getEvidenceContext = () => ({
+    context: "### Shop rules [retry-1]\nA Samsung T7 SSD, 1TB sits in the prize catalog at 630 Ore.",
+    passages: [passage],
+    weakMatch: false,
+  });
+  answer.verifyGrounding = async (claims: Array<{ claim: string; evidenceIds: string[] }>) => ({
+    ok: true,
+    verdict: "supported",
+    coverage: true,
+    errors: [],
+    claims: claims.map((claim) => ({ ...claim, supported: true })),
+  });
+  answer.getGroundedAnswer = async () => {
+    calls += 1;
+    // The first look declines a question the passages answer, which is the flake that gave the same
+    // question an answer on one run and "I don't have that one" on the next.
+    if (calls === 1) return { source: null, answer: "", unclear: true };
+    return {
+      source: "Shop rules",
+      answer: "No, an SSD is not required: the only one in the docs is a prize at 630 Ore [E1].",
+      direct: true,
+    };
+  };
+  try {
+    const result = await lookup.lookupAnswer("is an ssd required", "", prog as any, null, { skipCache: true });
+    assert.equal(calls, 2, "a decline with passages gets exactly one retry");
+    assert.match(String(result && result.answer), /630 Ore/);
+  } finally {
+    knowledge.getEvidenceContext = original.ctx;
+    answer.getGroundedAnswer = original.grounded;
+    answer.verifyGrounding = original.verify;
+  }
+});

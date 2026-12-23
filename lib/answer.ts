@@ -50,9 +50,18 @@ interface AnswerOptions {
   program?: ProgramRef;
   channel?: string | null;
   answerMode?: "program" | "general";
+  // The caller is asking a second time because the first look declined a question the retrieved
+  // passages do name. Without this the model reads "no passage states the exact fact" as "not
+  // covered" and declines again, which is how one question got an answer on one run and the
+  // honest line on the next.
+  secondLook?: boolean;
 }
 
 const NONE_MARKER = "NONE";
+// Appended to the context on a second look only: the passages do name the subject, so declining
+// again is the wrong reply. It still forbids inventing the fact the docs do not state.
+const SECOND_LOOK_RULE =
+  "\n\nSecond look at this question. The documentation above does name the subject, so a decline is wrong. Answer from those passages in your own words. If they do not state the exact fact that was asked for, say what the docs do say and that they do not state it. Decline only if no passage names the subject at all.";
 const UNCLEAR_MARKER = "UNCLEAR";
 // True when a reply is only the UNCLEAR marker, ignoring case, spacing and markdown emphasis.
 function isUnclearAnswer(answer: unknown) {
@@ -984,7 +993,7 @@ async function getGroundedAnswer(
   additionalContext = "",
   program: ProgramRef = null,
   channel: string | null = null,
-  { isPing = false, inHelpChannel = false }: AnswerOptions = {},
+  { isPing = false, inHelpChannel = false, secondLook = false }: AnswerOptions = {},
 ) {
   if (!corpus || !corpus.trim()) return null;
 
@@ -1002,7 +1011,10 @@ async function getGroundedAnswer(
       temperature: 0,
       thinking: { type: "disabled" },
       messages: [
-        { role: "system", content: systemPrompt(corpus, additionalContext, program, channel) },
+        {
+          role: "system",
+          content: systemPrompt(corpus, `${additionalContext}${secondLook ? SECOND_LOOK_RULE : ""}`, program, channel),
+        },
         { role: "user", content: question },
       ],
       telemetry: { operation: "answer", programId: resolveProgram(program)?.id || null, channel },
