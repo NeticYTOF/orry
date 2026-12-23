@@ -512,8 +512,7 @@ function shouldOrryRespond({
 
   if (inv.invocation) return { decision: REPLY, reason: "addressed" };
   if (!isTopLevel && t.orrySpoke) return { decision: REPLY, reason: "thread_followup" };
-  if (isTopLevel) return { decision: REPLY, reason: "ambient_candidate" };
-  return { decision: SILENT, reason: "main_thread_not_joined" };
+  return { decision: REPLY, reason: "ambient_candidate" };
 }
 
 export = {

@@ -377,12 +377,22 @@ async function untaggedThreadTurn({ event, client }: HandlerArgs): Promise<strin
     botUserId: String(config.slack.botUserId),
     parentUserId: event.parent_user_id || null,
   });
-  if (crowd.othersPresent) return "humans_talking";
+  // With other people in the thread the message is judged like any channel message, unless it is a
+  // question put to one of them ("did you try reseating it?"), which is theirs to answer.
+  if (crowd.othersPresent) return askedOfAPerson(event.text) ? "humans_talking" : "ambient";
   // A reply is addressed to Orry only when it replies to Orry's own message, which is the thread's
-  // parent message. Orry merely being in a thread does not make a human's message to another human
-  // an address to it: that message stays silent (owner's rule, 12:25 IST).
+  // parent message. Orry merely being in a thread does not make a message an address to it.
   const parentIsBot = Boolean(event.parent_user_id) && event.parent_user_id === String(config.slack.botUserId);
   return parentIsBot ? "addressed" : "ambient";
+}
+
+// "did you...", "can you...", "what error do you get": aimed at the other person in the
+// conversation. "how do i..." and "how do you earn ore" are questions anyone can answer.
+function askedOfAPerson(text: string): boolean {
+  return (
+    /\b(?:did|have|are|were|can|could|would|will)\s+(?:you|u)\b/i.test(text) ||
+    /\b(?:what|which|where|when)\b[^?.!]{0,40}\b(?:you|your|u|ur)\b/i.test(text)
+  );
 }
 
 function stayOutOfHumanThread({
@@ -396,7 +406,7 @@ function stayOutOfHumanThread({
   question: string;
   prog: Program;
 }): void {
-  log.debug("intent", "skipping thread reply — other people are talking and nobody called orry");
+  log.debug("intent", "skipping thread reply — a question put to someone else");
   context.addToThread(threadTs, "user", question, event.user, event.channel);
   db.recordMetric("silent", null, "thread_humans_talking", prog.id);
 }
@@ -521,20 +531,15 @@ function threadRequiresMention(prog: Program | null): boolean {
   );
 }
 
-function shouldConsiderThreadReply(
-  event: HandlerEvent,
-  prog: Program | null = null,
-  workspaceId: string | null = null,
-): boolean {
+// Every thread message is classified, whether or not the bot has spoken there. Only a muted
+// thread or a program that requires a mention keeps one from reaching the classifier.
+function shouldConsiderThreadReply(event: HandlerEvent, prog: Program | null = null): boolean {
   if (!event.thread_ts || event.thread_ts === event.ts) return true;
   if (db.isThreadMuted(event.thread_ts)) {
     return mentionsOrryDirectly(event.text);
   }
   if (mentionsOrryByName(event.text) || mentionsOrryDirectly(event.text)) return true;
-  if (threadRequiresMention(prog)) return false;
-  const ticket = db.getTicketByThreadTs(event.thread_ts, workspaceId);
-  if (ticket && !["resolved", "closed"].includes(ticket.status)) return true;
-  return context.hasSpokenInThread(event.thread_ts);
+  return !threadRequiresMention(prog);
 }
 
 function checkEligibility({
@@ -1275,8 +1280,8 @@ async function onMessageCore({ event, client, body }: HandlerArgs): Promise<void
       return;
     }
 
-    if (!shouldConsiderThreadReply(event, prog, workspaceId)) {
-      log.debug("intent", "skipping thread reply — orry not in this thread / not addressed");
+    if (!shouldConsiderThreadReply(event, prog)) {
+      log.debug("intent", "skipping thread reply — muted or mention required");
       return;
     }
 
@@ -1310,8 +1315,8 @@ async function onMessageCore({ event, client, body }: HandlerArgs): Promise<void
   if (!inHelpChannel) return;
 
   if (event.thread_ts && !named) {
-    if (!shouldConsiderThreadReply(event, prog, workspaceId)) {
-      log.debug("intent", "skipping help thread reply — orry not in this thread / not addressed");
+    if (!shouldConsiderThreadReply(event, prog)) {
+      log.debug("intent", "skipping help thread reply — muted or mention required");
       return;
     }
 

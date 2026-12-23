@@ -127,10 +127,10 @@ const FIXTURES = [
     "takeover",
   ],
   [
-    "main thread not joined: untagged question stays quiet",
+    "main thread not joined: untagged question is a candidate",
     { text: "how do i link hackatime to my project?", thread: {} },
-    "silent",
-    "main_thread_not_joined",
+    "reply",
+    "ambient_candidate",
   ],
   [
     "takeover: reactivation",
@@ -205,7 +205,7 @@ const FIXTURES = [
     "reply",
     "thread_followup",
   ],
-  ["thread: cold thread no orry", { text: "same issue here", thread: {} }, "silent", "main_thread_not_joined"],
+  ["thread: cold thread no orry", { text: "same issue here", thread: {} }, "reply", "ambient_candidate"],
   [
     "thread: help followup",
     { text: "still failing, logs attached", thread: { orrySpoke: true }, help: true },

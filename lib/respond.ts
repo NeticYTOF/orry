@@ -1581,7 +1581,6 @@ async function respond({
     return true;
   }
 
-
   if (action === "uncertain") {
     // A greeting reaches this branch (addressed_smalltalk -> addressed_general -> uncertain) and
     // used to fall into the silent case, so a ping got nothing. One short human line, here.

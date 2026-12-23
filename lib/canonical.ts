@@ -30,7 +30,8 @@ const ANSWERS: CanonicalAnswer[] = [
       "A first ship has no minimum, and neither does a resubmit after changes. An update of an approved project needs new work and at least five new approved hours, and hours already paid do not earn again.",
     doc: 'Shipping checklist: "That five-hour minimum applies only to an update of an approved project. A first ship has no minimum, and neither does a resubmit after changes." Economy: "Hours already paid do not earn again."',
     source: "Loadout docs",
-  },  {
+  },
+  {
     // "when does loadout start?", "when is loadout starting?", "is there a start date?"
     ask: /\b(?:when (?:does|will|is) (?:loadout|it) (?:start|starting|begin|beginning|open|opening)|start date|when do we start)\b/i,
     answer: "No start date is confirmed. RSVP for updates.",
@@ -53,9 +54,10 @@ const ANSWERS: CanonicalAnswer[] = [
     ask: /\bproject (?:gets |is |was )?banned\b|\bbanned project\b/i,
     answer:
       "A banned project's pending Ore stays pending for every teammate and isn't confirmed while the ban holds, its approved hours stop counting toward levels, Track XP, shop discounts and Requisitions, and there's no route to lift a project ban yet.",
-    doc: 'Bans: "Its pending Ore stays pending for every teammate. It isn\'t confirmed while the project is banned. There\'s no route to lift a project ban yet. Its approved hours stop counting anywhere: your levels, Track XP, shop discounts and Requisitions, Custom Order eligibility and hours, and the current Era."',
+    doc: "Bans: \"Its pending Ore stays pending for every teammate. It isn't confirmed while the project is banned. There's no route to lift a project ban yet. Its approved hours stop counting anywhere: your levels, Track XP, shop discounts and Requisitions, Custom Order eligibility and hours, and the current Era.\"",
     source: "Loadout site",
-  },  {
+  },
+  {
     // "can i work with a team?", "can i have collaborators?", "can i work across tracks?",
     // "can i work alone?"
     // "can i work alone" got the docs-gap line ("I don't have that one") while the docs answer it:
@@ -71,7 +73,8 @@ const ANSWERS: CanonicalAnswer[] = [
     // 05-eligibility.md is explicit: delivery countries are not confirmed, do not state them as
     // fact. The old answer invented "you can choose a delivery region" and a tax position.
     ask: /\b(?:shipping|ship (?:it )?to|delivery|deliver(?:ed)? to|postage|customs)\b(?![\s\S]*\b(?:checklist|my project|a project|the project)\b)/i,
-    answer: "Prize delivery countries are not confirmed yet. When they are, the team will share them, so RSVP for updates.",
+    answer:
+      "Prize delivery countries are not confirmed yet. When they are, the team will share them, so RSVP for updates.",
     doc: 'Eligibility, Unconfirmed: "Prize delivery countries, participation numbers, sponsors, dates, funding, live shop stock, and final prices are not confirmed. Do not state any of these as fact. If a builder asks, say it is not confirmed yet and point them at the RSVP rather than inventing a number."',
     source: "Loadout docs",
   },
@@ -82,7 +85,8 @@ const ANSWERS: CanonicalAnswer[] = [
       "The team sends it back with a short written reason, and you ship an updated version once it has new work and at least five new approved hours. Hours already paid do not earn again.",
     doc: 'Review: "the team checks that the project fits and that the claimed work and hours can be verified, then accepts it or sends it back with a short written reason." Resubmitting: "You can ship an updated version once it has new work and at least five new approved hours. Hours already paid do not earn again."',
     source: "Loadout docs",
-  },  {
+  },
+  {
     // "how do i submit a project?", "how do i ship it?"
     ask: /\bhow (?:do|can) i (?:submit|ship|hand in)\b(?!\s+(?:a |an |the )?(?:tickets?|bugs?|reports?|forms?|pull requests?))|\bhow to (?:submit|ship)\b|\bwhere do i submit\b/i,
     answer:
@@ -108,7 +112,8 @@ const ANSWERS: CanonicalAnswer[] = [
       "Fake or padded hours, copied work presented as your own, and invented evidence are fraud and can lead to a ban. A ban freezes your Ore; it does not take it away.",
     doc: 'Economy: "Fake or padded hours, copied work presented as your own, and invented evidence are fraud and can lead to a ban. A ban freezes your Ore; it does not take it away."',
     source: "Loadout docs",
-  },  {
+  },
+  {
     // "who can join?", "can i join if im 19?", "am i eligible?"
     // The model answered this one with "LOADOUT doesn't ask for your birthday", which is not in the
     // docs. Eligibility is a question people decide by, so it gets the docs' own line.
@@ -117,13 +122,16 @@ const ANSWERS: CanonicalAnswer[] = [
       "High-school students aged 13 to 18, including people who have not shipped a project before. Eligibility is decided from your Hack Club Auth verification status.",
     doc: 'FAQ: "Who can join? High-school students aged 13 to 18, including people who have not shipped a project before. Eligibility is decided from your Hack Club Auth verification status."',
     source: "Loadout docs",
-  },  {
+  },
+  {
     // "how do i join?", "how do i sign up?", "where do i rsvp?"
     ask: /\bhow (?:do|can) i (?:join|sign up|register)\b(?![\s\S]*\bprojects?\b)|\brsvp\b|\bsign ?up\b/i,
-    answer: "RSVP at rsvp.soon.it/loadout and follow along in the Loadout Slack. RSVP is interest, not acceptance or enrollment.",
+    answer:
+      "RSVP at rsvp.soon.it/loadout and follow along in the Loadout Slack. RSVP is interest, not acceptance or enrollment.",
     doc: 'FAQ: "How do I join? RSVP at rsvp.soon.it/loadout and follow along in Slack #loadout. RSVP is interest, not acceptance or enrollment."',
     source: "Loadout docs",
-  },  {
+  },
+  {
     // "what can i spend ore on?", "what do i spend ore on", "what's ore for"
     ask: /\b(?:what (?:can|do|should) i (?:spend|buy)|spend (?:my )?ore|ore (?:spent )?on|what'?s ore (?:for|used for)|what can ore (?:buy|get me))\b/i,
     answer: "Buy gear for your next build. What you buy is your Physical Loadout.",
@@ -173,10 +181,12 @@ const ANSWERS: CanonicalAnswer[] = [
     answer: "The Framework 16 laptop, prebuilt, is 4,230 Ore.",
     doc: 'Prizes: "Framework 16 laptop, prebuilt | 4,230 Ore".',
     source: "Loadout docs",
-  },  {
+  },
+  {
     // "what prizes are there?", "how much is the raspberry pi 5?", "what can i buy?"
     ask: /\b(?:what prizes|prize list|what can i buy|what(?:'s|s| are) (?:in )?the shop|shop items?|shop list|what items|what can i get|how much (?:is|are|does) (?:the )?(?:raspberry pi|pi 5|soldering iron|esp32|a domain|bambu lab)|what does .{0,24} cost)\b/i,
-    answer: "The working list has eight items: ESP32 starter kit 30 Ore, soldering iron kit 80 Ore, Raspberry Pi 5 400 Ore, Samsung T7 SSD 630 Ore, a project domain 25 Ore, Bambu Lab A1 Mini 505 Ore, an enclosed 3D printer 710 Ore, and a Framework 16 laptop 4,230 Ore. Prices are provisional examples before discounts, and nothing can be ordered yet.",
+    answer:
+      "The working list has eight items: ESP32 starter kit 30 Ore, soldering iron kit 80 Ore, Raspberry Pi 5 400 Ore, Samsung T7 SSD 630 Ore, a project domain 25 Ore, Bambu Lab A1 Mini 505 Ore, an enclosed 3D printer 710 Ore, and a Framework 16 laptop 4,230 Ore. Prices are provisional examples before discounts, and nothing can be ordered yet.",
     doc: 'Prizes: "ESP32 starter kit | 30 Ore", "Soldering iron kit | 80 Ore", "Raspberry Pi 5, 8GB | 400 Ore", "Samsung T7 SSD, 1TB | 630 Ore", "A domain for your project | 25 Ore", "Bambu Lab A1 Mini 3D printer | 505 Ore", "Enclosed 3D printer | 710 Ore", "Framework 16 laptop, prebuilt | 4,230 Ore".',
     source: "Loadout docs",
   },
@@ -189,7 +199,8 @@ const ANSWERS: CanonicalAnswer[] = [
       "The published milestones are LV.5 at 23 approved hours (1.9% off), LV.8 at 58 (4.8%), LV.11 at 104 (8.7%), LV.15 at 178 (15%), LV.18 at 236 (17.9%) and LV.20 at 275 (20%). The site calls these numbers a draft, and the cap is 20% off from your level plus 10% from one Requisition.",
     doc: 'Levels: "LV. 5 23 h 1.9% off / LV. 8 58 h 4.8% off / LV. 11 104 h 8.7% off / LV. 15 178 h 15% off / LV. 18 236 h 17.9% off / LV. 20 275 h 20% off" and "These numbers are a draft." "Up to 30% off - 20% from your level - +10% from one ticket."',
     source: "Loadout site",
-  },  {
+  },
+  {
     // "which track should i pick?", "what track does my project go in?"
     // "which track should i pick" was answered with the four-track definition, which tells you what
     // the tracks are and nothing about choosing. The site's own examples are the answer to the ask.
@@ -198,7 +209,8 @@ const ANSWERS: CanonicalAnswer[] = [
       "Pick the track that matches the work: Tools (a command-line tool that removes a repeated step), Systems (a small database or chat server others can use), Compute (a program that runs a model on a GPU), or Hardware (a custom circuit board or a robot). One track per project, and all of its approved hours level that track.",
     doc: 'Pick your track: "e.g. A command-line tool that removes a repeated step." / "e.g. A small database or chat server others can use." / "e.g. A program that runs a machine-learning model on a GPU." / "e.g. A custom circuit board or a robot." "One track per project. All of its approved hours level up that track."',
     source: "Loadout site",
-  },  {
+  },
+  {
     // "how many tracks are there?", "what are the four tracks?"
     ask: /\bhow many (?:builder )?tracks\b|\bwhat (?:are the )?(?:four )?tracks\b/i,
     answer:

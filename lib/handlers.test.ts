@@ -92,10 +92,6 @@ test("shouldConsiderThreadReply allows all top-level messages", () => {
   assert.equal(handlers.shouldConsiderThreadReply({ ts: "1.1", thread_ts: "1.1", text: "hi" }), true);
 });
 
-test("shouldConsiderThreadReply skips threads orry has not spoken in", () => {
-  assert.equal(handlers.shouldConsiderThreadReply({ ts: "2.2", thread_ts: "1.1", text: "lol same" }), false);
-});
-
 test("shouldConsiderThreadReply allows a thread reply that names or pings orry", () => {
   assert.equal(handlers.shouldConsiderThreadReply({ ts: "2.2", thread_ts: "1.1", text: "orry help" }), true);
   assert.equal(handlers.shouldConsiderThreadReply({ ts: "2.2", thread_ts: "1.1", text: "<@U0ORRY> help" }), true);
@@ -491,21 +487,6 @@ test("help channel hands an unnamed thread reply to the gate once orry has spoke
   assert.equal(calls.length, 1);
   assert.equal(calls[0].mode, respond.HELP_ONLY);
   assert.equal(calls[0].addressed, false);
-});
-
-test("help channel: an untagged question in a thread orry never spoke in is left to the humans", async () => {
-  const calls = await routeHelpMessage({
-    ts: "799.2",
-    thread_ts: "799.1",
-    text: "did you try reseating the cable?",
-  });
-  assert.equal(calls.length, 0);
-});
-
-test("help channel ignores non-question chatter in a thread orry never spoke in", async () => {
-  const calls = await routeHelpMessage({ ts: "798.2", thread_ts: "798.1", text: "ok cool" });
-  assert.equal(calls.length, 0);
-  assert.equal(context.getThreadContext("798.1"), null);
 });
 
 test("faqChannels hands a low-signal reply to the gate instead of dropping it", async () => {
@@ -1410,16 +1391,16 @@ test("untagged thread message: a reply to the asker's message is ambient even wh
     config.slack.botUserId = savedBot;
     respond.respond = savedRespond;
   }
-  // Owner's rule, 12:25 IST: addressed means a mention by name, a reply to Orry's own message, or a
-  // DM. This thread's parent message is the asker's, so Orry being in the thread does not make a
-  // reply to the asker an address to Orry: ambient, one pass through respond, and silence beyond it.
-  assert.equal(calls.length, 1);
+  // Addressed means a mention by name, a reply to Orry's own message, or a DM. This thread's parent
+  // message is the asker's, so Orry being in the thread does not make a reply an address to Orry.
+  // Both of the asker's messages are judged as ambient; "did you check..." is the helper's to the asker.
+  assert.equal(calls.length, 2);
   assert.equal(calls[0].addressed, false);
   assert.equal(calls[0].addressedHow, undefined);
   assert.equal(calls[0].mode, respond.HELP_ONLY);
   assert.match(
     context.getThreadContext("crowd-thread") || "",
-    /what else can i try/,
+    /did you check the docs page/,
     "silent turns still join the transcript",
   );
 });

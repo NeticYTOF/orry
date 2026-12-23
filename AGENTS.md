@@ -107,6 +107,7 @@ Full verification before any commit: `typecheck` + `format:check` + `test`
 - `lib/lookup.ts` — 4-layer grounding: numeric claims verbatim in corpus,
   same-program evidence, no hedge phrases, `finalAction` matrix.
 - `lib/pipeline/messagePolicy.ts` — reply/uncertain/escalate/silence matrix.
+- `docs/behaviour.md` — what gets answered and what does not (the baseline).
   Ungrounded **program** questions → `uncertain` (honest decline out loud).
   Chatter (`kind: general`) → `silence`.
 - `lib/tickets.ts` — lifecycle, Slack cards, helper routing
