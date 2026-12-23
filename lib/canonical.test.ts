@@ -21,7 +21,7 @@ const ANSWERS: Array<[string, string]> = [
   ["what is loadout", "Hack Club YSWS"],
   ["whats loadout", "Hack Club YSWS"],
   ["whats the point of loadout", "Hack Club YSWS"],
-  ["how many hours do i need to ship", "no minimum"],
+  ["how many hours do i need to ship", "A first ship has no minimum"],
   ["who can join", "13 to 18"],
   ["can i join if im 19", "13 to 18"],
   ["am i eligible", "Hack Club Auth"],

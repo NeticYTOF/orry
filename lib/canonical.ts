@@ -27,8 +27,8 @@ const ANSWERS: CanonicalAnswer[] = [
     // later version. The model answered a first-ship question with the repeat-ship rule.
     ask: /\bhow many hours\b|\bminimum hours\b|\bhours (?:do i|to) (?:need|ship)\b/i,
     answer:
-      "There's no minimum in the docs for a first ship. An updated version needs new work and at least five new approved hours, and hours already paid do not earn again.",
-    doc: 'Resubmitting: "You can ship an updated version once it has new work and at least five new approved hours. Hours already paid do not earn again."',
+      "A first ship has no minimum, and neither does a resubmit after changes. An update of an approved project needs new work and at least five new approved hours, and hours already paid do not earn again.",
+    doc: 'Shipping checklist: "That five-hour minimum applies only to an update of an approved project. A first ship has no minimum, and neither does a resubmit after changes." Economy: "Hours already paid do not earn again."',
     source: "Loadout docs",
   },  {
     // "when does loadout start?", "when is loadout starting?", "is there a start date?"
