@@ -64,9 +64,23 @@ A Loadout question the documents do not cover gets a short "I can't confirm that
 guess.
 
 For an unaddressed message in the main channel, both must hold: it reads as a question, and the
-classifier calls it a program question. If the documents then have no answer, Orry says so only
-when the question (or its thread) names something Loadout owns, such as ore, tracks or the shop;
-otherwise it stays silent.
+classifier calls it a program question. Only then does the answer model run, and it decides again,
+whether the message is about Loadout and wants an answer. If it says no, Orry stays silent; this
+second check applies in help channels too. If it says yes and the documents have no answer, Orry says so only when the question (or its thread) names something
+Loadout owns, such as ore, tracks or the shop; otherwise it stays silent.
+
+Both decisions, and the answer, see up to three messages from just before the question: the thread's
+own when it was asked in a thread, the channel's when it was not. The rest of a thread Orry is
+already following counts too.
+
+An answer written from the documents goes through three checks: its citations and numbers against the
+documents, each sentence against its passage (a second model call), and a last review before posting
+that compares what was asked about with what the answer is about. An answer that fails the review
+becomes "I don't have that one". If the review cannot run, the answer stands on the first two. Fixed
+answers to common questions skip all of this.
+
+An answer must be about the thing that was asked about. A question about Goose Lee's leaderboard is
+not answered from the website's leaderboard page.
 
 ## Should not answer
 

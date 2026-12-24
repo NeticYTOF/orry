@@ -27,6 +27,7 @@ interface AnswerResult {
   answer?: string;
   unclear?: boolean;
   silent?: boolean;
+  notOurs?: boolean;
   personality?: string;
   direct?: boolean;
   groundingVerdict?: unknown;
@@ -48,6 +49,9 @@ interface AnswerOptions {
   skipCache?: boolean;
   previousQuestion?: string | null;
   answerMode?: "program" | "general";
+  // See AnswerOptions in answer.ts.
+  recentChat?: string;
+  unasked?: boolean;
   // false for the parts of an already split message.
   split?: boolean;
 }
@@ -2006,6 +2010,8 @@ async function answerOrChat(
     previousQuestion = null,
     answerMode = "program",
     split = true,
+    recentChat = "",
+    unasked = false,
   }: AnswerOptions = {},
 ) {
   if (split) {
@@ -2023,6 +2029,8 @@ async function answerOrChat(
           skipCache: true,
           previousQuestion,
           answerMode,
+          recentChat,
+          unasked,
           split: false,
         });
         const text = String((part && part.answer) || "").trim();
@@ -2224,11 +2232,21 @@ async function answerOrChat(
             channel,
             isPing,
             answerMode,
+            recentChat,
           })
         : await answer.getAnswerOrChat(question, corpus, contextPrompt, inHelpChannel, prog, channel, {
             isPing,
             answerMode,
+            recentChat,
+            unasked,
           });
+  }
+
+  // The answer model read the message and says it is not for Orry. That is final: the retry and the
+  // fallbacks below exist to turn a missing answer into one, and nobody asked for this one.
+  if (result?.notOurs) {
+    log.info("answer", `answer_model_not_ours question="${question}"`);
+    return result;
   }
 
   // The first answer, kept before the citation gate can throw it away. The gate returns null when a
@@ -2302,6 +2320,7 @@ async function answerOrChat(
   if (!firstGrounded && (emptyReply || hedged) && passages.length) {
     const nudge = [
       contextPrompt || "",
+      recentChat && `Chat just before this message, only to work out what it refers to:\n${recentChat}`,
       "The passages below were retrieved for this exact question. If one of them answers it, quote the sentence that does and give the answer from it in one or two sentences. Reply UNCLEAR only if none of the passages touches the question at all.",
     ]
       .filter(Boolean)
@@ -2551,6 +2570,8 @@ async function answerOrChat(
   const cacheable =
     result?.source &&
     !contextPrompt &&
+    // An answer read in the light of one chat is not the answer to the same words elsewhere.
+    !recentChat &&
     !previousQuestion &&
     !result.citationEvidence &&
     // A refusal is not an answer worth keeping: once cached it is served before the

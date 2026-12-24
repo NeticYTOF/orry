@@ -88,6 +88,8 @@ interface FinalActionOptions {
   grounded?: boolean;
   hasAnswer?: boolean;
   unclear?: boolean;
+  // The answer model's own verdict that an unaddressed message is not for Orry.
+  notOurs?: boolean;
   requireGrounded?: boolean;
 }
 
@@ -295,11 +297,14 @@ function finalAction({
   unclear = false,
   requireGrounded = false,
   topical = true,
+  notOurs = false,
   question = "",
 }: FinalActionOptions): FinalAction {
   // Aarav, 23 Dec: the win question is not answered in any wording. "how do i win", "how do i win
   // loadout" and "how can you win" all went out in some form; the class goes silent, not the phrasing.
   if (asksHowToWin(question)) return "silence";
+  // Two yeses are needed to speak unasked: the classifier's, then the answer model's.
+  if (notOurs && !addressed) return "silence_ambient";
   if (grounded) return "reply";
   // An addressed chat message always gets a line, whether or not the model produced one: "lol"
   // aimed at the bot is an invitation, and a model that returns nothing is not a reason to stay

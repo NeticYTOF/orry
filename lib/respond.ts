@@ -1,5 +1,6 @@
 const { messageOrValue } = require("./errors");
 const lookup = require("./lookup");
+const answerModel = require("./answer");
 const grounding = require("./grounding");
 const reply = require("./reply");
 const context = require("./context");
@@ -25,6 +26,7 @@ interface AnswerResult {
   direct?: boolean;
   unclear?: boolean;
   silent?: boolean;
+  notOurs?: boolean;
   passageCitations?: string[];
   citationEvidence?: Array<{ id: string; programId: string; source: string; text: string }>;
   uncertaintyReply?: string;
@@ -644,7 +646,7 @@ function isOrryLoreQuestion(question: string) {
   );
 }
 
-const RECENT_CHANNEL_CONTEXT = 5;
+const RECENT_CHAT_MESSAGES = 3;
 
 async function recentChannelContext({
   seedClient,
@@ -662,7 +664,7 @@ async function recentChannelContext({
       channel,
       messageTs,
       config.slack.botUserId,
-      RECENT_CHANNEL_CONTEXT,
+      RECENT_CHAT_MESSAGES,
     );
   } catch (_error: unknown) {
     return [];
@@ -1081,6 +1083,15 @@ async function respond({
     : null;
 
   const classifyStartedAt = Date.now();
+  // What was said just before, where it was said: a thread reply follows its thread, not whatever
+  // the channel was talking about. The classifier already has the thread, so only the channel's
+  // messages are passed to it separately.
+  const inThread = Boolean(messageTs && threadTs !== messageTs);
+  const recentMessages = inThread ? [] : await recentChannelContext({ seedClient, channel, messageTs });
+  const recentChat = engagement.formatRecent(
+    inThread ? threadMessages.slice(-RECENT_CHAT_MESSAGES) : recentMessages,
+    userId,
+  );
   const engaged = await engagement.classify({
     message: effectiveQuestion,
     threadContext,
@@ -1090,7 +1101,7 @@ async function respond({
     userId,
     channel,
     threadMessages,
-    recentMessages: await recentChannelContext({ seedClient, channel, messageTs }),
+    recentMessages,
   });
   trace.set({ classifyMs: Date.now() - classifyStartedAt });
   trace.set({
@@ -1272,6 +1283,9 @@ async function respond({
       skipCache: requireGrounded,
       previousQuestion,
       answerMode,
+      // The classifier said yes; the answer model gets its own say when nobody addressed Orry.
+      unasked: !isAddressed,
+      recentChat,
     });
   } catch (error: unknown) {
     if (placeholderTimer) {
@@ -1378,6 +1392,17 @@ async function respond({
   }
 
   result ??= { source: null, answer: "" };
+  // Curated answers carry no evidence and are fixed text, so there is nothing to review.
+  if (kind === "program" && result.citationEvidence?.length && isGroundedAnswer(result, prog)) {
+    const review = await answerModel.reviewAnswer(
+      { question: effectiveQuestion, recentChat, reply: result.answer, evidence: result.citationEvidence },
+      prog,
+      channel,
+      { isPing: isAddressed, inHelpChannel },
+    );
+    if (review) log.info("answer", `answer_review ok=${review.ok} ${review.reason}`);
+    if (review?.ok === false) result = { source: null, answer: "", unclear: true };
+  }
   const cannotTell = result?.unclear === true || result?.answer?.trim()?.toUpperCase() === UNCLEAR_MARKER;
   const grounded =
     !cannotTell &&
@@ -1414,6 +1439,7 @@ async function respond({
       (isAddressed ? messagePolicy.inScope(trimmed, programId) : messagePolicy.programSubject(trimmed)) ||
       messagePolicy.programSubject(String(threadContext || "")),
     unclear: cannotTell,
+    notOurs: result?.notOurs === true,
     question: trimmed,
     requireGrounded: Boolean(requireGrounded),
   });
@@ -1435,7 +1461,7 @@ async function respond({
   // answering "the metal fastener or the Rivet dev tool?" tells the room it does not know its own
   // name. The identity answer wins over the clarifier.
   const ruleClarification =
-    !pendingQuestion && !inHelpChannel && !grounded && !engagement.isIdentityQuestion(trimmed)
+    !pendingQuestion && !inHelpChannel && !grounded && !result.notOurs && !engagement.isIdentityQuestion(trimmed)
       ? programClarification(prog, trimmed)
       : null;
   const specificClarification =
@@ -1574,7 +1600,7 @@ async function respond({
     // Ambient unanswered questions stay quiet; Orry does not add reactions.
     await reply.discardPlaceholder(client, channel, placeholder());
     db.recordMetric("silent", Date.now() - startedAt, "ambient_silent", programId);
-    trace.finish({ finalAction: "silence", reason: plan.reason });
+    trace.finish({ finalAction: "silence", reason: result.notOurs ? "answer_model_not_ours" : plan.reason });
     return false;
   }
 

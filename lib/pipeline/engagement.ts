@@ -793,4 +793,4 @@ async function classifyWithModels({
   return fromLegacyIntent({ message, program, userId, channel, addressed, threadMessages, recentMessages });
 }
 
-export = { conversationContextFor, classify, isIdentityQuestion, looksLikeQuestion, looksTopical };
+export = { conversationContextFor, formatRecent, classify, isIdentityQuestion, looksLikeQuestion, looksTopical };

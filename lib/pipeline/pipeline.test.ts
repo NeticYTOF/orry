@@ -181,6 +181,7 @@ beforeEach(() => {
     if (veyMode === "throw") throw new Error("unexpected Vey error");
     return { action: "existing", intent: null, errorKind: null };
   });
+  stub(require("../answer"), "reviewAnswer", async () => ({ ok: true, reason: "" }));
   stub(jevDecision, "isEnabled", () => jevMode !== "off");
   stub(jevDecision, "evaluateSupportDecision", async (args: DecisionArgs) => {
     jevCalls.push(args);
@@ -502,7 +503,7 @@ test("main ambient: a top-level fragment is classified with the channel's last m
       : { action: "engage", intent: "direct_program_question" };
   });
   const spoke = await send({ channel: "C_ACME_MAIN", text: "it expires tomorrow", seedClient: slack });
-  expect(historyCalls[0]).toMatchObject({ channel: "C_ACME_MAIN", limit: 5, inclusive: false });
+  expect(historyCalls[0]).toMatchObject({ channel: "C_ACME_MAIN", limit: 3, inclusive: false });
   expect(jevCalls[0].conversationContext).toMatch(
     /other member: gm\nother member: mine's broken lol\nother member: yo is your hackatime streak/,
   );
@@ -511,7 +512,7 @@ test("main ambient: a top-level fragment is classified with the channel's last m
   expect(posts).toHaveLength(0);
 });
 
-test("a threaded reply is classified with its thread and the channel history around it", async () => {
+test("a threaded reply is judged by its own thread, not by what the channel is talking about", async () => {
   const slack = client();
   let historyCalled = false;
   slack.conversations.history = async () => {
@@ -526,8 +527,7 @@ test("a threaded reply is classified with its thread and the channel history aro
     messageTs: "9100.100",
     seedClient: slack,
   });
-  expect(historyCalled).toBe(true);
-  expect(jevCalls[0].conversationContext).toMatch(/Recent channel messages:\nother member: my streak broke again/);
+  expect(historyCalled).toBe(false);
   expect(jevCalls[0].conversationContext).toMatch(/Thread:\n[\s\S]*what is restoration energy\?/);
 });
 
