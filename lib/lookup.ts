@@ -52,6 +52,12 @@ interface AnswerOptions {
   // See AnswerOptions in answer.ts.
   recentChat?: string;
   unasked?: boolean;
+  // The caller reviews every cited answer against the question before posting it (reviewAnswer), so
+  // the word-overlap checks do not also get to drop one: they threw out "a spot on the board never
+  // earns you a reward" because it did not say "leaderboard".
+  reviewed?: boolean;
+  // The last review turned the first answer down: what was really asked, and what was wrong.
+  correction?: { askedAbout: string; problem: string } | null;
   // false for the parts of an already split message.
   split?: boolean;
 }
@@ -1156,6 +1162,11 @@ function retrievalQuery(question: string, contextPrompt = "", prog: ProgramLike 
   ) {
     q = `${q} who can join age range 13 to 18 high school students`;
   }
+  // "who runs this program?" is answered under "Who's behind Loadout", which says who leads and who
+  // co-organizes and never "runs".
+  if (/\bwho(?:'?s)?\b[^?]{0,24}\b(?:runs?|running|leads?|leading|owns?|made|makes|in charge|behind)\b/i.test(q)) {
+    q = `${q} who's behind lead organizer co-organizers team`;
+  }
   // An acronym defined on one page and expanded on another: ask with the expansion so the page
   // that spells it out is retrieved too.
   const expansion = acronymExpansion(q);
@@ -2012,6 +2023,8 @@ async function answerOrChat(
     split = true,
     recentChat = "",
     unasked = false,
+    correction = null,
+    reviewed = false,
   }: AnswerOptions = {},
 ) {
   if (split) {
@@ -2111,6 +2124,27 @@ async function answerOrChat(
     ? retrievalQuery(question, `User: ${previousQuestion}`, prog)
     : retrievalQuery(question, contextPrompt, prog);
   let { passages } = await evidenceForQuestion(query, question, programId, prog, channel, answerMode !== "general");
+  // The words of the message are not always the words of the thing it is about: "prizes for goose
+  // leaderboard?" finds the website's prizes, and the chat before it ("goose gives you points") is
+  // what finds Goose Lee's own page. Search with those words too.
+  const alsoAbout = (text: string) => {
+    const have = new Set(passages.map((passage: { id: string }) => passage.id));
+    const found = knowledge.getEvidenceContext(text, programId, { semanticFallback: false, matchQuestion: question });
+    return (found.passages || []).filter((passage: { id: string }) => !have.has(passage.id)).slice(0, 6);
+  };
+  if (recentChat) {
+    const said = recentChat.replace(/^(?:orry|same sender|other member): /gm, "").replace(/\s+/g, " ");
+    passages = [...passages, ...alsoAbout(`${question} ${said}`)];
+  }
+  if (correction) {
+    passages = [...alsoAbout(correction.askedAbout), ...passages];
+    contextPrompt = [
+      contextPrompt,
+      `A first answer was turned down in review. What the person asks about: ${correction.askedAbout}. What was wrong: ${correction.problem}. Answer from passages about that exact thing, or use CASE 2.`,
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+  }
   // "What happens if my project gets rejected?" retrieved the "What happens to someone who
   // cheats?" passage, because "what happens" matched its heading, and the bot answered a
   // worried person with "fraud means a permanent ban". A fraud passage is only an answer to
@@ -2520,6 +2554,7 @@ async function answerOrChat(
       // contain the words "mine" and "today", and the guard dropped it as if it were a wrong fact.
       if (
         answerMode !== "general" &&
+        !(reviewed && result.citationEvidence?.length) &&
         !addressed &&
         !liftedFromCoveringPassage &&
         result.verbatim !== true &&
@@ -2595,7 +2630,8 @@ async function answerOrChat(
         answerTokens.some((t: string) => tokensOverlap(t, token) || sharesStem(t, token)),
       );
       const fullQuestion = /\?/.test(question) && String(question).trim().split(/\s+/).length >= 4;
-      if (!addressed && fullQuestion && result.verbatim !== true) {
+      const willBeReviewed = reviewed && result.citationEvidence?.length;
+      if (!addressed && fullQuestion && result.verbatim !== true && !willBeReviewed) {
         log.info(
           "answer",
           `passage_does_not_cover_the_ask question="${question}" subject="${subject.join(",")}" answer="${String(result.answer).slice(0, 120)}"`,

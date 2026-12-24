@@ -231,10 +231,9 @@ test("gap recording is gated on engagement: chatter records nothing, an engaged 
       messageTs: "m-2",
     });
 
-    // Engaged but ungrounded, about the program: the gap is recorded and the asker is told the
-    // docs do not cover it.
-    assert.equal(replied, true);
-    assert.equal(publicPosts, 1);
+    // Engaged but ungrounded, and nobody asked Orry: the gap is recorded and nothing is posted.
+    assert.equal(replied, false);
+    assert.equal(publicPosts, 0);
     assert.equal(escalateAdded, false, "no reaction is added any more");
     const after = db.handle().query("SELECT question FROM doc_gaps").all();
     assert.equal(after.length, initialGaps + 1);

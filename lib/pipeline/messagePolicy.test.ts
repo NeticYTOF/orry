@@ -178,12 +178,14 @@ test("a grounded program question still answers", () => {
 });
 export {};
 
-test("an ungrounded ambient question gets a line only when it is about the program", () => {
+// "are orgs not allowed to participate?" was put to the room, the docs had no answer, and Orry spoke
+// up to say so. The line belongs where people wait for an answer.
+test("an unasked question the docs miss gets a line in the help channel only", () => {
   const base = { settings, addressed: false, kind: "program", grounded: false, hasAnswer: true };
-  for (const role of ["main", "help"]) {
-    assert.equal(finalAction({ ...base, role, topical: true }), "uncertain");
-    assert.equal(finalAction({ ...base, role, topical: false }), "silence_ambient");
-  }
+  assert.equal(finalAction({ ...base, role: "help", topical: true }), "uncertain");
+  assert.equal(finalAction({ ...base, role: "help", topical: false }), "silence_ambient");
+  assert.equal(finalAction({ ...base, role: "main", topical: true }), "silence_ambient");
+  assert.equal(finalAction({ ...base, role: "main", topical: true, addressed: true, hasAnswer: false }), "uncertain");
 });
 
 // Aarav, 23 Dec: an addressed question the docs cannot answer and that names nothing the program

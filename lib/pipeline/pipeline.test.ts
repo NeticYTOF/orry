@@ -837,12 +837,12 @@ const MATRIX: Array<[string, TestRecord, string, string, boolean, MatrixWant]> =
     { spoke: true, answer: 1 },
   ],
   [
-    "main helperEscalationEnabled no longer does anything: ambient unknown gets a line, no handoff",
+    "main helperEscalationEnabled no longer does anything: ambient unknown is silent, no handoff",
     { main: { helperEscalationEnabled: true } },
     "C_ACME_MAIN",
     "does the hardware grant cover shipping?",
     false,
-    { spoke: true, ticket: 0 },
+    { spoke: false, ticket: 0 },
   ],
   [
     "help disabled: silent",

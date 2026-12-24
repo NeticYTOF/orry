@@ -60,14 +60,15 @@ Loadout projects is a Loadout question.
 | Question about Orry itself, addressed | "@orry who made you?" |
 | Greeting or small talk, addressed | "hi orry" (one short line) |
 
-A Loadout question the documents do not cover gets a short "I can't confirm that", never a
-guess.
+A Loadout question put to Orry that the documents do not cover gets a short "I can't confirm that",
+never a guess. "The rules don't mention it" is not an answer either.
 
 For an unaddressed message in the main channel, both must hold: it reads as a question, and the
 classifier calls it a program question. Only then does the answer model run, and it decides again,
 whether the message is about Loadout and wants an answer. If it says no, Orry stays silent; this
-second check applies in help channels too. If it says yes and the documents have no answer, Orry says so only when the question (or its thread) names something
-Loadout owns, such as ore, tracks or the shop; otherwise it stays silent.
+second check applies in help channels too. If it says yes and the documents have no answer, Orry
+stays silent in the main channel: nobody asked it, and it has nothing to add. In a help channel it
+says so, when the question names something Loadout owns.
 
 Both decisions, and the answer, see up to three messages from just before the question: the thread's
 own when it was asked in a thread, the channel's when it was not. The rest of a thread Orry is
@@ -76,8 +77,9 @@ already following counts too.
 An answer written from the documents goes through three checks: its citations and numbers against the
 documents, each sentence against its passage (a second model call), and a last review before posting
 that compares what was asked about with what the answer is about. An answer that fails the review
-becomes "I don't have that one". If the review cannot run, the answer stands on the first two. Fixed
-answers to common questions skip all of this.
+gets one second attempt, which searches again for what was really asked and has to pass the review
+too. If the first review cannot run, the answer stands on the other two checks. Fixed answers to
+common questions skip all of this.
 
 An answer must be about the thing that was asked about. A question about Goose Lee's leaderboard is
 not answered from the website's leaderboard page.

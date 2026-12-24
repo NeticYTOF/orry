@@ -94,22 +94,49 @@ test("a true answer about the wrong thing is caught by the last review", async (
     claims: [{ claim: "Jerry leads.", supported: true, evidenceIds: ["p1"] }],
     coverage: true,
   });
-  const review = (ok: boolean) => JSON.stringify({ askedAbout: "a", answerIsAbout: "b", problem: "p", ok });
-  const run = (ok: boolean) =>
+  // One verdict per attempt, in order.
+  const run = (...verdicts: boolean[]) =>
     ask({
       question: "who leads loadout these days?",
       reply: (operation: string) =>
-        operation === "answer_review" ? review(ok) : operation === "answer_grounding" ? claims : written,
+        operation === "answer_review"
+          ? JSON.stringify({ askedAbout: "the lead", answerIsAbout: "b", problem: "p", ok: verdicts.shift() })
+          : operation === "answer_grounding"
+            ? claims
+            : written,
     });
   assert.match((await run(true)).posts.join(), /Jerry leads/, "the same answer goes out when the review passes");
-  const failed = (await run(false)).posts;
-  assert.equal(failed.length, 1);
-  assert.doesNotMatch(failed[0], /Jerry/);
+  const corrected = await run(false, true);
+  assert.match(corrected.posts.join(), /Jerry leads/, "a second attempt that passes goes out");
+  assert.ok(
+    corrected.prompts.some((prompt) => /turned down in review[^\n]*the lead/.test(prompt)),
+    "the second attempt is told what was really asked",
+  );
+  assert.deepEqual((await run(false, false)).posts, [], "two failures and nothing is posted");
 });
 
-test("not knowing is not a veto: a Loadout question the docs miss still gets the honest line", async () => {
-  const { posts } = await ask({ reply: DONT_KNOW });
-  assert.equal(posts.length, 1);
+test("not knowing is said only to someone who asked Orry", async () => {
+  assert.deepEqual((await ask({ reply: DONT_KNOW })).posts, []);
+  assert.ok((await ask({ reply: DONT_KNOW, addressed: true })).posts.length > 0);
+});
+
+test("the classifier is told what the docs are about", async () => {
+  const sources = [{ name: "Docs", type: "text", content: "## Goose Lee, the duck (https://x.test/#goose)\nA duck." }];
+  const saved = process.env.ORRY_PROGRAMS_JSON;
+  process.env.ORRY_PROGRAMS_JSON = JSON.stringify([{ id: "topical", name: "Topical", channels: ["C-t"], sources }]);
+  programs.invalidate();
+  knowledge.invalidate();
+  try {
+    await knowledge.refreshCorpus();
+    const topics = knowledge.topics("topical");
+    assert.match(topics, /Goose Lee, the duck/);
+    assert.doesNotMatch(topics, /https?:/);
+  } finally {
+    if (saved === undefined) delete process.env.ORRY_PROGRAMS_JSON;
+    else process.env.ORRY_PROGRAMS_JSON = saved;
+    programs.invalidate();
+    knowledge.invalidate();
+  }
 });
 
 test("the answer model is not consulted when the classifier says no", async () => {

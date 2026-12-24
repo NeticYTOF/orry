@@ -720,17 +720,22 @@ const cases: BatteryCase[] = [
   },
   {
     group: "final action",
-    name: "an ambient question the docs miss is declined only when it names the program's own subject",
+    name: "an unasked question the docs miss is declined only in a help channel, and only about the program",
     run: () => {
       const mp = require("../lib/pipeline/messagePolicy") as {
         finalAction: (o: Record<string, unknown>) => string;
       };
-      const offTopic = mp.finalAction({ role: "main", kind: "program", addressed: false, topical: false });
-      const onTopic = mp.finalAction({ role: "main", kind: "program", addressed: false, topical: true });
+      const offTopic = mp.finalAction({ role: "help", kind: "program", addressed: false, topical: false });
+      const onTopic = mp.finalAction({ role: "help", kind: "program", addressed: false, topical: true });
+      const inMain = mp.finalAction({ role: "main", kind: "program", addressed: false, topical: true });
       const chatter = mp.finalAction({ role: "main", kind: "general", addressed: false });
       return {
-        pass: offTopic === "silence_ambient" && onTopic === "uncertain" && chatter === "silence_ambient",
-        actual: `off topic=${offTopic}, on topic=${onTopic}, general chatter=${chatter}`,
+        pass:
+          offTopic === "silence_ambient" &&
+          onTopic === "uncertain" &&
+          inMain === "silence_ambient" &&
+          chatter === "silence_ambient",
+        actual: `off topic=${offTopic}, on topic=${onTopic}, in main=${inMain}, general chatter=${chatter}`,
       };
     },
   },

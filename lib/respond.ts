@@ -31,6 +31,7 @@ interface AnswerResult {
   citationEvidence?: Array<{ id: string; programId: string; source: string; text: string }>;
   uncertaintyReply?: string;
   assumption?: string;
+  unresolved?: string[];
 }
 interface UserContext {
   recentTopics?: string[];
@@ -281,6 +282,14 @@ function isGroundedAnswer(result: AnswerResult | null, program: ProgramLike | nu
 function assumptionNote(result: AnswerResult) {
   const note = result.assumption?.trim();
   return note ? `\n${note}` : "";
+}
+
+// The part of the question the docs leave open, said plainly after the part they answer. Only a part
+// that reads as a clause ("whether the Goose leaderboard has prizes") makes a sentence.
+function openPartNote(result: AnswerResult) {
+  const part = (result.unresolved || []).map((text) => text.trim().replace(/[.?!]+$/, "")).find(Boolean);
+  if (!part || !/^(?:whether|if|how|what|when|where|which|who|why)\b/i.test(part)) return "";
+  return ` The docs don't say ${part.charAt(0).toLowerCase()}${part.slice(1)}.`;
 }
 
 function buildContextPrompt(threadContext: string | null) {
@@ -647,6 +656,55 @@ function isOrryLoreQuestion(question: string) {
 }
 
 const RECENT_CHAT_MESSAGES = 3;
+
+// Every answer written from the docs is reviewed before it is posted. One that is turned down gets a
+// single second attempt, told what was wrong, and that attempt has to pass the review as well.
+// Curated answers carry no evidence and are fixed text, so there is nothing to review.
+async function reviewedAnswer(
+  first: AnswerResult | null,
+  {
+    question,
+    recentChat,
+    program,
+    channel,
+    options,
+    again,
+  }: {
+    question: string;
+    recentChat: string;
+    program: ProgramLike | null;
+    channel: string;
+    options: { isPing: boolean; inHelpChannel: boolean };
+    again: (correction: { askedAbout: string; problem: string }) => Promise<AnswerResult | null>;
+  },
+): Promise<AnswerResult | null> {
+  const review = (result: AnswerResult) =>
+    answerModel.reviewAnswer(
+      {
+        question,
+        recentChat,
+        reply: `${result.answer}${openPartNote(result)}`,
+        evidence: result.citationEvidence,
+      },
+      program,
+      channel,
+      options,
+    );
+  const reviewable = (result: AnswerResult | null): result is AnswerResult =>
+    Boolean(result?.citationEvidence?.length && isGroundedAnswer(result, program));
+
+  if (!reviewable(first)) return first;
+  const verdict = await review(first);
+  // The review could not run. The earlier checks passed, so the answer stands on those.
+  if (!verdict || verdict.ok) return first;
+  const second = await again(verdict).catch((error: unknown) => {
+    log.info("answer", `second attempt failed: ${messageOrValue(error)}`);
+    return null;
+  });
+  if (second?.notOurs) return second;
+  if (reviewable(second) && (await review(second))?.ok) return second;
+  return { source: null, answer: "", unclear: true };
+}
 
 async function recentChannelContext({
   seedClient,
@@ -1272,21 +1330,33 @@ async function respond({
 
   let result: AnswerResult | null = null;
   const answerStartedAt = Date.now();
+  const answerOptions = {
+    onText,
+    inHelpChannel,
+    program: prog,
+    channel,
+    allowWebSearch: isAddressed && kind === "general" && !personalLore,
+    isPing: isAddressed,
+    skipCache: requireGrounded,
+    previousQuestion,
+    answerMode,
+    // The classifier said yes; the answer model gets its own say when nobody addressed Orry.
+    unasked: !isAddressed,
+    recentChat,
+    reviewed: kind === "program",
+  };
   try {
-    result = await lookup.answerOrChat(effectiveQuestion, contextPrompt, {
-      onText,
-      inHelpChannel,
-      program: prog,
-      channel,
-      allowWebSearch: isAddressed && kind === "general" && !personalLore,
-      isPing: isAddressed,
-      skipCache: requireGrounded,
-      previousQuestion,
-      answerMode,
-      // The classifier said yes; the answer model gets its own say when nobody addressed Orry.
-      unasked: !isAddressed,
-      recentChat,
-    });
+    result = await lookup.answerOrChat(effectiveQuestion, contextPrompt, answerOptions);
+    if (kind === "program")
+      result = await reviewedAnswer(result, {
+        question: effectiveQuestion,
+        recentChat,
+        program: prog,
+        channel,
+        options: { isPing: isAddressed, inHelpChannel },
+        again: (correction) =>
+          lookup.answerOrChat(effectiveQuestion, contextPrompt, { ...answerOptions, correction, skipCache: true }),
+      });
   } catch (error: unknown) {
     if (placeholderTimer) {
       clearTimeout(placeholderTimer);
@@ -1392,17 +1462,6 @@ async function respond({
   }
 
   result ??= { source: null, answer: "" };
-  // Curated answers carry no evidence and are fixed text, so there is nothing to review.
-  if (kind === "program" && result.citationEvidence?.length && isGroundedAnswer(result, prog)) {
-    const review = await answerModel.reviewAnswer(
-      { question: effectiveQuestion, recentChat, reply: result.answer, evidence: result.citationEvidence },
-      prog,
-      channel,
-      { isPing: isAddressed, inHelpChannel },
-    );
-    if (review) log.info("answer", `answer_review ok=${review.ok} ${review.reason}`);
-    if (review?.ok === false) result = { source: null, answer: "", unclear: true };
-  }
   const cannotTell = result?.unclear === true || result?.answer?.trim()?.toUpperCase() === UNCLEAR_MARKER;
   const grounded =
     !cannotTell &&
@@ -1492,7 +1551,7 @@ async function respond({
       .replace(/\s*\[E\d+\]/g, "")
       .replace(/[ \t]{2,}/g, " ")
       .trim();
-    const text = reply.withReplySignature(`${shown}${assumptionNote(result)}`, prog);
+    const text = reply.withReplySignature(`${shown}${openPartNote(result)}${assumptionNote(result)}`, prog);
     await publishReply({
       silencedBefore,
       client,

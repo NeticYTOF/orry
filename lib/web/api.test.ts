@@ -649,7 +649,7 @@ test("testQuestionExpectedAction reuses the pipeline policy", () => {
     }),
     "silence",
   );
-  assert.equal(f({ program, role: "main", settings: main, engagement: engaged, grounded: false }), "uncertain");
+  assert.equal(f({ program, role: "main", settings: main, engagement: engaged, grounded: false }), "silence");
   assert.equal(
     f({ program, role: "main", settings: main, addressed: true, engagement: engaged, grounded: false }),
     "uncertain",

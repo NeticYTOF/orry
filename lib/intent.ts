@@ -71,7 +71,7 @@ const HISTORY_LIMIT = 3;
 
 function intentSystemPrompt(
   program: Program | string | null = null,
-  { scoped = false }: { scoped?: boolean } = {},
+  { scoped = false, topics = "" }: { scoped?: boolean; topics?: string } = {},
 ): string {
   const name = typeof program === "string" ? program : program?.name || "Hack Club YSWS";
 
@@ -101,6 +101,15 @@ A question about when this programme starts, opens, closes or its deadline is HE
 A question about another programme's own details is OFF_TOPIC: "which ysws gives a sponsor grant", "what does pixl pay", "when does shipship end", "how do i apply to another ysws". They ask about another programme, not this one.
 
 If the message is about building, shipping or the program's own systems but you cannot tell how to answer it, answer HELP_NEEDED. Answer OFF_TOPIC only when it is clearly about something else.`
+    : "";
+
+  const topicRule = topics
+    ? `
+
+These are the headings of ${name}'s own documentation:
+${topics}
+
+A question about something these headings cover, or about a person, character, bot or feature they name, is about ${name}: HELP_NEEDED, however short it is ("who is X?", "whats a Y") and whatever the room was chatting about before it. Sharing an everyday word with a heading is not enough; the question has to be about that thing.`
     : "";
 
   return `Reason as long as you need to. Your final JSON object is the only thing that counts, and it must be the shortest correct answer.
@@ -134,7 +143,7 @@ Answer CASUAL_CHAT when:
 - side conversations aimed at other specific people in the room
 - they already got their answer and are just acknowledging ("ohhh got it thanks")
 
-When someone is merely venting or complaining about something failing (like a random download or third-party tool) without asking how to fix it or asking for help, classify as CASUAL_CHAT.${scopeRule}
+When someone is merely venting or complaining about something failing (like a random download or third-party tool) without asking how to fix it or asking for help, classify as CASUAL_CHAT.${scopeRule}${topicRule}
 
 Return exactly one JSON object with exactly these keys and no markdown:
 {"verdict":"${scoped ? "HELP_NEEDED|CASUAL_CHAT|OFF_TOPIC" : "HELP_NEEDED|CASUAL_CHAT"}","addressedToOrry":true,"directedAtHuman":false,"recentOrryParticipation":false,"programRelevance":"relevant|unrelated|unclear"}
@@ -295,6 +304,16 @@ function historyFor(userId: string | null, channel: string | null, current: stri
   }
 }
 
+function topicsFor(program: Program | null): string {
+  if (!program?.id) return "";
+  try {
+    return require("./knowledge").topics(program.id);
+  } catch (e) {
+    log.debug("intent", `could not read the docs' headings: ${e instanceof Error ? e.message : String(e)}`);
+    return "";
+  }
+}
+
 function scopedFor(program: Program | null, addressed = false): boolean {
   if (addressed) return false;
   if (!program) return false;
@@ -340,7 +359,7 @@ async function classifyIntent(
         reasoningEffort: REASONING_EFFORT,
         timeout: TIMEOUT_MS,
         messages: [
-          { role: "system", content: intentSystemPrompt(program, { scoped }) },
+          { role: "system", content: intentSystemPrompt(program, { scoped, topics: topicsFor(program) }) },
           { role: "user", content: buildUserPrompt(message, recent, { threadMessages, recentMessages }) },
         ],
         telemetry: { operation: "intent", programId: program?.id || null, channel },

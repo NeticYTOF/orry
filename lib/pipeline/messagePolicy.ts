@@ -311,10 +311,11 @@ function finalAction({
   // quiet at someone who spoke to it.
   if (addressed && kind === "general") return "reply_chat";
   if (kind !== "program" && role !== "dm") return "silence_ambient";
-  // Relevance decides, addressed or not: a related question gets a line even when the docs do not
-  // cover it. An ambient message that names nothing the program owns is silence, however the
-  // classifier read it, because the channel it was posted in is not a subject.
-  if (!addressed) return topical ? "uncertain" : "silence_ambient";
+  // Nobody asked Orry, and it has nothing to say. In the main channel that is silence: "are orgs not
+  // allowed to participate?" got "I don't have that one", which only interrupts people who can
+  // answer. A help channel is where people wait for an answer, so a question about the program still
+  // gets the line there.
+  if (!addressed) return topical && role === "help" ? "uncertain" : "silence_ambient";
 
   // An improvised answer to a question that names nothing the program owns is not an answer, it is
   // the model guessing at something the docs never covered. "how do i win" has no answer in the

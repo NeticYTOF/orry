@@ -1017,6 +1017,25 @@ function getIndex(programId: string | null = null) {
   }
   return retrievalIndexMap.get(key)!;
 }
+// What the program's docs are about, in their own headings. The classifier gets this so it knows
+// that "who is goose lee" and "whats a toolbelt" are about the program without a list kept by hand.
+const TOPICS_CHARS = 6000;
+function topics(programId: string | null = null): string {
+  const seen = new Set<string>();
+  let size = 0;
+  for (const doc of getIndex(programId).docs) {
+    const heading = String((doc.chunk as { heading?: string }).heading || "")
+      .replace(/\s*\(https?:[^)]*\)/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (!heading || seen.has(heading)) continue;
+    size += heading.length + 3;
+    if (size > TOPICS_CHARS) break;
+    seen.add(heading);
+  }
+  return [...seen].join(" | ");
+}
+
 function selectContextFor(question: string, programId: string | null) {
   getCorpus(programId);
 
@@ -1338,6 +1357,7 @@ export = {
   faqQuestions,
   faqEntries,
   getIndex,
+  topics,
   sourceStatus,
   repeatedSourceFailures,
   refreshProgramSources,

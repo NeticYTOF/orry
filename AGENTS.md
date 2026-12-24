@@ -107,7 +107,8 @@ Full verification before any commit: `typecheck` + `format:check` + `test`
 - `lib/lookup.ts` — 4-layer grounding: numeric claims verbatim in corpus,
   same-program evidence, no hedge phrases, `finalAction` matrix.
 - `lib/pipeline/messagePolicy.ts` — reply/uncertain/escalate/silence matrix.
-  Ungrounded **program** questions → `uncertain` (honest decline out loud).
+  Ungrounded **program** questions → `uncertain` (honest decline out loud) when
+  Orry was addressed or in a help channel; unasked in main → silence.
   Chatter (`kind: general`) → `silence`.
 - `docs/behaviour.md` — what gets answered and what does not (the baseline).
 - `lib/canonical.ts` — fixed answers for common questions. Each lists the words
