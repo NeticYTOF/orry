@@ -93,7 +93,7 @@ Full verification before any commit: `typecheck` + `format:check` + `test`
 - `lib/pipeline/engagement.ts` — `classify()` precedence: identity heuristic
   → VEY → JEV → legacy LLM. **The verdict decides, always.**
   `directedAtHuman` is secondary and must never override HELP_NEEDED.
-- `lib/intent.ts` — LLM classifier, 3 verdicts. `temperature: 0` (sampling
+- `lib/intent.ts` — LLM classifier, 4 verdicts (BANTER = wants a joke back). `temperature: 0` (sampling
   turned borderline phrasing into intermittent silence). `MAX_TOKENS`
   default 2000 — must fit the 5-key JSON the parser requires; 20 silently
   broke every classification. `TIMEOUT_MS` env-overridable, default 10s.
@@ -104,6 +104,8 @@ Full verification before any commit: `typecheck` + `format:check` + `test`
 - `lib/answer.ts` — system prompts; `reasoningEffort` forwarded to the
   provider (DeepSeek reasons at full effort otherwise: 15–40s vs 4.4s).
   `ORRY_REQUIRE_GROUNDED_ANSWER` disables streaming + chat replies.
+- `lib/character.ts` — Orry's voice and backstory. `lib/banter.ts` — the joke path: a BANTER verdict
+  gets one in-character call, no docs, and may state no program fact.
 - `lib/lookup.ts` — 4-layer grounding: numeric claims verbatim in corpus,
   same-program evidence, no hedge phrases, `finalAction` matrix.
 - `lib/pipeline/messagePolicy.ts` — reply/uncertain/escalate/silence matrix.

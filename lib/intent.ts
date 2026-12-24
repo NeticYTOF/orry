@@ -63,6 +63,7 @@ const TIMEOUT_MS = Math.max(1000, Number(process.env.INTENT_TIMEOUT_MS) || 10000
 const HELP_NEEDED = "HELP_NEEDED";
 const CASUAL_CHAT = "CASUAL_CHAT";
 const OFF_TOPIC = "OFF_TOPIC";
+const BANTER = "BANTER";
 const CONTEXT_LIMIT = 8;
 const CONTEXT_TEXT_LIMIT = 600;
 const PROGRAM_RELEVANCE = new Set(["relevant", "unrelated", "unclear"]);
@@ -71,7 +72,7 @@ const HISTORY_LIMIT = 3;
 
 function intentSystemPrompt(
   program: Program | string | null = null,
-  { scoped = false, topics = "" }: { scoped?: boolean; topics?: string } = {},
+  { scoped = false, topics = "", addressed = false }: { scoped?: boolean; topics?: string; addressed?: boolean } = {},
 ): string {
   const name = typeof program === "string" ? program : program?.name || "Hack Club YSWS";
 
@@ -112,6 +113,17 @@ ${topics}
 A question about something these headings cover, or about a person, character, bot or feature they name, is about ${name}: HELP_NEEDED, however short it is ("who is X?", "whats a Y") and whatever the room was chatting about before it. Sharing an everyday word with a heading is not enough; the question has to be about that thing.`
     : "";
 
+  // Orry's own world is in the docs, so a joke about him or Goose Lee looks like a program question.
+  // What separates them is what the person wants back.
+  const banterRule = `
+
+Answer BANTER when the person is playing around and wants a funny reply, not information. ${
+    addressed
+      ? 'This message was sent to Orry directly, so any teasing, joking, compliment, insult, dare, small talk, silly request or idle off-topic question with nothing at stake ("what should i eat for dinner") is BANTER, even when it mentions ore, prizes or the program ("gimme ur ore lol", "ur dumb", "i made you", "goose is better than you", "are you rich").'
+      : 'Nobody tagged Orry, so this is only for a message about Orry himself or Goose Lee: a tease, an insult or a silly question about them ("are goose dum", "is orry broke", "would orry beat goose in a fight"). Any other joke between people is CASUAL_CHAT.'
+  }
+What decides it is what the person wants back, not the words they use. If a true answer would help them, it is HELP_NEEDED: "who is goose lee", "why does goose hate orry", "do goose points count as ore", "can i use ai lol". A message that jokes AND asks something real is HELP_NEEDED. Someone who is upset, stuck, rejected, worried or complaining that something is broken is never BANTER. If you cannot tell HELP_NEEDED from BANTER, answer HELP_NEEDED.`;
+
   return `Reason as long as you need to. Your final JSON object is the only thing that counts, and it must be the shortest correct answer.
 
 Output contract: emit ONLY the JSON object, with no prose, no markdown fence, and no field omitted. Use the shortest true value for every field — booleans rather than explanations, single words rather than phrases. Never restate the question or justify a choice.
@@ -143,10 +155,10 @@ Answer CASUAL_CHAT when:
 - side conversations aimed at other specific people in the room
 - they already got their answer and are just acknowledging ("ohhh got it thanks")
 
-When someone is merely venting or complaining about something failing (like a random download or third-party tool) without asking how to fix it or asking for help, classify as CASUAL_CHAT.${scopeRule}${topicRule}
+When someone is merely venting or complaining about something failing (like a random download or third-party tool) without asking how to fix it or asking for help, classify as CASUAL_CHAT.${scopeRule}${topicRule}${banterRule}
 
 Return exactly one JSON object with exactly these keys and no markdown:
-{"verdict":"${scoped ? "HELP_NEEDED|CASUAL_CHAT|OFF_TOPIC" : "HELP_NEEDED|CASUAL_CHAT"}","addressedToOrry":true,"directedAtHuman":false,"recentOrryParticipation":false,"programRelevance":"relevant|unrelated|unclear"}
+{"verdict":"${scoped ? "HELP_NEEDED|CASUAL_CHAT|OFF_TOPIC" : "HELP_NEEDED|CASUAL_CHAT"}|BANTER","addressedToOrry":true,"directedAtHuman":false,"recentOrryParticipation":false,"programRelevance":"relevant|unrelated|unclear"}
 
 Context may contain several speakers. Never attribute a human's words to Orry, and never use a human-to-human request as evidence that Orry was asked. Set directedAtHuman true only when the current message is semantically asking another person for their personal experience or response. A factual program question that mentions a person as evidence is not directedAtHuman. Direct Orry targeting is strong evidence for HELP_NEEDED; recent Orry participation is context, not a request by itself. If context is ambiguous or malformed, choose CASUAL_CHAT and programRelevance "unclear".
 
@@ -237,7 +249,7 @@ function parseContextResult(text: unknown, { scoped = false }: { scoped?: boolea
   const record = value as Record<string, unknown>;
   const keys = Object.keys(record).sort();
   if (keys.length !== expected.length || keys.some((key, i) => key !== expected[i])) return null;
-  const verdicts = scoped ? [HELP_NEEDED, CASUAL_CHAT, OFF_TOPIC] : [HELP_NEEDED, CASUAL_CHAT];
+  const verdicts = [HELP_NEEDED, CASUAL_CHAT, BANTER, ...(scoped ? [OFF_TOPIC] : [])];
   if (
     typeof record.verdict !== "string" ||
     !verdicts.includes(record.verdict) ||
@@ -359,7 +371,7 @@ async function classifyIntent(
         reasoningEffort: REASONING_EFFORT,
         timeout: TIMEOUT_MS,
         messages: [
-          { role: "system", content: intentSystemPrompt(program, { scoped, topics: topicsFor(program) }) },
+          { role: "system", content: intentSystemPrompt(program, { scoped, topics: topicsFor(program), addressed }) },
           { role: "user", content: buildUserPrompt(message, recent, { threadMessages, recentMessages }) },
         ],
         telemetry: { operation: "intent", programId: program?.id || null, channel },
@@ -483,6 +495,7 @@ const api = {
   HELP_NEEDED,
   CASUAL_CHAT,
   OFF_TOPIC,
+  BANTER,
 };
 
 export = api;

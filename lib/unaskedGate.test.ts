@@ -154,4 +154,49 @@ test("someone who addresses Orry is never vetoed", async () => {
   );
 });
 
+const JOKE = "a duck called goose. i rest my case.";
+const banter = (reply: string, extra: Record<string, any> = {}) =>
+  ask({ question: "are goose dum", verdict: intent.BANTER, reply, ...extra });
+
+test("a joke about Goose gets a joke, not a trip through the docs", async () => {
+  const { posts, prompts } = await banter(JOKE);
+  assert.match(posts.join(), /i rest my case/);
+  assert.equal(prompts.length, 1, "no answer, fact check or review call");
+});
+
+test("a real question mistaken for a joke still gets its answer", async () => {
+  const written = "SOURCE: Team\nANSWER: Jerry leads. [E1]\nUNRESOLVED: NONE";
+  const { posts } = await ask({
+    question: "lol who leads loadout these days?",
+    verdict: intent.BANTER,
+    addressed: true,
+    reply: (operation: string) =>
+      operation === "banter"
+        ? "REAL_QUESTION"
+        : operation === "answer_review"
+          ? JSON.stringify({ askedAbout: "the lead", answerIsAbout: "the lead", problem: "none", ok: true })
+          : operation === "answer_grounding"
+            ? JSON.stringify({
+                verdict: "supported",
+                claims: [{ claim: "Jerry leads.", supported: true, evidenceIds: ["p1"] }],
+                coverage: true,
+              })
+            : written,
+  });
+  assert.match(posts.join(), /Jerry leads/);
+});
+
+test("a joke that states a program number never goes out", async () => {
+  const invented = "easy, you get 50 ore an hour";
+  assert.deepEqual((await banter(invented)).posts, []);
+  const tagged = (await banter(invented, { addressed: true })).posts;
+  assert.equal(tagged.length, 1, "someone who tagged him still hears something");
+  assert.doesNotMatch(tagged[0], /50/);
+});
+
+test("an untagged remark about Goose is left alone", async () => {
+  assert.deepEqual((await banter(JOKE, { question: "goose lee is trash lol" })).posts, []);
+  assert.equal((await banter(JOKE, { question: "goose lee is trash lol", addressed: true })).posts.length, 1);
+});
+
 export {};

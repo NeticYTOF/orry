@@ -12,6 +12,7 @@ const { config, requireGroundedAnswer } = require("./config");
 const { stripChannelMentions } = require("./textCleanup");
 const programs = require("./programs");
 const identity = require("./identity");
+const banter = require("./banter");
 require("./jevDecision");
 const channelPolicy = require("./channelPolicy");
 const engagement = require("./pipeline/engagement");
@@ -556,19 +557,19 @@ const THANKS_ONLY = /^(?:thanks|thank you|thank u|ty|tysm|cheers)[\s!.?,]*$/i;
 const CHECKIN_ONLY =
   /^(?:you good|u good|you ok|you okay|how are you|how's it going|how are things|whats up|what's up|wassup)[\s!.?,]*$/i;
 const GREETING_LINES = [
-  () => "Moin. The mole is down the shaft - ask me about the program and I'll dig.",
-  () => "Glück auf. Ask me anything about the program and I'll dig it out.",
-  () => "Hallo. I'm in the tunnel if you need something - ask away.",
+  () => "Moin. I was counting my ore, so this had better be good.",
+  () => "Glück auf. Make it quick, Goose is practising kung fu and someone has to watch him fail.",
+  () => "Moin, mein Freund. You may speak. Don't touch the stash.",
 ];
 const THANKS_LINES = [
-  () => "Anytime, friend. Glück auf.",
-  () => "No bother. Shout if you need more.",
-  () => "Any time. I'll be down the shaft.",
+  () => "Gern. I'd charge you, but you looked like you needed a win.",
+  () => "Of course. Goose would have pulled a muscle.",
+  () => "Passt. Tell people it was me and not the duck.",
 ];
 const CHECKIN_LINES = [
-  () => "Still digging. What do you need?",
-  () => "Tunnels are holding. Ask away.",
-  () => "All good down here. What do you need?",
+  () => "Rich, thank you. What do you need?",
+  () => "Better than Goose, which is not hard. What's up?",
+  () => "The stash is big and the duck is quiet. Good day. What do you need?",
 ];
 
 // The line that fits what was said, so a thank-you is not answered with a pitch.
@@ -579,10 +580,13 @@ function smalltalkLine(question: string): string {
   return GREETING_LINES[pickVariant(text, GREETING_LINES.length)]();
 }
 
-const CHAT_FLOOR_LINES = [
-  "haha, i'm here. ask me anything about loadout and i'll dig it out.",
-  "still here, still digging. what do you need?",
-  "i'm around. say the word and i'll start digging.",
+// When the chat model gives nothing. This can land on a complaint ("you gave me the wrong answer"), so
+// it is plain. The jokes are for people who were joking.
+const CHAT_FLOOR_LINE = "Hm, I don't have a good answer to that. Tell me what you need and I'll look properly.";
+const BANTER_FLOOR_LINES = [
+  "lost my train of thought. i was counting ore. go on.",
+  "na ja. i had a comeback, but Goose was doing kung fu next to me and it left.",
+  "one moment, admiring the stash. you were saying?",
 ];
 
 function isGreetingOnly(question: string): boolean {
@@ -1186,7 +1190,7 @@ async function respond({
     trace.finish({ finalAction: "silence", reason: plan.reason });
     return false;
   }
-  const kind = plan.kind;
+  let kind = plan.kind;
   // Chat answers are off for this channel but the message was addressed to Orry: the short line
   // still goes out, because addressed never means silence.
   if (kind === "brief") {
@@ -1203,6 +1207,41 @@ async function respond({
     db.recordMetric("fallback", Date.now() - startedAt, "brief_nonanswer", programId);
     trace.finish({ finalAction: "brief", reason: plan.reason });
     return true;
+  }
+  if (plan.banter && !prog?.shadowMode && (isAddressed || programs.aiAnswersEnabled(programId))) {
+    const played = await banter.banter({ message: trimmed, recentChat, unasked: !isAddressed }, prog, channel);
+    if (played.kind === "real_question") {
+      // The classifier heard a joke and the second look did not: answer it properly.
+      kind = "program";
+    } else if (played.kind === "skip" && !isAddressed) {
+      db.recordMetric("silent", Date.now() - startedAt, "banter_skipped", programId);
+      trace.finish({ finalAction: "silence", reason: "banter_skipped" });
+      return false;
+    } else {
+      const line =
+        played.kind === "joke" ? played.text : BANTER_FLOOR_LINES[pickVariant(trimmed, BANTER_FLOOR_LINES.length)];
+      await publishReply({
+        silencedBefore,
+        client,
+        channel,
+        threadTs,
+        placeholder: Promise.resolve(null),
+        text: reply.withReplySignature(line, prog),
+        program: prog,
+      });
+      recordSpokenReply({
+        threadTs,
+        channel,
+        userId,
+        question: trimmed,
+        text: line,
+        grounded: false,
+        startedAt,
+        programId,
+      });
+      trace.finish({ finalAction: "reply_chat", reason: plan.reason });
+      return true;
+    }
   }
   const answerMode = kind === "general" && role !== "dm" ? "general" : "program";
   const personalLore = isOrryLoreQuestion(`${trimmed}\n${threadContext}`);
@@ -1580,7 +1619,7 @@ async function respond({
   if (action === "reply_chat") {
     if (threadTs) db.recordAnsweredThread({ question: trimmed, channel, threadTs });
     // Someone who spoke to Orry gets a line even when the chat model produces nothing.
-    const chatText = result.answer || CHAT_FLOOR_LINES[pickVariant(trimmed, CHAT_FLOOR_LINES.length)];
+    const chatText = result.answer || CHAT_FLOOR_LINE;
     await publishReply({
       silencedBefore,
       client,

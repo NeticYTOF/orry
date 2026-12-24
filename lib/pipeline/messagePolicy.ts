@@ -165,6 +165,25 @@ function namedProgramQuestion(text: string) {
   const t = String(text || "");
   return /\?/.test(t) && /\bloadout\b/i.test(t);
 }
+// Someone is playing with Orry. Spoken to, he plays back. Not spoken to, he only joins in on a question
+// about himself or Goose Lee in the main channel: a help channel is for help, and a remark is not an
+// invitation.
+function planBanter({ role, settings, addressed, question = "" }: PlanOptions) {
+  const joke = { proceed: true, kind: "general", banter: true, reason: "banter" };
+  if (role === "dm") return joke;
+  if (!settings || settings.enabled === false) return { proceed: false, reason: `${role}_disabled` };
+  if (asksHowToWin(question)) return { proceed: false, reason: "asks_how_to_win" };
+  if (addressed) {
+    if (settings.mentionReplies === false) return { proceed: false, reason: "mention_replies_off" };
+    if (settings.generalMentionChat === false) return { proceed: true, kind: "brief", reason: "general_chat_off" };
+    return joke;
+  }
+  if (role === "help" || settings.ambientProgramReplies === false || settings.generalMentionChat === false)
+    return { proceed: false, reason: "ambient_banter_off" };
+  if (!questionShaped(question)) return { proceed: false, reason: "ambient_chatter" };
+  return joke;
+}
+
 function planEngagement({
   role,
   settings,
@@ -184,6 +203,8 @@ function planEngagement({
   // An ack is only silence when nobody addressed the bot: "done" or "lol" aimed at it is an
   // invitation to say something short back, and a mention that hears nothing reads as broken.
   if (!addressed && ackOnly(question)) return { proceed: false, reason: "acknowledgement" };
+
+  if (e.intent === "banter") return planBanter({ role, settings, addressed, question });
 
   // Orry answers questions and nothing else. Wherever the gate cannot tell
   // (classifier error), or the message is not a question, it says nothing.

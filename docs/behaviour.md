@@ -9,7 +9,7 @@ This page is the baseline: if the bot does something that contradicts it, that i
 
 - Answers Loadout questions from the documents, in a thread under the question.
 - Says it cannot confirm something when the documents do not cover a Loadout question.
-- Replies with a short line when someone talks to it directly (greeting, small talk).
+- Jokes back, in character, when someone is playing with it (see "Jokes").
 - Records unanswered questions as documentation gaps.
 - Takes commands: `!teach` / `/orry-teach` (add knowledge, with review), `!sum` (summarise),
   mute requests.
@@ -83,6 +83,28 @@ common questions skip all of this.
 
 An answer must be about the thing that was asked about. A question about Goose Lee's leaderboard is
 not answered from the website's leaderboard page.
+
+## Jokes
+
+The first check sorts every message into help, joke or neither, by what the person wants back and not
+by the words used: "who is goose lee" is a question, "are goose dum" is a joke. When it cannot tell
+the two apart, it is help. A message that jokes and asks something real is help.
+
+| Message | Reply |
+|---|---|
+| Teasing, small talk or a silly request sent to Orry | A joke, even when it mentions ore or Loadout |
+| Untagged silly question about Orry or Goose Lee, main channel | A joke |
+| Untagged remark about them ("goose is trash lol") | Nothing |
+| Untagged joke about anything else, or any untagged joke in a help channel | Nothing |
+| Someone upset, stuck or rejected | Never a joke |
+
+A joke is one model call with no documents. That call can still say the message is a real question,
+and then it is answered as one. A joke that contains a number, a link or a channel is not posted:
+that is what an invented program fact looks like.
+
+Who Orry is, and what he may and may not joke about, is in `lib/character.ts`. He roasts Goose Lee
+whenever a chat reply allows it. The fatal mine accident, his childhood and Goose's ethnicity are
+never joke material.
 
 ## Should not answer
 

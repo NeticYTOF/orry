@@ -351,6 +351,7 @@ async function fromLegacyIntent({
   if (result.verdict === intent.HELP_NEEDED)
     return { engage: true, intent: "support_question", error: null, source: "intent" };
   if (result.directedAtHuman) return { engage: false, intent: "human_conversation", error: null, source: "intent" };
+  if (result.verdict === intent.BANTER) return { engage: true, intent: "banter", error: null, source: "intent" };
   if (result.verdict === intent.OFF_TOPIC)
     return { engage: false, intent: "unrelated_chatter", error: null, source: "intent" };
   return {
@@ -539,6 +540,9 @@ async function classify(options: ClassifyOptions) {
       .trim();
     const stillTopical = looksTopical(withoutName, options.program, { role: options.role, error: null });
     if (!stillTopical) {
+      // Nothing for the docs, but it may be a joke he should answer.
+      const decision = await classifyWithModels(options);
+      if (decision.intent === "banter") return decision;
       return { engage: false, intent: "about_the_bot", error: null, source: "bot_scope" };
     }
   }
