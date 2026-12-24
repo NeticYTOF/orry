@@ -2,23 +2,23 @@
 
 orry is a slack bot that answers questions about loadout, the hack club you ship we ship programme.
 
-he sits in the loadout channels like any other member, reads what people post, and replies when someone asks something. his display name is orry the ore maulwurf. the repo is called orry because that's the name that stuck; the old name rivet still works for the RIVET_* env vars.
+he sits in the loadout channels like any other member, reads what people post, and replies when someone asks something. the display name is orry the ore maulwurf. the repo is called orry because that is the name that stuck; the old name rivet still works for the RIVET_* env vars.
 
 ## two models, two jobs
 
-the first one only decides what a message is: a question about loadout or hack club, chatter, or something off topic. it answers help_needed, casual_chat or off_topic, and that verdict alone decides whether a message counts as a question for the bot. no hardcoded rule makes that call, so a message the gate calls a question still reaches the answer model even when the docs don't cover it.
+the first one only decides what a message is: a question about loadout or hack club, chatter, or something off topic. it answers help_needed, casual_chat or off_topic, and that verdict is the only thing that decides whether a message is a question for the bot. no hardcoded rule makes that call, so a message the gate calls a question reaches the answer model even when the docs do not cover it.
 
-the second model writes the reply, and the only thing it ever sees is the docs.
+the second model writes the reply, and it only ever sees the docs.
 
-before it runs, the question pulls passages out of the corpus, and those passages are the entire world it's allowed to answer from. if they don't cover the question, it says it doesn't have that one and points at the help channel instead of guessing. every factual claim has to trace back to a passage, and that check runs before anything is posted, so an answer that can't be traced gets dropped rather than shipped.
+before it runs, the question pulls passages out of the corpus and those passages are the whole world it is allowed to answer from. if they do not cover the question it says it does not have that one and points at the help channel instead of guessing. every factual claim has to trace back to a passage, and that check runs before anything is posted, so an answer that cannot be traced is dropped rather than shipped.
 
 ## quiet
 
-chatter, anything that isn't about loadout or hack club, and detailed questions about other you ship we ship programmes, like what some other programme pays or when it ends.
+chatter, anything that is not about loadout or hack club, and detailed questions about other you ship we ship programmes, like what some other programme pays or when it ends.
 
-a message asking a person to do something for them, like add me to the org or review my pr, is a request and not a question, so it gets nothing. neither do greetings.
+a message asking a person to do something for them, add me to the org or review my pr, is a request and not a question, so it gets nothing. neither do greetings.
 
-a question about loadout gets a reply whether or not anyone aimed it at him, and even when the docs don't cover it, because silence on a real question reads as broken.
+a question about loadout gets a reply whether or not anyone aimed it at him, and even when the docs do not cover it, because silence on a real question reads as broken.
 
 ## models
 
@@ -39,9 +39,9 @@ the HCAI_* keys and per task models cover the hack club ai defaults.
 
 ## the corpus
 
-whatever the programme config lists under sources. for loadout that's the loadout site, the loadout docs, a text dump of the docs channel, and the hack club site, the hack club readme and the hack club page index, so there's something to answer general hack club questions from.
+whatever the programme config lists under sources. for loadout that is the loadout site, the loadout docs, a text dump of the docs channel, and the hack club site, the hack club readme and the hack club page index, so general hack club questions have something to answer from.
 
-url sources are crawled at startup. text sources are used as they are. the result is chunked into passages with their headings, and the index is cached in the sqlite database so a restart doesn't recrawl everything.
+url sources are crawled at startup. text sources are used as they are. the result is chunked into passages with their headings, and the index is cached in the sqlite database so a restart does not recrawl everything.
 
 the corpus is hashed, and the hash is part of the answer cache key, so editing a source throws away the answers that were built from the old text.
 
@@ -78,9 +78,9 @@ runs the suite.
 
 ## config
 
-config/programs.json holds the programmes, the channels each one lives in and its sources. .env holds the tokens and the model keys. the sqlite database holds runtime state, the corpus cache and the answer cache, and it's the one file worth backing up.
+config/programs.json holds the programmes, the channels each one lives in and its sources. .env holds the tokens and the model keys. the sqlite database holds runtime state, the corpus cache and the answer cache, and it is the one file worth backing up.
 
-that's orry. he digs up an answer, or he tells you he couldn't find that one.
+that is orry. he digs up an answer, or he says he could not find that one.
 
 <img width="527" height="152" alt="image" src="https://github.com/user-attachments/assets/17c1e037-634c-47d2-87fc-d46f755a0f73" />
 <img width="524" height="277" alt="image" src="https://github.com/user-attachments/assets/fe66c5df-77bf-47d2-a725-a1543d8807df" />
