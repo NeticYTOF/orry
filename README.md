@@ -6,13 +6,13 @@ he sits in the loadout channels like any other member, reads what people post, a
 
 ## two models, two jobs
 
-the first one only decides what a message is: a question about loadout or hack club, chatter, or something off topic. it answers help_needed, casual_chat or off_topic, and that verdict is the only thing that decides whether a message is a question for the bot. nothing hardcoded makes that call, so a message the gate calls a question reaches the answer model even when the docs do not cover it.
+the first one only decides what a message is: a question about loadout or hack club, chatter, or something off topic. it answers help_needed, casual_chat or off_topic, and that verdict is the only thing that decides whether a message is a question for the bot. no hardcoded rule makes that call, so a message the gate calls a question reaches the answer model even when the docs do not cover it.
 
 the second model writes the reply, and it only ever sees the docs.
 
 before it runs, the question pulls passages out of the corpus and those passages are the whole world it is allowed to answer from. if they do not cover the question it says it does not have that one and points at the help channel instead of guessing. every factual claim has to trace back to a passage, and that check runs before anything is posted, so an answer that cannot be traced is dropped rather than shipped.
 
-## when he stays quiet
+## quiet
 
 chatter, anything that is not about loadout or hack club, and detailed questions about other you ship we ship programmes, like what some other programme pays or when it ends.
 
