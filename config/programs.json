@@ -3,9 +3,13 @@
     "id": "loadout",
     "name": "Loadout",
     "channels": [
-      "C0CTAMMV57A",
-      "C0C5XUDMRH9"
+      "C0C5XUDMRH9",
+      "C0CTAMMV57A"
     ],
+    "links": {
+      "zine": "https://hackclub.enterprise.slack.com/files/U0C6WPMPQF3/F0CQKGBAK42/loadout-public-zine__1_.pdf",
+      "rsvp": "https://rsvp.soon.it/loadout"
+    },
     "status": "live",
     "supportActive": true,
     "sources": [

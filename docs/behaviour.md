@@ -10,6 +10,9 @@ This page is the baseline: if the bot does something that contradicts it, that i
 - Answers Loadout questions from the documents, in a thread under the question.
 - Says it cannot confirm something when the documents do not cover a Loadout question.
 - Jokes back, in character, when someone is playing with it (see "Jokes").
+- Welcomes each person once when they join the program's first listed channel (`#loadout`), with the
+  zine and RSVP links. Only they see it. Slack does not keep it, so someone who joins with Slack
+  closed may miss it.
 - Records unanswered questions as documentation gaps.
 - Takes commands: `!teach` / `/orry-teach` (add knowledge, with review), `!sum` (summarise),
   mute requests.

@@ -1781,6 +1781,10 @@ function claimWelcome(programId: string, userId: string): boolean {
   return changes.changes > 0;
 }
 
+function releaseWelcome(programId: string, userId: string): void {
+  query("DELETE FROM welcome_dms WHERE program_id = ? AND user_id = ?").run(programId, userId);
+}
+
 // action matches exactly, or as a prefix when it ends in "*" ("ticket.*").
 // since/until bound created_at (since exclusive, until inclusive).
 function listAuditEvents({
@@ -2002,6 +2006,7 @@ export = {
   listTicketNotes,
   recordAuditEvent,
   claimWelcome,
+  releaseWelcome,
   listAuditEvents,
   syncHelper,
   removeHelper,

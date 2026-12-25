@@ -578,20 +578,20 @@ async function forgetCommand({ command, ack, respond: sendEphemeral }: CommandAr
 
 function welcomeText(program: Program | null = programs.all()[0] || null) {
   const links = program?.links || {};
-  const help = program?.helpChannel ? `<#${program.helpChannel}>` : "the help channel";
+  const loadout = program?.id === "loadout";
+  const list = [
+    links.zine && `• wanna see how it works? <${links.zine}|read the zine>`,
+    links.rsvp && `• want in when it opens? <${links.rsvp}|rsvp here>`,
+    links.site && `• site: ${links.site}`,
+    links.docs && `• docs: ${links.docs}`,
+    "• got a question? ask right here, or tag me",
+  ].filter(Boolean);
   return [
-    `hey! welcome to ${program?.name || "this program"} :yay:`,
+    `moin, welcome to *${program?.name || "this program"}* :yay: i'm ${brand.name()}. i dig ore, i count ore, and i answer questions.`,
+    ...(loadout ? ["you build something technical, you earn Ore, and Ore buys gear for the next build."] : []),
     "",
-    `i'm ${brand.name()} — a helper bot for configured programs. you can:`,
-    "• ping me in any channel",
-    "• DM me right here",
-    `• use \`${brand.cmd()} <question>\` for a private answer`,
-    "",
-    "quick links:",
-    ...(links.site ? [`• site: ${links.site}`] : []),
-    ...(links.docs ? [`• docs: ${links.docs}`] : []),
-    "",
-    `stuck on something a helper should see? post in ${help} :oke:`,
+    ...list,
+    ...(loadout ? ["", "there is also a duck here called Goose Lee. do not take kung fu advice from him."] : []),
   ].join("\n");
 }
 
@@ -601,7 +601,7 @@ async function onMemberJoined({ event, body, client }: MemberJoinedArgs): Promis
   if (!channel || !user || !client) return;
 
   const { program, role } = channelPolicy.resolve(channel, body?.team_id || event.team || null);
-  // Only the program's primary channel is a first hello; a join anywhere else
+  // Only the program's primary channel, the first in its list, is a first hello; a join anywhere else
   // (a test channel, the help channel) is not.
   if (role !== "main" || !program || program.channels?.[0] !== channel) return;
 
@@ -611,7 +611,10 @@ async function onMemberJoined({ event, body, client }: MemberJoinedArgs): Promis
   if (db.claimWelcome(program.id, user)) {
     try {
       await client.chat.postEphemeral({ channel, user, text: welcomeText(program) });
+      log.info("commands", `welcomed ${user} in ${channel}`);
     } catch (error: unknown) {
+      // Nothing was shown, so the next join may try again.
+      db.releaseWelcome(program.id, user);
       log.warn("commands", `could not greet ${user} in ${channel}: ${messageIfAny(error)}`);
     }
   }

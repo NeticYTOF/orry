@@ -186,11 +186,14 @@ test("a new member of the configured main channel is invited to help, but test/h
     assert.equal(greetings.length, 1, "only the primary channel greets a new member");
     assert.equal(greetings[0].channel, "C-AUTO-MAIN", "the greeting lands in the channel they joined");
     assert.equal(greetings[0].user, "U-NEW", "and only that member sees it");
-    assert.match(greetings[0].text, /welcome to Auto Help Test/);
-    assert.match(greetings[0].text, /C-AUTO-HELP|the help channel/);
 
     await commands.onMemberJoined({ event: { channel: "C-AUTO-MAIN", user: "U-NEW" }, client });
     assert.equal(greetings.length, 1, "a redelivered join does not greet them twice");
+
+    const failing = { chat: { postEphemeral: async () => Promise.reject(new Error("user_not_in_channel")) } };
+    await commands.onMemberJoined({ event: { channel: "C-AUTO-MAIN", user: "U-LATE" }, client: failing });
+    await commands.onMemberJoined({ event: { channel: "C-AUTO-MAIN", user: "U-LATE" }, client });
+    assert.equal(greetings.length, 2, "a welcome that never went out does not use up their one welcome");
   } finally {
     channelPolicy.resolve = originalResolve;
   }
