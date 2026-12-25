@@ -660,8 +660,6 @@ function isOrryLoreQuestion(question: string) {
 }
 
 const RECENT_CHAT_MESSAGES = 3;
-// Every row a thread keeps (addToThread trims beyond this).
-const SEEDED_THREAD_ROWS = 24;
 
 // Every answer written from the docs is reviewed before it is posted. One that is turned down gets a
 // single second attempt, told what was wrong, and that attempt has to pass the review as well.
@@ -1145,18 +1143,6 @@ async function respond({
   const prefetchedLink = prefetchedUrl
     ? link.fetchUrlContent(prefetchedUrl).catch((error: unknown) => ({ error: true, message: messageOrValue(error) }))
     : null;
-
-  // A thread another bot has answered in is a conversation with that bot. A follow-up there reads
-  // like a program question ("what is quality btw?"), so no model is asked: Orry waits to be tagged.
-  // The first message does not count, or nobody could ask about a bot's announcement.
-  if (!isAddressed && role === "main" && !pendingQuestion) {
-    const whole = context.getThreadMessages(threadTs, SEEDED_THREAD_ROWS);
-    if (whole.slice(1).some((m) => m.speaker === "bot") && !whole.some((m) => m.speaker === "orry")) {
-      db.recordMetric("silent", Date.now() - startedAt, "another_bots_thread", programId);
-      trace.finish({ finalAction: "silence", reason: "another_bots_thread" });
-      return false;
-    }
-  }
 
   const classifyStartedAt = Date.now();
   // What was said just before, where it was said: a thread reply follows its thread, not whatever

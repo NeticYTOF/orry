@@ -209,18 +209,6 @@ test("an untagged remark about Goose is left alone", async () => {
   assert.equal((await banter(JOKE, { question: "goose lee is trash lol", addressed: true })).posts.length, 1);
 });
 
-test("a thread another bot is running is left alone unless Orry is tagged", async () => {
-  const person = { user: "U-asker", ts: "1", text: "goose how many messages to pass the leader?" };
-  const goose = { user: "U-goose", bot_id: "B-goose", ts: "2", text: "quality counts too" };
-  const written = "SOURCE: Team\nANSWER: Jerry leads. [E1]\nUNRESOLVED: NONE";
-  const left = await ask({ reply: written, replies: [person, goose] });
-  assert.deepEqual([left.posts, left.prompts], [[], []]);
-  assert.ok((await ask({ reply: NOT_OURS, replies: [person, goose], addressed: true })).posts.length > 0);
-  // A bot's announcement with people asking under it is not that bot's conversation.
-  const underAnnouncement = await ask({ reply: NOT_OURS, replies: [goose, person] });
-  assert.equal(underAnnouncement.prompts.length, 1, "the question still reaches the models");
-});
-
 test("a veto on one part of an unasked message holds for the whole message", async () => {
   const written = "SOURCE: Team\nANSWER: Jerry leads. [E1]\nUNRESOLVED: NONE";
   const answers = [written, NOT_OURS];

@@ -109,6 +109,7 @@ function unaskedRule(name: string) {
     `SOURCE: ${NONE_MARKER}\nANSWER: NOT_OURS`,
     `- NOT_OURS: general knowledge, products, other programs, somebody's own project idea with no question about ${name}; a joke, a rhetorical question, surprise at what somebody just said, or a question put to a person in the chat.`,
     `- ${name}'s own people, characters, bots and community features count as ${name}, even when the documentation says little about them.`,
+    `- The chat has other bots; lines marked "another bot" are theirs, not yours. Look at how the thread started. If it opened by calling on another bot or about that bot's game or leaderboard, a follow-up there (what counts, what quality means, how to climb) is about that bot and is NOT_OURS. Only a question that is plainly about ${name} itself is yours there.`,
     `- Sharing a word with the documentation does not make a message about ${name}. Read it as part of the chat around it.`,
     `- NOT for you and NOT in the docs are different things. A real question about ${name} that the documentation does not answer is never NOT_OURS: use the normal cases above for it.`,
   ].join("\n");

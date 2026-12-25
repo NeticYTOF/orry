@@ -215,6 +215,12 @@ test("threadCrowd: Orry follows a thread alone only while it is her and one pers
   assert.deepEqual(context.threadCrowd([me("0")], "UME", BOT), { orryIn: false, othersPresent: false });
 });
 
+test("a long thread keeps the message that opened it", () => {
+  context.addToThread("char-opener", "user", "goose how many messages to pass the leader?");
+  for (let i = 0; i < 12; i += 1) context.addToThread("char-opener", "user", `chatter ${i}`);
+  assert.match(context.getThreadContext("char-opener", "what is quality"), /goose how many messages/);
+});
+
 test("another bot in the thread is neither Orry nor a person", async () => {
   const messages = [{ ts: "30.1", text: "quality counts too", user: "UGOOSE", bot_id: "BGOOSE" }];
   const client = { conversations: { replies: async () => ({ messages }) } };

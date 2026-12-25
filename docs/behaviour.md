@@ -43,8 +43,8 @@ thread. A question gets answered; chatter does not.
 
 A thread reply is **not** answered when:
 
-- in the main channel, another bot has replied in the thread and Orry has not: that thread is a
-  conversation with the other bot, so Orry waits to be tagged.
+- the thread is people talking with another bot or about its game (the answer model decides
+  this; a plain question about Loadout there is still answered).
 - other people are in the thread and the question is put to a person
   ("did you try…?", "what error do you get?", "can you send your code?");
 - the thread is muted, or a person has taken it over ("let me check", "i'll handle this"),

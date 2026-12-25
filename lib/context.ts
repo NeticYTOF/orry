@@ -104,6 +104,9 @@ function selectContextMessages(messages: ThreadMessage[], currentQuestion: strin
     currentQuestion || (latestQuestionIndex === undefined ? "" : candidates[latestQuestionIndex]?.content || "");
   const questionTokens = contextTokens(question);
   const selected = new Set<number>();
+  // What opened the thread says what it is about, however long ago that was.
+  selected.add(0);
+  if (candidates[1]?.role === "assistant") selected.add(1);
 
   if (latestQuestionIndex !== undefined) {
     selected.add(latestQuestionIndex);
