@@ -368,7 +368,14 @@ function formatRecent(recentMessages: RecentMessage[] = [], userId: string | nul
   return (recentMessages || [])
     .filter((m) => m && m.text)
     .map((m) => {
-      const who = m.speaker === "orry" ? "orry" : userId && m.userId === userId ? "same sender" : "other member";
+      const who =
+        m.speaker === "orry"
+          ? "orry"
+          : m.speaker === "bot"
+            ? "another bot"
+            : userId && m.userId === userId
+              ? "same sender"
+              : "other member";
       return `${who}: ${String(m.text).replace(/\s+/g, " ").slice(0, RECENT_LINE_CHARS)}`;
     })
     .join("\n");

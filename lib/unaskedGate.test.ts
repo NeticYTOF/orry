@@ -22,6 +22,7 @@ async function ask({
   question = QUESTION,
   verdict = intent.HELP_NEEDED,
   addressed = false,
+  replies,
 }: Record<string, any>) {
   const saved = {
     programs: process.env.ORRY_PROGRAMS_JSON,
@@ -29,6 +30,7 @@ async function ask({
     classify: intent.classifyIntent,
     evidence: knowledge.getEvidenceContext,
   };
+  let threadId = "";
   const posts: string[] = [];
   const prompts: string[] = [];
   process.env.ORRY_PROGRAMS_JSON = JSON.stringify([
@@ -64,8 +66,16 @@ async function ask({
     await respond.respond({
       client: { chat: { postMessage: post, update: post, delete: async () => ({}) } },
       channel: "C-main",
-      threadTs: `t-${Math.random()}`,
-      userId: "U-asker",
+      // `replies` is a Slack thread that already exists, the question being its next message.
+      ...(replies
+        ? {
+            threadTs: (threadId = `t-${Math.random()}`),
+            messageTs: `${threadId}-q`,
+            seedClient: { conversations: { replies: async () => ({ messages: replies }) } },
+          }
+        : { threadTs: `t-${Math.random()}` }),
+      // A fresh asker each time, or the rate limit silences later cases and they pass for nothing.
+      userId: `U-${Math.random()}`,
       question,
       mode: addressed ? respond.ALWAYS : respond.HELP_ONLY,
       addressed,
@@ -197,6 +207,38 @@ test("a joke that states a program number never goes out", async () => {
 test("an untagged remark about Goose is left alone", async () => {
   assert.deepEqual((await banter(JOKE, { question: "goose lee is trash lol" })).posts, []);
   assert.equal((await banter(JOKE, { question: "goose lee is trash lol", addressed: true })).posts.length, 1);
+});
+
+test("a thread another bot is running is left alone unless Orry is tagged", async () => {
+  const person = { user: "U-asker", ts: "1", text: "goose how many messages to pass the leader?" };
+  const goose = { user: "U-goose", bot_id: "B-goose", ts: "2", text: "quality counts too" };
+  const written = "SOURCE: Team\nANSWER: Jerry leads. [E1]\nUNRESOLVED: NONE";
+  const left = await ask({ reply: written, replies: [person, goose] });
+  assert.deepEqual([left.posts, left.prompts], [[], []]);
+  assert.ok((await ask({ reply: NOT_OURS, replies: [person, goose], addressed: true })).posts.length > 0);
+  // A bot's announcement with people asking under it is not that bot's conversation.
+  const underAnnouncement = await ask({ reply: NOT_OURS, replies: [goose, person] });
+  assert.equal(underAnnouncement.prompts.length, 1, "the question still reaches the models");
+});
+
+test("a veto on one part of an unasked message holds for the whole message", async () => {
+  const written = "SOURCE: Team\nANSWER: Jerry leads. [E1]\nUNRESOLVED: NONE";
+  const answers = [written, NOT_OURS];
+  const claims = JSON.stringify({
+    verdict: "supported",
+    claims: [{ claim: "Jerry leads.", supported: true, evidenceIds: ["p1"] }],
+    coverage: true,
+  });
+  const { posts } = await ask({
+    question: "who leads loadout these days? and what is quality btw?",
+    reply: (operation: string) =>
+      operation === "answer_review"
+        ? JSON.stringify({ askedAbout: "a", answerIsAbout: "a", problem: "none", ok: true })
+        : operation === "answer_grounding"
+          ? claims
+          : answers.shift() || NOT_OURS,
+  });
+  assert.deepEqual(posts, []);
 });
 
 export {};

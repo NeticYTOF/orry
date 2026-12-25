@@ -172,7 +172,8 @@ function fallbackTranscript(ticket: Row): TranscriptRow[] {
   }
   try {
     const context = require("./context").getThreadMessages(ticket.thread_ts, 40);
-    for (const row of context) rows.push({ role: row.speaker === "orry" ? "orry" : "requester", text: row.text });
+    for (const row of context)
+      if (row.speaker !== "bot") rows.push({ role: row.speaker === "orry" ? "orry" : "requester", text: row.text });
   } catch (_) {}
   return rows;
 }

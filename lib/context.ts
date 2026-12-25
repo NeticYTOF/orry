@@ -3,7 +3,8 @@ const log = require("./log");
 import type { SlackClient } from "./types";
 
 interface ThreadMessage {
-  role: "user" | "assistant";
+  // "assistant" is Orry; "bot" is any other app in the channel, whose words are not Orry's.
+  role: "user" | "assistant" | "bot";
   content: string;
   user_id: string | null;
   channel: string | null;
@@ -21,7 +22,7 @@ interface TopicRow {
 }
 interface RecentMessage {
   text: string;
-  speaker: "orry" | "human";
+  speaker: "orry" | "bot" | "human";
   userId: string | null;
 }
 
@@ -141,7 +142,7 @@ function selectContextMessages(messages: ThreadMessage[], currentQuestion: strin
     .sort((left, right) => left - right)
     .reduce<{ message: ThreadMessage; rendered: string }[]>((result, index) => {
       const message = candidates[index];
-      const rendered = `${message.role}: ${message.content}`;
+      const rendered = contextLine(message);
       const currentLength = result.reduce((length, item) => length + item.rendered.length + 1, 0);
       if (currentLength + rendered.length <= MAX_CONTEXT_CHARS || result.length === 0) {
         result.push({ message, rendered });
@@ -154,9 +155,7 @@ function selectContextMessages(messages: ThreadMessage[], currentQuestion: strin
 function getThreadContext(threadTs: string, currentQuestion: string | null = null) {
   const messages = threadRows(threadTs);
   if (messages.length === 0) return null;
-  return selectContextMessages(messages, currentQuestion)
-    .map((m) => `${m.role}: ${m.content}`)
-    .join("\n");
+  return selectContextMessages(messages, currentQuestion).map(contextLine).join("\n");
 }
 
 function getThreadMessages(threadTs: string, limit = 8) {
@@ -165,7 +164,7 @@ function getThreadMessages(threadTs: string, limit = 8) {
     .slice(-limit)
     .map((message) => ({
       text: message.content,
-      speaker: message.role === "assistant" ? "orry" : "human",
+      speaker: speakerFor(message.role),
       userId: message.user_id,
       channel: message.channel,
       workspaceId: message.workspace_id,
@@ -173,11 +172,27 @@ function getThreadMessages(threadTs: string, limit = 8) {
 }
 
 function roleForMessage(message: SlackMessage, botUserId: string) {
-  return message.user === botUserId || message.bot_id ? "assistant" : "user";
+  if (message.user === botUserId) return "assistant";
+  return message.bot_id ? "bot" : "user";
+}
+
+function speakerFor(role: ThreadMessage["role"]): RecentMessage["speaker"] {
+  if (role === "assistant") return "orry";
+  return role === "bot" ? "bot" : "human";
+}
+
+function contextLine(message: ThreadMessage) {
+  return `${message.role === "bot" ? "another bot" : message.role}: ${message.content}`;
 }
 
 function hasSpokenInThread(threadTs: string) {
   return !!db.getThread(threadTs)?.rivet_spoke;
+}
+
+function noteBotReply(threadTs: string, text: string, userId: string | null, channel: string) {
+  if (db.getThread(threadTs)?.seeded && threadRows(threadTs).length) {
+    addToThread(threadTs, "bot", text, userId, channel);
+  }
 }
 
 function shouldSeedFromSlack(threadTs: string | null, currentTs: string | null) {
@@ -236,8 +251,10 @@ function threadCrowd(messages: SlackMessage[], userId: string, botUserId: string
   let othersPresent = false;
   const now = nowSeconds ?? Math.max(0, ...messages.map((m) => Number(m.ts) || 0));
   for (const m of messages) {
-    if (roleForMessage(m, botUserId) === "assistant") orryIn = true;
-    else if (m.user && m.user !== userId && now - (Number(m.ts) || 0) <= CROWD_RECENT_SECONDS) othersPresent = true;
+    const role = roleForMessage(m, botUserId);
+    if (role === "assistant") orryIn = true;
+    else if (role === "user" && m.user && m.user !== userId && now - (Number(m.ts) || 0) <= CROWD_RECENT_SECONDS)
+      othersPresent = true;
   }
   return { orryIn, othersPresent };
 }
@@ -296,7 +313,7 @@ async function recentChannelMessages(
       .reverse()
       .map((message) => ({
         text: (message.text || "").trim(),
-        speaker: (roleForMessage(message, botUserId) === "assistant" ? "orry" : "human") as "orry" | "human",
+        speaker: speakerFor(roleForMessage(message, botUserId)),
         userId: message.user || null,
       }))
       .filter((message) => message.text);
@@ -351,6 +368,7 @@ export = {
   getThreadContext,
   getThreadMessages,
   hasSpokenInThread,
+  noteBotReply,
   seedFromSlack,
   shouldSeedFromSlack,
   recentChannelMessages,

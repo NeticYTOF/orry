@@ -123,6 +123,7 @@ interface HandlerContext {
   ): Promise<ThreadCrowd>;
   getThreadContext(threadTs: string): string;
   hasSpokenInThread(threadTs: string): boolean;
+  noteBotReply(threadTs: string, text: string, userId: string | null, channel: string): void;
   updateUserHistory(userId: string, question: string, answered: boolean): void;
 }
 interface HandlerRespond {
@@ -998,6 +999,9 @@ async function botAlreadyRepliedInThread({ event, client }: HandlerArgs): Promis
 }
 
 async function onMessageCore({ event, client, body }: HandlerArgs): Promise<void> {
+  if (event.bot_id && event.user !== config.slack.botUserId && event.thread_ts && event.text) {
+    context.noteBotReply(event.thread_ts, event.text.trim(), event.user || null, event.channel);
+  }
   if (event.bot_id || event.subtype === "bot_message" || event.user === config.slack.botUserId) return;
   if (stagingBlocked(event.channel)) return;
 

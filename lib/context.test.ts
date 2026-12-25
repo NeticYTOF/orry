@@ -213,7 +213,15 @@ test("threadCrowd: Orry follows a thread alone only while it is her and one pers
     "someone else started it",
   );
   assert.deepEqual(context.threadCrowd([me("0")], "UME", BOT), { orryIn: false, othersPresent: false });
-  assert.equal(context.threadCrowd([{ bot_id: "B1", ts: "1" }], "UME", BOT).orryIn, true, "bot_id counts as Orry");
+});
+
+test("another bot in the thread is neither Orry nor a person", async () => {
+  const messages = [{ ts: "30.1", text: "quality counts too", user: "UGOOSE", bot_id: "BGOOSE" }];
+  const client = { conversations: { replies: async () => ({ messages }) } };
+  await context.seedFromSlack(client, "C1", "char-other-bot", "UBOT");
+  assert.equal(context.getThreadMessages("char-other-bot")[0].speaker, "bot");
+  assert.equal(context.getThreadContext("char-other-bot"), "another bot: quality counts too");
+  assert.deepEqual(context.threadCrowd(messages, "UME", "UBOT"), { orryIn: false, othersPresent: false });
 });
 
 test("threadCrowd: the original poster following up after Orry's answer is not humans talking", async () => {

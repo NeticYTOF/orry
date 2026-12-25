@@ -21,7 +21,7 @@ interface ContextMessageInput {
 }
 interface ContextItem {
   text: string;
-  speaker: "human" | "orry";
+  speaker: "human" | "orry" | "other bot";
 }
 interface ContextResult {
   verdict: string;
@@ -170,7 +170,12 @@ function contextMessage(message: unknown): ContextItem | null {
   if (!message || typeof message !== "object") return null;
   const value = message as ContextMessageInput;
   if (typeof value.text !== "string" || !value.text.trim()) return null;
-  const speaker = value.isOrry || value.userId === "orry" || value.speaker === "orry" ? "orry" : "human";
+  const speaker =
+    value.isOrry || value.userId === "orry" || value.speaker === "orry"
+      ? "orry"
+      : value.speaker === "bot"
+        ? "other bot"
+        : "human";
   return { text: value.text.trim().slice(0, CONTEXT_TEXT_LIMIT), speaker };
 }
 

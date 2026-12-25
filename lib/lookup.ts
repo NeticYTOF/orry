@@ -2046,6 +2046,8 @@ async function answerOrChat(
           unasked,
           split: false,
         });
+        // Unasked, "not ours" about any part is about the message: the parts are one remark.
+        if (unasked && part && part.notOurs) return part;
         const text = String((part && part.answer) || "").trim();
         if (!part || !text || (part as { silent?: boolean }).silent) continue;
         if (HEDGE_RE.test(text)) continue;
