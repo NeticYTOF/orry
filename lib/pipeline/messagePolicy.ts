@@ -281,15 +281,9 @@ function planEngagement({
       (!BARE_ASK.test(question) || inScope(threadText, programId))
     )
       return { proceed: true, kind: "program", reason: "ambient_program_question" };
-    // The classifier is a provider call and it does go down. When it does, a question in the channel
-    // still gets its retrieval attempt instead of silence: the shape test is the floor under the
-    // classifier, and the answer path declines honestly when the docs have nothing.
-    // The provider being down used to make question shape the whole test, and "why we sleeping??"
-    // was answered with the program's status. Shape is the floor, not the decision: the message,
-    // or the thread it belongs to, has to name something this program is about.
-    if (e.error && questionShaped(question) && (programSubject(question) || programSubject(threadText)))
-      return { proceed: true, kind: "program", reason: "classifier_unavailable_subject" };
-    if (e.error && questionShaped(question)) return { proceed: false, reason: "ambient_question_no_subject" };
+    // No verdict, no reply. A fallback that answered anything naming the program spoke up on
+    // "is netic a clanker?" the one time the classifier timed out.
+    if (e.error) return { proceed: false, reason: "classifier_unavailable" };
     return { proceed: false, reason: "ambient_chatter" };
   }
 

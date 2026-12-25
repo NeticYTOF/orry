@@ -50,8 +50,6 @@ test("an addressed or ambient program question is still answered", async () => {
 });
 
 test("a classifier that is down is silence unless the message is addressed", async () => {
-  // A main channel still tries a question that names the program; chatter and help stay quiet.
-  assert.equal((await gate("how do i submit my project", "main", false, null)).proceed, true);
   assert.equal((await gate("why is it so quiet?", "main", false, null)).proceed, false);
   assert.equal((await gate("how do i submit my project", "help", false, null)).proceed, false);
   for (const role of ["main", "help", "dm"]) {

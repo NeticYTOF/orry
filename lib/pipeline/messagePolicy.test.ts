@@ -293,3 +293,11 @@ test("the classifier's program verdict is not overruled by a word list", () => {
   assert.equal(plan("is ai going to replace us", { intent: "human_conversation" }), false);
   assert.equal(plan("is ai going to replace us", { error: "timeout" }), false, "no verdict, no subject");
 });
+
+test("a classifier that is down means silence for anyone who did not ask Orry", () => {
+  const engagement = { engage: false, intent: null, error: "unavailable" };
+  const input = { settings, question: "is netic a clanker?", programId: "loadout", engagement };
+  for (const role of ["main", "help"]) {
+    assert.equal(planEngagement({ ...input, role, addressed: false } as never).proceed, false, role);
+  }
+});
