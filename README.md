@@ -1,29 +1,13 @@
 # orry
 
-orry is a slack bot that answers questions about loadout, the hack club you ship we ship programme.
-
-he sits in the loadout channels like any other member, reads what people post, and replies when someone asks something. the display name is orry the ore maulwurf. the repo is called orry because that is the name that stuck; the old name rivet still works for the RIVET_* env vars.
-
+orry is a orry a slack bot for #loadout a draft ysws but by the time ur reviewing hopefully not a draft its based of pixie
 ## two models, two jobs
-
-the first one only decides what a message is: a question about loadout or hack club, chatter, or something off topic. it answers help_needed, casual_chat or off_topic, and that verdict is the only thing that decides whether a message is a question for the bot. no hardcoded rule makes that call, so a message the gate calls a question reaches the answer model even when the docs do not cover it.
-
-the second model writes the reply, and it only ever sees the docs.
-
-before it runs, the question pulls passages out of the corpus and those passages are the whole world it is allowed to answer from. if they do not cover the question it says it does not have that one and points at the help channel instead of guessing. every factual claim has to trace back to a passage, and that check runs before anything is posted, so an answer that cannot be traced is dropped rather than shipped.
-
-## quiet
-
-chatter, anything that is not about loadout or hack club, and detailed questions about other you ship we ship programmes, like what some other programme pays or when it ends.
-
-a message asking a person to do something for them, add me to the org or review my pr, is a request and not a question, so it gets nothing. neither do greetings.
-
-a question about loadout gets a reply whether or not anyone aimed it at him, and even when the docs do not cover it, because silence on a real question reads as broken.
+it runs a classifier model like jev and an llm like claude 
+the classifier model which is quite dumb decides if the question is even a question and whether its a loadout question or random bs but bcz its bad at its job whenever it decides the questions worth answering it passes onto llm which also reasons whether its worth answering and then it answers
 
 ## models
 
-hack club ai at ai.hackclub.com/proxy/v1 by default, with a nine router tier and openrouter keys as the fallbacks when the first one fails or cools down.
-
+erm so its pointed at vercel token pass currently with 2 hcai api keys as backups
 answers and the gate can be pointed at different endpoints:
 
 ```
