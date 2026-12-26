@@ -221,6 +221,22 @@ test("a long thread keeps the message that opened it", () => {
   assert.match(context.getThreadContext("char-opener", "what is quality"), /goose how many messages/);
 });
 
+// Orry posts under the program's support name, and Slack then puts no user id on the message.
+test("Orry's own post under another name is still Orry's", async () => {
+  const slack = require("./config").config.slack;
+  const saved = slack.botId;
+  slack.botId = "BOWN";
+  try {
+    const messages = [{ ts: "40.1", text: "ten ore an hour", bot_id: "BOWN" }];
+    const client = { conversations: { replies: async () => ({ messages }) } };
+    await context.seedFromSlack(client, "C1", "char-own-bot", "UBOT");
+    assert.equal(context.getThreadMessages("char-own-bot")[0].speaker, "orry");
+    assert.equal(context.threadCrowd(messages, "UME", "UBOT").orryIn, true);
+  } finally {
+    slack.botId = saved;
+  }
+});
+
 test("another bot in the thread is neither Orry nor a person", async () => {
   const messages = [{ ts: "30.1", text: "quality counts too", user: "UGOOSE", bot_id: "BGOOSE" }];
   const client = { conversations: { replies: async () => ({ messages }) } };

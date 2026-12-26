@@ -371,15 +371,14 @@ test("Loadout points ambiguity names Ore and Track XP", async () => {
 
 test("a clarification survives reseeding the thread from Slack", async () => {
   stub(context, "seedFromSlack", realSeedFromSlack);
-  stub(require("../config").config.slack, "botUserId", "U_BOT");
+  stub(require("../config").config.slack, "botId", "B_ORRY");
   const originalQuestion = "how many points do I need?";
   const seedClient = client();
   seedClient.conversations.replies = async () => ({
     messages: [
       { user: "U_REQUESTER", text: originalQuestion, ts: "10.1" },
-      // Slack puts both ids on a bot's message; the user id is what says it is Orry's.
+      // The shape Slack really returns for a post under the support name: a bot id, no user.
       {
-        user: "U_BOT",
         bot_id: "B_ORRY",
         text: "Quick clarification: Do you mean Bolts or Track XP?\n\nLoadout",
         ts: "10.2",

@@ -1,5 +1,6 @@
 const db = require("./db");
 const log = require("./log");
+const { config } = require("./config");
 import type { SlackClient } from "./types";
 
 interface ThreadMessage {
@@ -174,8 +175,13 @@ function getThreadMessages(threadTs: string, limit = 8) {
     }));
 }
 
+// Posted under the program's support name, Orry's message carries its bot id and no user id.
+function isOwnMessage(message: SlackMessage, botUserId: string) {
+  return message.user === botUserId || Boolean(message.bot_id && message.bot_id === config.slack.botId);
+}
+
 function roleForMessage(message: SlackMessage, botUserId: string) {
-  if (message.user === botUserId) return "assistant";
+  if (isOwnMessage(message, botUserId)) return "assistant";
   return message.bot_id ? "bot" : "user";
 }
 

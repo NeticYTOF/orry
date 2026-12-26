@@ -999,7 +999,8 @@ async function botAlreadyRepliedInThread({ event, client }: HandlerArgs): Promis
 }
 
 async function onMessageCore({ event, client, body }: HandlerArgs): Promise<void> {
-  if (event.bot_id && event.user !== config.slack.botUserId && event.thread_ts && event.text) {
+  const otherBot = event.bot_id && event.bot_id !== config.slack.botId && event.user !== config.slack.botUserId;
+  if (otherBot && event.thread_ts && event.text) {
     context.noteBotReply(event.thread_ts, event.text.trim(), event.user || null, event.channel);
   }
   if (event.bot_id || event.subtype === "bot_message" || event.user === config.slack.botUserId) return;

@@ -327,6 +327,7 @@ const config = {
     stagingOnlyChannels,
     autoReplyChannel: faqChannels[0] || null,
     botUserId: null as string | null,
+    botId: null as string | null,
     adminUserIds,
   },
 
@@ -409,6 +410,7 @@ function validate({ needsSlack = true }: { needsSlack?: boolean } = {}) {
 async function resolveBotUserId(client: WebClient) {
   const auth = await client.auth.test();
   config.slack.botUserId = auth.user_id || null;
+  config.slack.botId = auth.bot_id || null;
   return auth.user_id;
 }
 
