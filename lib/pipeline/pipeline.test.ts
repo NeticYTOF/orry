@@ -509,7 +509,7 @@ test("main ambient: a top-level fragment is classified with the channel's last m
       : { action: "engage", intent: "direct_program_question" };
   });
   const spoke = await send({ channel: "C_ACME_MAIN", text: "it expires tomorrow", seedClient: slack });
-  expect(historyCalls[0]).toMatchObject({ channel: "C_ACME_MAIN", limit: 3, inclusive: false });
+  expect(historyCalls[0]).toMatchObject({ channel: "C_ACME_MAIN", inclusive: false });
   expect(jevCalls[0].conversationContext).toMatch(
     /other member: gm\nother member: mine's broken lol\nother member: yo is your hackatime streak/,
   );

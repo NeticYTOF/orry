@@ -75,7 +75,7 @@ second check applies in help channels too. If it says yes and the documents have
 stays silent in the main channel: nobody asked it, and it has nothing to add. In a help channel it
 says so, when the question names something Loadout owns.
 
-Both decisions, and the answer, see up to three messages from just before the question: the thread's
+Both decisions, and the answer, see up to twelve messages from just before the question: the thread's
 own when it was asked in a thread, the channel's when it was not. The rest of a thread Orry is
 already following counts too.
 

@@ -659,7 +659,9 @@ function isOrryLoreQuestion(question: string) {
   );
 }
 
-const RECENT_CHAT_MESSAGES = 3;
+// Three was too few: talk about another program scrolls out of it within seconds, and "we need a
+// website?" then gets Loadout's rules.
+const RECENT_CHAT_MESSAGES = 12;
 
 // Every answer written from the docs is reviewed before it is posted. One that is turned down gets a
 // single second attempt, told what was wrong, and that attempt has to pass the review as well.
