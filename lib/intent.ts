@@ -162,6 +162,8 @@ Return exactly one JSON object with exactly these keys and no markdown:
 
 Context may contain several speakers. Never attribute a human's words to Orry, and never use a human-to-human request as evidence that Orry was asked. Set directedAtHuman true only when the current message is semantically asking another person for their personal experience or response. A factual program question that mentions a person as evidence is not directedAtHuman. Direct Orry targeting is strong evidence for HELP_NEEDED; recent Orry participation is context, not a request by itself. If context is ambiguous or malformed, choose CASUAL_CHAT and programRelevance "unclear".
 
+If the message does not call on Orry by name or mention, answer HELP_NEEDED only when you are sure it is about ${name}. Whatever the lists above say, a general Hack Club question (shipping or reshipping, hour deflation, Hackatime, AI use, eligibility) that could be about any program is CASUAL_CHAT, and so is one that is only probably about ${name}.
+
 When you genuinely cannot tell, choose CASUAL_CHAT. A missed question costs nothing — a human answers it. A reply nobody asked for is noise in the channel.`;
 }
 

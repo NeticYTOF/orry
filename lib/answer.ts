@@ -105,6 +105,7 @@ function unaskedRule(name: string) {
     "",
     "=== FIRST DECISION: SHOULD YOU SPEAK AT ALL ===",
     `Nobody addressed you. The message was posted in a channel where people also talk to each other. Before choosing a case, decide two things: is it about ${name}, and does the person want an answer to it?`,
+    `Say yes only when you are sure the message is about ${name}. A general Hack Club question (shipping or reshipping, hour deflation, Hackatime, AI use, eligibility) that could be about any program is NOT_OURS, even if ${name}'s documentation could answer it, and so is one that is only probably about ${name}. When in doubt, NOT_OURS.`,
     "If either is no, output exactly this and nothing else:",
     `SOURCE: ${NONE_MARKER}\nANSWER: NOT_OURS`,
     `- NOT_OURS: general knowledge, products, other programs, somebody's own project idea with no question about ${name}; a joke, a rhetorical question, surprise at what somebody just said, or a question put to a person in the chat.`,
