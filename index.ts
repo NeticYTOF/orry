@@ -172,7 +172,7 @@ async function startBot() {
   startPeriodicJobs(app.client);
   startWebServer(app.client);
 
-  await startAfterReady(initialCorpusReady, () => app.start(), {
+  await startAfterReady(initialCorpusReady, () => startBoundedSlackHandshake(app), {
     timeoutMs: INITIAL_CORPUS_STARTUP_TIMEOUT_MS,
     onTimeout: () =>
       log.warn(
@@ -186,6 +186,27 @@ async function startBot() {
   await joinPublicChannels(app.client);
   startSideWatchers(app.client);
   registerShutdown(app);
+}
+
+const SLACK_START_TIMEOUT_MS = 60_000;
+
+// A stalled Socket Mode handshake used to leave the process alive but deaf: Bolt's
+// app.start() awaits the websocket with no timeout, the runner only restarts on exit,
+// and the keeper only checks that the tmux session exists. So bound the handshake and
+// exit non-zero, which hands the restart to run.sh instead of going quiet for hours.
+async function startBoundedSlackHandshake(app: any): Promise<void> {
+  let timer: any;
+  const started = await Promise.race([
+    app.start().then(() => true),
+    new Promise<boolean>((resolve) => {
+      timer = setTimeout(() => resolve(false), SLACK_START_TIMEOUT_MS);
+    }),
+  ]);
+  if (timer) clearTimeout(timer);
+  if (!started) {
+    log.error("bot", `socket mode did not connect within ${SLACK_START_TIMEOUT_MS}ms; exiting so the runner restarts it`);
+    process.exit(1);
+  }
 }
 
 // A deploy stops the bot with SIGTERM. Stop taking new events, let answers already
