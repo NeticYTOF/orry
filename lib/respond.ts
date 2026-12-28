@@ -1151,6 +1151,14 @@ async function respond({
   // the channel was talking about. The classifier already has the thread, so only the channel's
   // messages are passed to it separately.
   const inThread = Boolean(messageTs && threadTs !== messageTs);
+  // Whether Orry is already part of this thread. Used only when the classifier fails: then a
+  // question in a thread he is in still gets answered instead of the failure reading as silence.
+  const botUserId = (config && config.slack && config.slack.botUserId) || null;
+  const botInThread = Boolean(
+    inThread &&
+      (pendingQuestion ||
+        threadMessages.some((m: any) => Boolean(m && (m.bot_id || (botUserId && m.user === botUserId))))),
+  );
   const recentMessages = inThread ? [] : await recentChannelContext({ seedClient, channel, messageTs });
   const recentChat = engagement.formatRecent(
     inThread ? threadMessages.slice(-RECENT_CHAT_MESSAGES) : recentMessages,
@@ -1184,6 +1192,7 @@ async function respond({
     // the one it clarifies.
     question: pendingQuestion ? effectiveQuestion : trimmed,
     threadText: String(threadContext || ""),
+    botInThread,
     programId,
     engagement: engaged,
   });

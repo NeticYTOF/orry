@@ -60,6 +60,32 @@ const MIN_LENGTH = 5;
 // timing out is not a soft failure here: a null intent means the bot stays
 // silent on unprompted questions, which looks exactly like "broken".
 const TIMEOUT_MS = Math.max(1000, Number(process.env.INTENT_TIMEOUT_MS) || 10000);
+
+// The classifier is ours, and its failing is not the channel deciding to be quiet. One retry with
+// a shorter budget recovers a stalled call without doubling the wait; if that also fails the
+// caller falls back to the deterministic signals it already has.
+const RETRY_TIMEOUT_MS = Math.max(1000, Number(process.env.INTENT_RETRY_TIMEOUT_MS) || 4000);
+
+function isTimeoutError(error: unknown): boolean {
+  const text = error instanceof Error ? error.message : String(error);
+  return /timed?\s*out|timeout|etimedout|aborted/i.test(text);
+}
+
+async function completeWithRetry(request: Record<string, unknown>): Promise<{ text: string }> {
+  try {
+    return await llm.complete({ ...request, timeout: TIMEOUT_MS }, "intent");
+  } catch (error) {
+    if (!isTimeoutError(error)) throw error;
+    log.warn("intent", `classifier timed out at ${TIMEOUT_MS}ms; retrying once at ${RETRY_TIMEOUT_MS}ms`);
+    const out = await llm.complete({ ...request, timeout: RETRY_TIMEOUT_MS }, "intent");
+    try {
+      recordMetric("intent_timeout_recovered", null, "retry_ok", null);
+    } catch (failure) {
+      log.debug("intent", "could not record classifier retry recovery");
+    }
+    return out;
+  }
+}
 const HELP_NEEDED = "HELP_NEEDED";
 const CASUAL_CHAT = "CASUAL_CHAT";
 const OFF_TOPIC = "OFF_TOPIC";
@@ -363,26 +389,24 @@ async function classifyIntent(
   const recent = history || historyFor(userId, channel, message);
 
   try {
-    const { text } = await llm.complete(
-      {
-        ...intentProviderOptions(),
-        maxTokens: MAX_TOKENS,
-        // Deterministic. Classification is a judgement call with exactly one
-        // right answer per message; sampling at 0.3 turned borderline phrasing
-        // ("who is the lead org of loadout") into intermittent OFF_TOPIC
-        // verdicts that silenced real questions with no error and no retry.
-        temperature: 0,
-        thinking: { type: "disabled" },
-        reasoningEffort: REASONING_EFFORT,
-        timeout: TIMEOUT_MS,
-        messages: [
-          { role: "system", content: intentSystemPrompt(program, { scoped, topics: topicsFor(program), addressed }) },
-          { role: "user", content: buildUserPrompt(message, recent, { threadMessages, recentMessages }) },
-        ],
-        telemetry: { operation: "intent", programId: program?.id || null, channel },
-      },
-      "intent",
-    );
+    const request: Record<string, unknown> = {
+      ...intentProviderOptions(),
+      maxTokens: MAX_TOKENS,
+      // Deterministic. Classification is a judgement call with exactly one
+      // right answer per message; sampling at 0.3 turned borderline phrasing
+      // ("who is the lead org of loadout") into intermittent OFF_TOPIC
+      // verdicts that silenced real questions with no error and no retry.
+      temperature: 0,
+      thinking: { type: "disabled" },
+      reasoningEffort: REASONING_EFFORT,
+      timeout: TIMEOUT_MS,
+      messages: [
+        { role: "system", content: intentSystemPrompt(program, { scoped, topics: topicsFor(program), addressed }) },
+        { role: "user", content: buildUserPrompt(message, recent, { threadMessages, recentMessages }) },
+      ],
+      telemetry: { operation: "intent", programId: program?.id || null, channel },
+    };
+    const { text } = await completeWithRetry(request);
 
     const parsed = parseContextResult(text, { scoped });
     if (!parsed && typeof text === "string" && text.trim()) {

@@ -69,6 +69,9 @@ interface PlanOptions {
   // The thread the message belongs to, when there is one: a follow-up can carry its subject
   // there instead of in its own words.
   threadText?: string;
+  // True when the message sits in a thread Orry has already spoken in: with the classifier down
+  // that is the one deterministic signal that a question there is meant for him.
+  botInThread?: boolean;
   programId?: string | null;
   addressed?: boolean;
   addressedHow?: string;
@@ -192,6 +195,7 @@ function planEngagement({
   engagement,
   question = "",
   threadText = "",
+  botInThread = false,
   programId = null,
 }: PlanOptions) {
   const e = engagement || {};
@@ -283,7 +287,11 @@ function planEngagement({
       return { proceed: true, kind: "program", reason: "ambient_program_question" };
     // No verdict, no reply. A fallback that answered anything naming the program spoke up on
     // "is netic a clanker?" the one time the classifier timed out.
-    if (e.error) return { proceed: false, reason: "classifier_unavailable" };
+    if (e.error) {
+      if (botInThread && questionShaped(question))
+        return { proceed: true, kind: "program", reason: "classifier_error_thread_reply" };
+      return { proceed: false, reason: "classifier_unavailable" };
+    }
     return { proceed: false, reason: "ambient_chatter" };
   }
 
@@ -296,7 +304,11 @@ function planEngagement({
   // there still gets its answer; the silence rule is for channels where people talk to each other.
   if (namedProgramQuestion(question))
     return { proceed: true, kind: "program", support: true, reason: "ambient_named_program_question" };
-  if (e.error) return { proceed: false, reason: "classifier_error_silent" };
+  if (e.error) {
+    if (botInThread && questionShaped(question))
+      return { proceed: true, kind: "program", reason: "classifier_error_thread_reply" };
+    return { proceed: false, reason: "classifier_error_silent" };
+  }
   if (e.engage && PROGRAM_INTENTS.has(e.intent ?? ""))
     return { proceed: true, kind: "program", support: true, reason: "help_support" };
   return { proceed: false, reason: "help_chatter" };
