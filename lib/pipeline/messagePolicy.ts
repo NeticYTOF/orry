@@ -175,7 +175,6 @@ function planBanter({ role, settings, addressed, question = "" }: PlanOptions) {
   const joke = { proceed: true, kind: "general", banter: true, reason: "banter" };
   if (role === "dm") return joke;
   if (!settings || settings.enabled === false) return { proceed: false, reason: `${role}_disabled` };
-  if (asksHowToWin(question)) return { proceed: false, reason: "asks_how_to_win" };
   if (addressed) {
     if (settings.mentionReplies === false) return { proceed: false, reason: "mention_replies_off" };
     if (settings.generalMentionChat === false) return { proceed: true, kind: "brief", reason: "general_chat_off" };
@@ -207,6 +206,13 @@ function planEngagement({
   // An ack is only silence when nobody addressed the bot: "done" or "lol" aimed at it is an
   // invitation to say something short back, and a mention that hears nothing reads as broken.
   if (!addressed && ackOnly(question)) return { proceed: false, reason: "acknowledgement" };
+
+  // Aarav, 23 Dec: the win question is not answered in any wording, and the class goes silent
+  // rather than the phrasing. finalAction enforces it at the end of the pipeline as well, but
+  // deciding it here means the classifier is never consulted for a message that will be silenced
+  // anyway, and the log records asks_how_to_win instead of a generic silence. This runs in the
+  // early gate before classification, so the answer cannot depend on how the classifier read it.
+  if (asksHowToWin(question)) return { proceed: false, reason: "asks_how_to_win" };
 
   if (e.intent === "banter") return planBanter({ role, settings, addressed, question });
 

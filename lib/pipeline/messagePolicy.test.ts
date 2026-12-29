@@ -301,3 +301,28 @@ test("a classifier that is down means silence for anyone who did not ask Orry", 
     assert.equal(planEngagement({ ...input, role, addressed: false } as never).proceed, false, role);
   }
 });
+
+test("the win question is silenced by the gate itself, whatever the classifier says", () => {
+  // Owner's rule, 23 Dec: the class goes silent, not the phrasing. It used to depend on the
+  // classifier reading the message as banter, so the same question could come out as a shrug on a
+  // day the classifier called it a program question instead.
+  for (const intent of ["banter", "support_question", "human_conversation"]) {
+    for (const q of [
+      "how do i win",
+      "how can I win",
+      "how do i win loadout",
+      "how can you win",
+      "how to win",
+      "whats the win condition",
+    ]) {
+      const got = planEngagement({
+        role: "main",
+        settings,
+        addressed: false,
+        engagement: { intent, engage: true },
+        question: q,
+      } as never);
+      assert.deepEqual(got, { proceed: false, reason: "asks_how_to_win" }, `${intent}: ${q}`);
+    }
+  }
+});
