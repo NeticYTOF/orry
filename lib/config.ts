@@ -21,7 +21,11 @@ const DEFAULT_MODEL = "deepseek-v4-flash-free";
 const DEFAULT_INTENT_MODEL = "gpt-5.4-nano";
 
 const DEFAULT_VISION_MODEL = "mimo-v2.5-free";
-const DEFAULT_REFRESH_INTERVAL_MIN = 60;
+// Aarav, 29 Dec: "Do what only crawl taht once ever 24 hours". The corpus is crawled once a day
+// instead of every hour, which also cuts the request pattern that got this box's IP blocked by
+// Hack Club's WAF. A failed or missed refresh changes nothing: the previous copy stays in
+// source_cache and is served until a crawl succeeds.
+const DEFAULT_REFRESH_INTERVAL_MIN = 1440;
 
 const NINE_ROUTER_BASE_URL = "http://rivet.railway.internal:20128/v1";
 const HCAI_BASE_URL = "https://ai.hackclub.com/proxy/v1";
