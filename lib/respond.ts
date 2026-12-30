@@ -1156,8 +1156,14 @@ async function respond({
   const botUserId = (config && config.slack && config.slack.botUserId) || null;
   const botInThread = Boolean(
     inThread &&
-      (pendingQuestion ||
-        threadMessages.some((m: any) => Boolean(m && (m.bot_id || (botUserId && m.user === botUserId))))),
+    (pendingQuestion ||
+      threadMessages.some((m: any) => Boolean(m && (m.bot_id || (botUserId && m.user === botUserId))))),
+  );
+  // A bot that is not Orry is already answering in this thread (Goose Lee in #loadout). An
+  // unaddressed message here belongs to that conversation, so it is silence whatever the
+  // classifier thinks. Aarav, 31 Dec.
+  const otherBotInThread = Boolean(
+    inThread && threadMessages.some((m: any) => Boolean(m && m.bot_id && (!botUserId || m.bot_id !== botUserId))),
   );
   const recentMessages = inThread ? [] : await recentChannelContext({ seedClient, channel, messageTs });
   const recentChat = engagement.formatRecent(
@@ -1193,6 +1199,7 @@ async function respond({
     question: pendingQuestion ? effectiveQuestion : trimmed,
     threadText: String(threadContext || ""),
     botInThread,
+    otherBotInThread,
     programId,
     engagement: engaged,
   });
@@ -1219,7 +1226,9 @@ async function respond({
     trace.finish({ finalAction: "brief", reason: plan.reason });
     return true;
   }
-  if (plan.banter && !prog?.shadowMode && (isAddressed || programs.aiAnswersEnabled(programId))) {
+  // Banter is a second layer only: it runs on a message the decision model already decided to
+  // answer, never on its own. Unasked banter is silence. Aarav, 31 Dec.
+  if (plan.banter && !prog?.shadowMode && isAddressed) {
     const played = await banter.banter({ message: trimmed, recentChat, unasked: !isAddressed }, prog, channel);
     if (played.kind === "real_question") {
       // The classifier heard a joke and the second look did not: answer it properly.

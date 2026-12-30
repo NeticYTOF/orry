@@ -189,10 +189,17 @@ test("parseContextResult is strict and fails closed", () => {
     directedAtHuman: false,
     recentOrryParticipation: true,
     programRelevance: "relevant",
+    // A reply with no confidence is not a confident one: it defaults to low, which is silence for
+    // a message nobody addressed to Orry.
+    confidence: "low",
   });
   assert.equal(intent.parseContextResult("HELP_NEEDED"), null);
   assert.equal(intent.parseContextResult(`${valid.slice(0, -1)},"extra":true}`), null);
   assert.equal(intent.parseContextResult(valid.replace("true", '"true"')), null);
+  // confidence round-trips when it is there, and an unknown value falls back to low rather than
+  // through as something the gate might read as certain.
+  assert.equal(intent.parseContextResult(`${valid.slice(0, -1)},"confidence":"high"}`).confidence, "high");
+  assert.equal(intent.parseContextResult(`${valid.slice(0, -1)},"confidence":"certain"}`).confidence, "low");
 });
 
 test("parseContextResult tolerates a markdown code fence and surrounding prose", () => {
@@ -202,6 +209,7 @@ test("parseContextResult tolerates a markdown code fence and surrounding prose",
     directedAtHuman: false,
     recentOrryParticipation: false,
     programRelevance: "relevant",
+    confidence: "high",
   };
   const body = JSON.stringify(obj, null, 2);
   assert.deepEqual(intent.parseContextResult("```json\n" + body + "\n```"), obj);

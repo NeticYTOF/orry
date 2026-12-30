@@ -36,6 +36,17 @@ answer.getGroundedAnswer = async () => null;
 answer.getAnswerOrChat = async () => null;
 let realComplete: typeof llm.complete;
 let realClassify: typeof intent.classifyIntent;
+// An unaddressed message is answered only at high confidence, so these fixtures hand the pipeline
+// the structured verdict the real classifier returns rather than a bare string.
+const confident = (verdict: string) => ({
+  verdict,
+  confidence: "high",
+  addressedToOrry: false,
+  directedAtHuman: false,
+  recentOrryParticipation: false,
+  programRelevance: "relevant",
+});
+
 let savedFaq: string[];
 before(() => {
   savedFaq = config.slack.faqChannels || [];
@@ -58,8 +69,9 @@ before(() => {
   // one needs a model, and an unreachable classifier is now silence, so tests
   // about the reply path need this healthy default; tests about chatter or an
   // outage override it.
+
   realClassify = intent.classifyIntent;
-  intent.classifyIntent = async () => intent.HELP_NEEDED;
+  intent.classifyIntent = async () => confident(intent.HELP_NEEDED);
 });
 after(() => {
   intent.classifyIntent = realClassify;
@@ -204,7 +216,7 @@ test("gap recording is gated on engagement: chatter records nothing, an engaged 
 
   const originalIntent = intent.classifyIntent;
   intent.classifyIntent = async (message: string) =>
-    /project wont load/.test(message) ? intent.HELP_NEEDED : intent.CASUAL_CHAT;
+    confident(/project wont load/.test(message) ? intent.HELP_NEEDED : intent.CASUAL_CHAT);
   const restoreAnswers = stubAnswers(async () => ({ source: null, answer: "hmm not sure on that one" }));
   const restoreCache = stubNoCache();
 
@@ -406,7 +418,7 @@ test("respond tells the model when the channel it's replying in is the help chan
 
   const seen: boolean[] = [];
   const originalIntent = intent.classifyIntent;
-  intent.classifyIntent = async () => intent.HELP_NEEDED;
+  intent.classifyIntent = async () => confident(intent.HELP_NEEDED);
   const restoreAnswers = stubAnswers(async (_q: unknown, _c: unknown, _ctx: unknown, opts: AnswerOptions = {}) => {
     seen.push(opts.inHelpChannel === true);
     return { source: "Acme Docs", answer: "here is the launch status" };
@@ -470,7 +482,7 @@ test("a message the gate rejects never reaches Slack, even mid-stream", async ()
     return { source: null, answer: "well actually, the thing about rust is" };
   };
   answer.getAnswerOrChat = async () => ({ source: null, answer: "well actually, the thing about rust is" });
-  intent.classifyIntent = async () => intent.CASUAL_CHAT;
+  intent.classifyIntent = async () => confident(intent.CASUAL_CHAT);
 
   try {
     context.addToThread("t-followup-structured", "user", "where do I submit?", "U-followup", "C-followup");
@@ -534,7 +546,7 @@ test("a message the gate accepts is answered normally", async () => {
       return { source: "Acme Docs", answer: "check your canvas size" };
     },
   );
-  intent.classifyIntent = async () => intent.HELP_NEEDED;
+  intent.classifyIntent = async () => confident(intent.HELP_NEEDED);
 
   try {
     const replied = await respond.respond({
@@ -722,6 +734,7 @@ test("HELP_ONLY consumes structured intent and preserves Orry follow-up context"
     directedAtHuman: false,
     recentOrryParticipation: true,
     programRelevance: "relevant",
+    confidence: "high",
     needsHelp: true,
     shouldAttemptAnswer: true,
     threadMessages: options.threadMessages,
@@ -754,7 +767,7 @@ test("an OFF_TOPIC verdict stays quiet and is not filed as a docs gap", async ()
     if (onText) onText("flexbox has a few ways to do that");
     return { source: null, answer: "flexbox has a few ways to do that" };
   };
-  intent.classifyIntent = async () => intent.OFF_TOPIC;
+  intent.classifyIntent = async () => confident(intent.OFF_TOPIC);
 
   try {
     const replied = await respond.respond({
@@ -828,7 +841,7 @@ test("the answer call is handed the program record and the channel it is in", as
       return { source: "Acme Docs", answer: "check the docs" };
     },
   );
-  intent.classifyIntent = async () => intent.HELP_NEEDED;
+  intent.classifyIntent = async () => confident(intent.HELP_NEEDED);
 
   try {
     await respond.respond({
@@ -884,7 +897,7 @@ test("a validated answer is one Slack call, with no placeholder", async () => {
 test("the instant path still respects the gate", async () => {
   const client = fakeClient();
   const originalIntent = intent.classifyIntent;
-  intent.classifyIntent = async () => intent.CASUAL_CHAT;
+  intent.classifyIntent = async () => confident(intent.CASUAL_CHAT);
 
   try {
     const progId = require("./programs").forChannel("C1").id;
@@ -980,7 +993,7 @@ test("an unaddressed hand-back is deleted and not recorded as a docs gap", async
 
   const restoreAnswers = stubAnswers(async () => ({ source: null, answer: handBack }));
   const restoreCache = stubNoCache();
-  intent.classifyIntent = async () => intent.HELP_NEEDED;
+  intent.classifyIntent = async () => confident(intent.HELP_NEEDED);
 
   const gapsBefore = db.topGaps(200).length;
 
@@ -1013,7 +1026,7 @@ test("an unclear verdict is silence, not the mention fallback", async () => {
 
   const restoreAnswers = stubAnswers(async () => ({ source: null, answer: "", unclear: true }));
   const restoreCache = stubNoCache();
-  intent.classifyIntent = async () => intent.HELP_NEEDED;
+  intent.classifyIntent = async () => confident(intent.HELP_NEEDED);
 
   const gapsBefore = db.topGaps(200).length;
 
@@ -1093,7 +1106,7 @@ test("an unaddressed deterministic answer still requires support intent", async 
     direct: true,
     answer: "PS5 Digital, 825gb +wireless controller is 11,400 px.",
   });
-  intent.classifyIntent = async () => intent.CASUAL_CHAT;
+  intent.classifyIntent = async () => confident(intent.CASUAL_CHAT);
 
   try {
     const replied = await respond.respond({
@@ -1119,7 +1132,7 @@ test("an ordinary ungrounded answer is still thrown away by the gate", async () 
   const originalIntent = intent.classifyIntent;
 
   lookup.answerOrChat = async () => ({ source: null, answer: "yeah man totally" });
-  intent.classifyIntent = async () => intent.CASUAL_CHAT;
+  intent.classifyIntent = async () => confident(intent.CASUAL_CHAT);
 
   try {
     const replied = await respond.respond({
@@ -1211,7 +1224,7 @@ test("help channel answers an unclear question with the uncertainty text and fil
     suggestedSource: { name: "Loadout — rewards", url: "https://docs.example.org/rewards" },
   }));
   const restoreCache = stubNoCache();
-  intent.classifyIntent = async () => intent.HELP_NEEDED;
+  intent.classifyIntent = async () => confident(intent.HELP_NEEDED);
 
   await withHelpProgram({ id: "help-unclear" }, async (_programId: string, channel: string) => {
     const client = richClient();
@@ -1251,7 +1264,7 @@ test("a ping in the help channel gets the answer and files no ticket", async () 
 
   const restoreAnswers = stubAnswers(async () => ({ source: null, answer: "you can use wokwi simulator" }));
   const restoreCache = stubNoCache();
-  intent.classifyIntent = async () => intent.HELP_NEEDED;
+  intent.classifyIntent = async () => confident(intent.HELP_NEEDED);
 
   await withHelpProgram({ id: "help-firmware" }, async (_programId: string, channel: string) => {
     const client = richClient();
@@ -1287,7 +1300,7 @@ test("help channel stays quiet when gate returns OFF_TOPIC in thread", async () 
     if (onText) onText("here is some advice");
     return { source: null, answer: "here is some advice" };
   };
-  intent.classifyIntent = async () => intent.OFF_TOPIC;
+  intent.classifyIntent = async () => confident(intent.OFF_TOPIC);
 
   try {
     const replied = await respond.respond({
@@ -1316,7 +1329,7 @@ test("an ungrounded answer in help declines with uncertainty even when ORRY_REQU
     answer: "i am not sure about grant amounts",
   }));
   const restoreCache = stubNoCache();
-  intent.classifyIntent = async () => intent.HELP_NEEDED;
+  intent.classifyIntent = async () => confident(intent.HELP_NEEDED);
   process.env.ORRY_REQUIRE_GROUNDED_ANSWER = "1";
 
   await withHelpProgram({ id: "help-grounded-req" }, async (_programId: string, channel: string) => {
@@ -1469,7 +1482,7 @@ test("a meta source or channel redirect stays unposted in a DM, with uncertainty
     answer: "there is no confirmed answer, ask in #help-channel",
   }));
   const restoreCache = stubNoCache();
-  intent.classifyIntent = async () => intent.HELP_NEEDED;
+  intent.classifyIntent = async () => confident(intent.HELP_NEEDED);
   process.env.ORRY_REQUIRE_GROUNDED_ANSWER = "1";
 
   try {
@@ -1602,7 +1615,7 @@ test("a support question in an active help channel gets the answer and files no 
     answer: "here is how to get started with your project",
   }));
   const restoreCache = stubNoCache();
-  intent.classifyIntent = async () => intent.HELP_NEEDED;
+  intent.classifyIntent = async () => confident(intent.HELP_NEEDED);
 
   await withHelpProgram({ id: "one-terminal" }, async (_programId: string, channel: string) => {
     const client = richClient();
@@ -1668,7 +1681,7 @@ test("answer generation throwing gives an addressed question an honest decline a
   const db = require("./db");
   const originalStream = answer.getAnswerOrChatStream;
   const originalIntent = intent.classifyIntent;
-  intent.classifyIntent = async () => intent.HELP_NEEDED;
+  intent.classifyIntent = async () => confident(intent.HELP_NEEDED);
   answer.getAnswerOrChatStream = async (_q: string, _c: string, _ctx: string, { onText }: StreamOptions = {}) => {
     if (onText) onText("something partial");
     await new Promise<void>((resolve) => setTimeout(resolve, 10));
@@ -1732,7 +1745,7 @@ test("prevent public reasoning and instruction leak in respond()", async () => {
   const client = fakeClient();
   const originalIntent = intent.classifyIntent;
 
-  intent.classifyIntent = async () => intent.HELP_NEEDED;
+  intent.classifyIntent = async () => confident(intent.HELP_NEEDED);
   const restoreAnswers = stubAnswers(async () => ({
     source: null,
     answer:
@@ -1861,7 +1874,7 @@ test("HELP_ONLY rejects intent before answer generation and ticket creation", as
       answerCalls += 1;
       return { source: "Docs", answer: "must not be used" };
     };
-    intent.classifyIntent = async () => intent.CASUAL_CHAT;
+    intent.classifyIntent = async () => confident(intent.CASUAL_CHAT);
     try {
       const handled = await respond.respond({
         client,
@@ -1890,7 +1903,7 @@ test("chatter that clears the noise filter still selects no helper and opens no 
       const originalLookup = lookup.answerOrChat;
       const originalIntent = intent.classifyIntent;
       lookup.answerOrChat = async () => ({ source: "Docs", answer: "must not be used" });
-      intent.classifyIntent = async () => intent.CASUAL_CHAT;
+      intent.classifyIntent = async () => confident(intent.CASUAL_CHAT);
       try {
         const handled = await respond.respond({
           client,
@@ -1932,7 +1945,7 @@ test("grounded HELP_ONLY support still answers when tickets are disabled", async
           },
         ],
       });
-      intent.classifyIntent = async () => intent.HELP_NEEDED;
+      intent.classifyIntent = async () => confident(intent.HELP_NEEDED);
       try {
         const handled = await respond.respond({
           client,
@@ -1960,7 +1973,7 @@ test("an accepted support question with no grounded answer stays quiet and files
     const originalLookup = lookup.answerOrChat;
     const originalIntent = intent.classifyIntent;
     lookup.answerOrChat = async () => ({ source: null, answer: "I am not sure" });
-    intent.classifyIntent = async () => intent.HELP_NEEDED;
+    intent.classifyIntent = async () => confident(intent.HELP_NEEDED);
     try {
       const handled = await respond.respond({
         client,
@@ -1991,7 +2004,7 @@ test("persisted aiAnswers=false skips answer generation and stays silent with no
       answerCalls += 1;
       return { source: "Docs", answer: "must not be used" };
     };
-    intent.classifyIntent = async () => intent.HELP_NEEDED;
+    intent.classifyIntent = async () => confident(intent.HELP_NEEDED);
     try {
       const handled = await respond.respond({
         client,
@@ -2018,7 +2031,7 @@ test("a grounded answer in help files no ticket and carries no ticket buttons", 
     const client = richClient();
     const originalIntent = intent.classifyIntent;
     const restoreAnswers = stubAnswers(async () => ({ source: "Docs", answer: "export as PNG at native size" }));
-    intent.classifyIntent = async () => intent.HELP_NEEDED;
+    intent.classifyIntent = async () => confident(intent.HELP_NEEDED);
     try {
       const handled = await respond.respond({
         client,
@@ -2053,7 +2066,7 @@ test("resolving twice records one transition and posts one confirmation; an unau
     const client = richClient();
     const originalIntent = intent.classifyIntent;
     const restoreAnswers = stubAnswers(async () => ({ source: "Docs", answer: "ok" }));
-    intent.classifyIntent = async () => intent.HELP_NEEDED;
+    intent.classifyIntent = async () => confident(intent.HELP_NEEDED);
     try {
       // respond no longer files tickets; seed one the way history or the dashboard would.
       const ticketId = db.createTicket({
@@ -2092,7 +2105,7 @@ test("an unanswerable help question stays silent and files no ticket: no special
       const originalIntent = intent.classifyIntent;
       const restoreAnswers = stubAnswers(async () => ({ source: null, answer: "", unclear: true }));
       const restoreCache = stubNoCache();
-      intent.classifyIntent = async () => intent.HELP_NEEDED;
+      intent.classifyIntent = async () => confident(intent.HELP_NEEDED);
       require("./db").syncHelper({ programId, userId: "U-SPECIALIST", source: "manual" });
       try {
         const handled = await respond.respond({
@@ -2137,7 +2150,7 @@ test("a program's reply signature ends its genuine answers (grounded and convers
     const client = richClient();
     const oi = intent.classifyIntent;
     const restoreAnswers = stubAnswers(async () => ({ source: "Docs", answer: "Tier 2 needs a testbench." }));
-    intent.classifyIntent = async () => intent.HELP_NEEDED;
+    intent.classifyIntent = async () => confident(intent.HELP_NEEDED);
     try {
       await respond.respond({
         client,
@@ -2160,7 +2173,7 @@ test("a program's reply signature ends its genuine answers (grounded and convers
   await withHelpProgram({ id: "hw-sig-chat", replySignature: SIG }, async (_programId: string, channel: string) => {
     const client = richClient();
     const oi = intent.classifyIntent;
-    intent.classifyIntent = async () => intent.HELP_NEEDED;
+    intent.classifyIntent = async () => confident(intent.HELP_NEEDED);
     const restoreAnswers = stubAnswers(async () => ({
       source: null,
       answer: "yeah the iCE40 board handles that fine",
@@ -2218,7 +2231,7 @@ test("the reply signature is never stapled to a fallback or an escalation acknow
       const oi = intent.classifyIntent;
       const restoreAnswers = stubAnswers(async () => ({ source: null, answer: "", unclear: true }));
       const restoreCache = stubNoCache();
-      intent.classifyIntent = async () => intent.HELP_NEEDED;
+      intent.classifyIntent = async () => confident(intent.HELP_NEEDED);
       try {
         await respond.respond({
           client,
@@ -2256,7 +2269,7 @@ test("reply signature stays scoped to its program — an unsigned program never 
     const client = richClient();
     const oi = intent.classifyIntent;
     const restoreAnswers = stubAnswers(async () => ({ source: "Docs", answer: "export as PNG at native size" }));
-    intent.classifyIntent = async () => intent.HELP_NEEDED;
+    intent.classifyIntent = async () => confident(intent.HELP_NEEDED);
     try {
       await respond.respond({
         client,
@@ -2284,7 +2297,7 @@ test("chatter addressed in a help channel gets one short line and opens no ticke
     const client = richClient();
     const originalIntent = intent.classifyIntent;
     const restoreAnswers = stubAnswers(async () => ({ source: null, answer: "haha yeah" }));
-    intent.classifyIntent = async () => intent.CASUAL_CHAT;
+    intent.classifyIntent = async () => confident(intent.CASUAL_CHAT);
     try {
       const handled = await respond.respond({
         client,
@@ -2318,7 +2331,7 @@ test("an off-topic question in a program scoped to itself stays silent and creat
   const client = richClient();
   const originalIntent = intent.classifyIntent;
   const originalAnswer = answer.getAnswerOrChatStream;
-  intent.classifyIntent = async () => intent.OFF_TOPIC;
+  intent.classifyIntent = async () => confident(intent.OFF_TOPIC);
   answer.getAnswerOrChatStream = async () => ({ source: null, answer: "" });
   try {
     const handled = await respond.respond({
@@ -2352,7 +2365,7 @@ test("two tenants asking the identical question in their own help channels are e
   const client = richClient();
   const originalIntent = intent.classifyIntent;
   const restoreAnswers = stubAnswers(async () => ({ source: "Docs", answer: "same answer for everyone" }));
-  intent.classifyIntent = async () => intent.HELP_NEEDED;
+  intent.classifyIntent = async () => confident(intent.HELP_NEEDED);
   try {
     await respond.respond({
       client,
@@ -2391,7 +2404,7 @@ test("public_tickets_enabled=false: Orry still answers, but no ticket is created
     const client = richClient();
     const originalIntent = intent.classifyIntent;
     const restoreAnswers = stubAnswers(async () => ({ source: "Docs", answer: "still answering" }));
-    intent.classifyIntent = async () => intent.HELP_NEEDED;
+    intent.classifyIntent = async () => confident(intent.HELP_NEEDED);
     try {
       const handled = await respond.respond({
         client,
@@ -2418,7 +2431,7 @@ test("public_tickets_enabled=true (default): a same-thread follow-up is answered
     const originalIntent = intent.classifyIntent;
     let answerText = "first answer";
     const restoreAnswers = stubAnswers(async () => ({ source: "Docs", answer: answerText }));
-    intent.classifyIntent = async () => intent.HELP_NEEDED;
+    intent.classifyIntent = async () => confident(intent.HELP_NEEDED);
     try {
       await respond.respond({
         client,
@@ -2457,7 +2470,7 @@ test("HELP_ONLY answers HELP_NEEDED, drops on CASUAL_CHAT", async () => {
     const originalIntent = intent.classifyIntent;
     try {
       let restoreAnswers = stubAnswers(async () => ({ source: "Docs", answer: "held answer text" }));
-      intent.classifyIntent = async () => intent.HELP_NEEDED;
+      intent.classifyIntent = async () => confident(intent.HELP_NEEDED);
       const clientOk = richClient();
       const handledOk = await respond.respond({
         client: clientOk,
@@ -2474,7 +2487,7 @@ test("HELP_ONLY answers HELP_NEEDED, drops on CASUAL_CHAT", async () => {
       restoreAnswers();
 
       restoreAnswers = stubAnswers(async () => ({ source: null, answer: "should never surface" }));
-      intent.classifyIntent = async () => intent.CASUAL_CHAT;
+      intent.classifyIntent = async () => confident(intent.CASUAL_CHAT);
       const clientDrop = richClient();
       const handledDrop = await respond.respond({
         client: clientDrop,
@@ -2568,7 +2581,7 @@ test("OFF_TOPIC in a help channel stays silent", async () => {
       source: null,
       answer: "that one belongs to another program, try their channel",
     });
-    intent.classifyIntent = async () => intent.OFF_TOPIC;
+    intent.classifyIntent = async () => confident(intent.OFF_TOPIC);
     try {
       const client = richClient();
       const handled = await respond.respond({
@@ -2591,7 +2604,7 @@ test("ALWAYS mode answers addressed chatter with one short line, and opens no ti
   await withHelpProgram({ id: "charworthy" }, async (_programId: string, channel: string) => {
     const originalIntent = intent.classifyIntent;
     const restoreAnswers = stubAnswers(async () => ({ source: null, answer: "haha yeah" }));
-    intent.classifyIntent = async () => intent.CASUAL_CHAT;
+    intent.classifyIntent = async () => confident(intent.CASUAL_CHAT);
     try {
       const client = richClient();
       const handled = await respond.respond({
@@ -2618,7 +2631,7 @@ test("neither chatter addressed at orry nor a real support question files a tick
   await withHelpProgram({ id: "charground" }, async (_programId: string, channel: string) => {
     const originalIntent = intent.classifyIntent;
     const restoreAnswers = stubAnswers(async () => ({ source: "Docs", answer: "export as PNG at native size" }));
-    intent.classifyIntent = async () => intent.CASUAL_CHAT;
+    intent.classifyIntent = async () => confident(intent.CASUAL_CHAT);
     try {
       const client = richClient();
       await respond.respond({
@@ -2631,7 +2644,7 @@ test("neither chatter addressed at orry nor a real support question files a tick
       });
       assert.equal(db.getTicketByThreadTs("t-char-ground-2"), null, "addressed chatter is general chat, not a ticket");
 
-      intent.classifyIntent = async () => intent.HELP_NEEDED;
+      intent.classifyIntent = async () => confident(intent.HELP_NEEDED);
       const client2 = richClient();
       await respond.respond({
         client: client2,
@@ -2654,7 +2667,7 @@ test("shadow program evaluates but posts nothing publicly", async () => {
   await withHelpProgram({ id: "charshadow", shadowMode: true }, async (_programId: string, channel: string) => {
     const originalIntent = intent.classifyIntent;
     const restoreAnswers = stubAnswers(async () => ({ source: "Docs", answer: "a grounded answer" }));
-    intent.classifyIntent = async () => intent.HELP_NEEDED;
+    intent.classifyIntent = async () => confident(intent.HELP_NEEDED);
     try {
       const client = richClient();
       await respond.respond({
@@ -2718,7 +2731,7 @@ test("accepted support with model outage files no ticket, stays quiet and claims
       name: "Setup docs",
       url: "https://docs.example.org/setup",
     });
-    intent.classifyIntent = async () => intent.HELP_NEEDED;
+    intent.classifyIntent = async () => confident(intent.HELP_NEEDED);
     try {
       const client = richClient();
       const handled = await respond.respond({
@@ -2750,7 +2763,7 @@ test("HELP_ONLY suppresses hand-back clarification questions outside help", asyn
   programs.invalidate();
   const restoreAnswers = stubAnswers(async () => ({ source: null, answer: "sorry, what do you mean?" }));
   const restoreCache = stubNoCache();
-  intent.classifyIntent = async () => intent.HELP_NEEDED;
+  intent.classifyIntent = async () => confident(intent.HELP_NEEDED);
   try {
     const client = richClient();
     const handled = await respond.respond({
@@ -2782,7 +2795,7 @@ test("a help-channel 'X or Y' clarification is asked in the help channel", async
     const originalIntent = intent.classifyIntent;
     const restoreAnswers = stubAnswers(async () => ({ source: "Docs", answer: "Do you mean Bolts or Track XP?" }));
     const restoreCache = stubNoCache();
-    intent.classifyIntent = async () => intent.HELP_NEEDED;
+    intent.classifyIntent = async () => confident(intent.HELP_NEEDED);
     try {
       const client = richClient();
       const handled = await respond.respond({
@@ -2816,7 +2829,7 @@ test("a pinned CLARIFY rule asks in a main channel, and is skipped when the mess
   const originalIntent = intent.classifyIntent;
   const restoreAnswers = stubAnswers(async () => ({ source: null, answer: "hmm not sure on that one" }));
   const restoreCache = stubNoCache();
-  intent.classifyIntent = async () => intent.HELP_NEEDED;
+  intent.classifyIntent = async () => confident(intent.HELP_NEEDED);
   try {
     const asked = richClient();
     await respond.respond({
@@ -2860,7 +2873,7 @@ test("a grounded answer with an ASSUMPTION leads with the answer and keeps the n
     assumption: "Assuming you mean the Acme program.",
   }));
   const restoreCache = stubNoCache();
-  intent.classifyIntent = async () => intent.HELP_NEEDED;
+  intent.classifyIntent = async () => confident(intent.HELP_NEEDED);
 
   try {
     await respond.respond({

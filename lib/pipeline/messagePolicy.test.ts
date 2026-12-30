@@ -286,9 +286,13 @@ test("a Loadout question the docs do not cover is a refusal, not silence", () =>
 test("the classifier's program verdict is not overruled by a word list", () => {
   const plan = (question: string, engagement: object) =>
     planEngagement({ role: "main", settings, question, programId: "loadout", engagement } as never).proceed;
-  const program = { intent: "support_question", engage: true };
+  const program = { intent: "support_question", engage: true, confidence: "high" };
   for (const q of ["can i use ai", "when does it start?", "explain requisitions", "how old do i have to be"])
     assert.equal(plan(q, program), true, q);
+  // Nobody addressed these, so the decision model's own certainty decides: anything below high is
+  // silence, and a verdict with no confidence at all is not a confident one.
+  for (const confidence of ["medium", "low", undefined])
+    assert.equal(plan("can i use ai", { ...program, confidence }), false, String(confidence));
   assert.equal(plan("how do i do this", program), false, "names nothing and has no thread");
   assert.equal(plan("is ai going to replace us", { intent: "human_conversation" }), false);
   assert.equal(plan("is ai going to replace us", { error: "timeout" }), false, "no verdict, no subject");
@@ -325,4 +329,99 @@ test("the win question is silenced by the gate itself, whatever the classifier s
       assert.deepEqual(got, { proceed: false, reason: "asks_how_to_win" }, `${intent}: ${q}`);
     }
   }
+});
+
+// Aarav, 31 Dec: "dont unaided banter from posting, make it the 2nd layer after the decision model
+// which decided whether to talk or not". Unasked banter is silence, and the bar for talking at all
+// is the decision model being certain.
+test("unasked banter is silence, however question shaped it looks", () => {
+  for (const question of ["how much bread for you to count?", "are goose dum", "who is goose lee"]) {
+    for (const role of ["main", "organizer", "help"]) {
+      assert.deepEqual(
+        planEngagement({
+          role,
+          settings,
+          addressed: false,
+          question,
+          engagement: { intent: "banter", engage: true, confidence: "high" },
+        } as never),
+        { proceed: false, reason: "ambient_banter_off" },
+        `${role}: ${question}`,
+      );
+    }
+  }
+});
+
+test("banter is still a second layer on a message somebody sent Orry", () => {
+  const planned = planEngagement({
+    role: "main",
+    settings,
+    addressed: true,
+    addressedHow: "mention",
+    question: "are goose dum",
+    engagement: { intent: "banter", engage: true, confidence: "high" },
+  } as never);
+  assert.deepEqual(planned, { proceed: true, kind: "general", banter: true, reason: "banter" });
+});
+
+test("another bot's thread is that bot's conversation, not Orry's", () => {
+  const input = {
+    role: "main",
+    settings,
+    addressed: false,
+    question: "what is your name",
+    engagement: { intent: "support_question", engage: true, confidence: "high" },
+  };
+  // A confident program question on its own still answers.
+  assert.deepEqual(planEngagement({ ...input } as never), {
+    proceed: true,
+    kind: "program",
+    reason: "ambient_program_question",
+  });
+  // The same message in a thread where Goose Lee is answering is silence: the classifier is
+  // certain it is a question, and it is still not Orry's to answer.
+  assert.deepEqual(planEngagement({ ...input, otherBotInThread: true } as never), {
+    proceed: false,
+    reason: "ambient_chatter",
+  });
+});
+
+test("a question that names the program needs no confidence, and one that names nothing does", () => {
+  const ask = (question: string, confidence: string) =>
+    planEngagement({
+      role: "main",
+      settings,
+      addressed: false,
+      question,
+      programId: "loadout",
+      engagement: { intent: "support_question", engage: true, confidence },
+    } as never).proceed;
+  // "loadout clearly": the message names the program's own things, so the model's hesitation does
+  // not silence it.
+  assert.equal(ask("what are the tracks?", "medium"), true);
+  assert.equal(ask("how do i ship my project", "low"), true);
+  // It names nothing the program owns, so it needs the model to be certain.
+  assert.equal(ask("what is your name", "medium"), false);
+  assert.equal(ask("where did you come from?", "medium"), false);
+});
+
+test("a confident question that nobody addressed is still the only kind that answers", () => {
+  const base = { role: "main", settings, addressed: false, question: "where did you come from?" };
+  assert.equal(
+    planEngagement({ ...base, engagement: { intent: "support_question", engage: true, confidence: "high" } } as never)
+      .proceed,
+    true,
+  );
+  assert.equal(
+    planEngagement({ ...base, engagement: { intent: "support_question", engage: true, confidence: "medium" } } as never)
+      .proceed,
+    false,
+  );
+  assert.equal(
+    planEngagement({
+      ...base,
+      engagement: { intent: "human_conversation", engage: false, confidence: "high" },
+    } as never).proceed,
+    false,
+  );
 });

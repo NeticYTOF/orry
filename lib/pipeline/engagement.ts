@@ -322,7 +322,10 @@ function fromDecision(res: JEVResult | null, source: "jev" | "vey") {
     return { engage: false, intent: null, error: res.errorKind || "unknown", source };
   }
   const intentName = res.intent || res.decision?.intent || null;
-  return { engage: res.action === "engage", intent: intentName, error: null, source };
+  // jev and vey are decision models with no confidence of their own, so their verdict is the
+  // decision. Both are off in production, where the intent classifier reports a real confidence and
+  // only "high" answers a message nobody addressed to Orry.
+  return { engage: res.action === "engage", intent: intentName, error: null, source, confidence: "high" };
 }
 
 function fromJev(res: JEVResult | null) {
@@ -349,9 +352,16 @@ async function fromLegacyIntent({
   // intent "human_conversation" - which reads as a classifier failure when the
   // classifier had in fact returned HELP_NEEDED.
   if (result.verdict === intent.HELP_NEEDED)
-    return { engage: true, intent: "support_question", error: null, source: "intent" };
+    return {
+      engage: true,
+      intent: "support_question",
+      error: null,
+      source: "intent",
+      confidence: result.confidence || "low",
+    };
   if (result.directedAtHuman) return { engage: false, intent: "human_conversation", error: null, source: "intent" };
-  if (result.verdict === intent.BANTER) return { engage: true, intent: "banter", error: null, source: "intent" };
+  if (result.verdict === intent.BANTER)
+    return { engage: true, intent: "banter", error: null, source: "intent", confidence: result.confidence || "low" };
   if (result.verdict === intent.OFF_TOPIC)
     return { engage: false, intent: "unrelated_chatter", error: null, source: "intent" };
   return {
@@ -591,7 +601,15 @@ async function classify(options: ClassifyOptions) {
     topical() &&
     FRAGMENT_SUBJECT.test(String(options.message || ""))
   ) {
-    return { engage: true, intent: "support_question", error: null, source: "fragment_rescue" };
+    return {
+      engage: true,
+      intent: "support_question",
+      error: null,
+      source: "fragment_rescue",
+      // The rescue only fires on a short question that names something the program owns, so it is
+      // as sure as a high-confidence verdict.
+      confidence: "high",
+    };
   }
   // "how does the toolbelt work?" is a question about the program, but the classifier
   // labelled it addressed_smalltalk and it was dropped here, so the answer path never ran
@@ -757,11 +775,13 @@ async function classifyWithModels({
   if (addressed && isIdentityQuestion(message)) {
     return { engage: true, intent: "addressed_general_request", error: null, source: "heuristic" };
   }
+  // Both of these are deterministic matches, not guesses: a known FAQ alias and "who leads <program>"
+  // name the program by construction, so they count as certain.
   if (lookup.isFaqAlias(message, program)) {
-    return { engage: true, intent: "support_question", error: null, source: "faq" };
+    return { engage: true, intent: "support_question", error: null, source: "faq", confidence: "high" };
   }
   if (isProgramPeopleQuestion(message)) {
-    return { engage: true, intent: "support_question", error: null, source: "heuristic" };
+    return { engage: true, intent: "support_question", error: null, source: "heuristic", confidence: "high" };
   }
   if (veyDecision.isEnabled()) {
     try {

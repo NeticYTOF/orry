@@ -122,7 +122,7 @@ test("recognized Loadout FAQ paraphrases are classified as program questions", a
     role: "main",
     addressed: true,
   });
-  expect(result).toEqual({ engage: true, intent: "support_question", error: null, source: "faq" });
+  expect(result).toEqual({ engage: true, intent: "support_question", error: null, source: "faq", confidence: "high" });
 });
 
 function client() {
@@ -199,6 +199,7 @@ beforeEach(() => {
         directedAtHuman: false,
         recentOrryParticipation: false,
         programRelevance: "none",
+        confidence: "high",
       };
     return legacyMode === "help"
       ? {
@@ -207,6 +208,7 @@ beforeEach(() => {
           directedAtHuman: false,
           recentOrryParticipation: false,
           programRelevance: "relevant",
+          confidence: "high",
         }
       : null;
   });

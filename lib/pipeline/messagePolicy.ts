@@ -61,6 +61,9 @@ interface EngagementResult {
   intent?: string | null;
   engage?: boolean;
   error?: string | null;
+  // The decision model's own certainty that this is a program question. Only "high" can answer a
+  // message nobody addressed to Orry.
+  confidence?: string | null;
 }
 interface PlanOptions {
   role: ChannelRole;
@@ -72,6 +75,9 @@ interface PlanOptions {
   // True when the message sits in a thread Orry has already spoken in: with the classifier down
   // that is the one deterministic signal that a question there is meant for him.
   botInThread?: boolean;
+  // True when a bot other than Orry has spoken in this thread. That thread is somebody else's
+  // conversation: an unaddressed message in it is not Orry's to answer.
+  otherBotInThread?: boolean;
   programId?: string | null;
   addressed?: boolean;
   addressedHow?: string;
@@ -171,7 +177,7 @@ function namedProgramQuestion(text: string) {
 // Someone is playing with Orry. Spoken to, he plays back. Not spoken to, he only joins in on a question
 // about himself or Goose Lee in the main channel: a help channel is for help, and a remark is not an
 // invitation.
-function planBanter({ role, settings, addressed, question = "" }: PlanOptions) {
+function planBanter({ role, settings, addressed }: PlanOptions) {
   const joke = { proceed: true, kind: "general", banter: true, reason: "banter" };
   if (role === "dm") return joke;
   if (!settings || settings.enabled === false) return { proceed: false, reason: `${role}_disabled` };
@@ -180,10 +186,12 @@ function planBanter({ role, settings, addressed, question = "" }: PlanOptions) {
     if (settings.generalMentionChat === false) return { proceed: true, kind: "brief", reason: "general_chat_off" };
     return joke;
   }
-  if (role === "help" || settings.ambientProgramReplies === false || settings.generalMentionChat === false)
-    return { proceed: false, reason: "ambient_banter_off" };
-  if (!questionShaped(question)) return { proceed: false, reason: "ambient_chatter" };
-  return joke;
+  // Aarav, 31 Dec: banter never decides on its own that a message is worth a reply. Unasked banter
+  // is silence here, and banter only runs as a second layer on a message the decision model already
+  // decided to answer. Before this, an unaddressed joke in #loadout could get a persona line back
+  // on the program's ai-answers setting alone, which is how it ended up joking inside other
+  // people's conversations.
+  return { proceed: false, reason: "ambient_banter_off" };
 }
 
 function planEngagement({
@@ -195,6 +203,7 @@ function planEngagement({
   question = "",
   threadText = "",
   botInThread = false,
+  otherBotInThread = false,
   programId = null,
 }: PlanOptions) {
   const e = engagement || {};
@@ -288,13 +297,21 @@ function planEngagement({
     if (
       PROGRAM_INTENTS.has(e.intent ?? "") &&
       questionShaped(question) &&
+      // Aarav, 31 Dec: nobody addressed this, so it is answered only when it is clearly the
+      // program's question. Either the decision model is certain, or the message itself names
+      // something the program owns ("what are the tracks", "how do i ship"). Anything else -
+      // banter, someone else's conversation, a question that would make sense about any bot - is
+      // silence. A verdict with no confidence attached counts as borderline.
+      (e.confidence === "high" || programSubject(question)) &&
+      // Another bot is already talking in this thread. That is that bot's conversation, not Orry's.
+      !otherBotInThread &&
       (!BARE_ASK.test(question) || inScope(threadText, programId))
     )
       return { proceed: true, kind: "program", reason: "ambient_program_question" };
     // No verdict, no reply. A fallback that answered anything naming the program spoke up on
     // "is netic a clanker?" the one time the classifier timed out.
     if (e.error) {
-      if (botInThread && questionShaped(question))
+      if (botInThread && !otherBotInThread && questionShaped(question))
         return { proceed: true, kind: "program", reason: "classifier_error_thread_reply" };
       return { proceed: false, reason: "classifier_unavailable" };
     }
@@ -311,7 +328,7 @@ function planEngagement({
   if (namedProgramQuestion(question))
     return { proceed: true, kind: "program", support: true, reason: "ambient_named_program_question" };
   if (e.error) {
-    if (botInThread && questionShaped(question))
+    if (botInThread && !otherBotInThread && questionShaped(question))
       return { proceed: true, kind: "program", reason: "classifier_error_thread_reply" };
     return { proceed: false, reason: "classifier_error_silent" };
   }

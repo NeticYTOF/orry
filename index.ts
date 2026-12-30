@@ -204,7 +204,10 @@ async function startBoundedSlackHandshake(app: any): Promise<void> {
   ]);
   if (timer) clearTimeout(timer);
   if (!started) {
-    log.error("bot", `socket mode did not connect within ${SLACK_START_TIMEOUT_MS}ms; exiting so the runner restarts it`);
+    log.error(
+      "bot",
+      `socket mode did not connect within ${SLACK_START_TIMEOUT_MS}ms; exiting so the runner restarts it`,
+    );
     process.exit(1);
   }
 }

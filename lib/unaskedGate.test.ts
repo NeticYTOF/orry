@@ -37,7 +37,20 @@ async function ask({
     { id: "loadout", name: "Loadout", channels: ["C-main"], mainChannel: "C-main", requireGroundedAnswer: true },
   ]);
   programs.invalidate();
-  intent.classifyIntent = async () => verdict;
+  // The real classifier answers with a structured verdict and a confidence, and an unaddressed
+  // message only answers at high confidence. A bare string would test the new silence path instead
+  // of the layer this file is about.
+  intent.classifyIntent = async () =>
+    typeof verdict === "string"
+      ? {
+          verdict,
+          confidence: "high",
+          addressedToOrry: Boolean(addressed),
+          directedAtHuman: false,
+          recentOrryParticipation: false,
+          programRelevance: "relevant",
+        }
+      : verdict;
   knowledge.getEvidenceContext = () => ({
     context: "",
     weakMatch: false,
@@ -168,8 +181,16 @@ const JOKE = "a duck called goose. i rest my case.";
 const banter = (reply: string, extra: Record<string, any> = {}) =>
   ask({ question: "are goose dum", verdict: intent.BANTER, reply, ...extra });
 
-test("a joke about Goose gets a joke, not a trip through the docs", async () => {
+test("an unasked joke about Goose is silence", async () => {
+  // Aarav, 31 Dec: unaided banter does not post. A joke nobody aimed at Orry gets nothing, however
+  // much it is about him or Goose Lee, and the model is not even asked.
   const { posts, prompts } = await banter(JOKE);
+  assert.deepEqual(posts, []);
+  assert.equal(prompts.length, 0);
+});
+
+test("a joke aimed at Orry still gets a joke, not a trip through the docs", async () => {
+  const { posts, prompts } = await banter(JOKE, { addressed: true });
   assert.match(posts.join(), /i rest my case/);
   assert.equal(prompts.length, 1, "no answer, fact check or review call");
 });

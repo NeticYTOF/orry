@@ -29,6 +29,9 @@ interface ContextResult {
   directedAtHuman: boolean;
   recentOrryParticipation: boolean;
   programRelevance: string;
+  // How sure the gate is that this message really is a program question for Orry. Only "high" can
+  // answer a message nobody addressed to him; anything else is silence.
+  confidence: string;
   [key: string]: unknown;
 }
 interface IntentOptions {
@@ -73,11 +76,14 @@ function isTimeoutError(error: unknown): boolean {
 
 async function completeWithRetry(request: Record<string, unknown>): Promise<{ text: string }> {
   try {
-    return await llm.complete({ ...request, timeout: TIMEOUT_MS }, "intent");
+    return await llm.complete({ ...request, timeout: TIMEOUT_MS } as Parameters<typeof llm.complete>[0], "intent");
   } catch (error) {
     if (!isTimeoutError(error)) throw error;
     log.warn("intent", `classifier timed out at ${TIMEOUT_MS}ms; retrying once at ${RETRY_TIMEOUT_MS}ms`);
-    const out = await llm.complete({ ...request, timeout: RETRY_TIMEOUT_MS }, "intent");
+    const out = await llm.complete(
+      { ...request, timeout: RETRY_TIMEOUT_MS } as Parameters<typeof llm.complete>[0],
+      "intent",
+    );
     try {
       recordMetric("intent_timeout_recovered", null, "retry_ok", null);
     } catch (failure) {
@@ -136,7 +142,11 @@ If the message is about building, shipping or the program's own systems but you 
 These are the headings of ${name}'s own documentation:
 ${topics}
 
-A question about something these headings cover, or about a person, character, bot or feature they name, is about ${name}: HELP_NEEDED, however short it is ("who is X?", "whats a Y") and whatever the room was chatting about before it. Sharing an everyday word with a heading is not enough; the question has to be about that thing.`
+A question about something these headings cover, or about a person, character, bot or feature they name, is about ${name}: HELP_NEEDED, however short it is ("who is X?", "whats a Y") and whatever the room was chatting about before it. Sharing an everyday word with a heading is not enough; the question has to be about that thing.${
+        addressed
+          ? ""
+          : ' Nobody addressed Orry here, so a heading is not enough on its own: a question about a person, character or bot counts only when the message itself names which one it means ("who is goose lee", "what does orry do", "who is jerry"). A bare "what is your name" or "where did you come from" aimed at the room is CASUAL_CHAT, however well the docs would answer it.'
+      }`
     : "";
 
   // Orry's own world is in the docs, so a joke about him or Goose Lee looks like a program question.
@@ -146,9 +156,13 @@ A question about something these headings cover, or about a person, character, b
 Answer BANTER when the person is playing around and wants a funny reply, not information. ${
     addressed
       ? 'This message was sent to Orry directly, so any teasing, joking, compliment, insult, dare, small talk, silly request or idle off-topic question with nothing at stake ("what should i eat for dinner") is BANTER, even when it mentions ore, prizes or the program ("gimme ur ore lol", "ur dumb", "i made you", "goose is better than you", "are you rich").'
-      : 'Nobody tagged Orry, so this is only for a message about Orry himself or Goose Lee: a tease, an insult or a silly question about them ("are goose dum", "is orry broke", "would orry beat goose in a fight"). Any other joke between people is CASUAL_CHAT.'
+      : "Nobody tagged Orry, so this is never BANTER: a joke between people, or a joke about Orry or Goose Lee, is CASUAL_CHAT. Banter is only for a message somebody sent to Orry."
   }
 What decides it is what the person wants back, not the words they use. If a true answer would help them, it is HELP_NEEDED: "who is goose lee", "why does goose hate orry", "do goose points count as ore", "can i use ai lol". A message that jokes AND asks something real is HELP_NEEDED. Someone who is upset, stuck, rejected, worried or complaining that something is broken is never BANTER. If you cannot tell HELP_NEEDED from BANTER, answer HELP_NEEDED.`;
+
+  const confidenceRule = `
+
+confidence is about the message, not about how well the docs answer it. Answer "high" only when the message itself is unmistakably about ${name} or unmistakably aimed at Orry: it names ${name}, one of its systems, a person or bot that belongs to it, or it is a question only this program's docs could answer. Answer "medium" or "low" for anything you had to infer from the room, the thread or what people were chatting about before, and for anything that would make sense to a stranger who had never heard of ${name}. A message nobody addressed to Orry is "high" only when that one line on its own says it is about ${name}.`;
 
   return `Reason as long as you need to. Your final JSON object is the only thing that counts, and it must be the shortest correct answer.
 
@@ -181,10 +195,10 @@ Answer CASUAL_CHAT when:
 - side conversations aimed at other specific people in the room
 - they already got their answer and are just acknowledging ("ohhh got it thanks")
 
-When someone is merely venting or complaining about something failing (like a random download or third-party tool) without asking how to fix it or asking for help, classify as CASUAL_CHAT.${scopeRule}${topicRule}${banterRule}
+When someone is merely venting or complaining about something failing (like a random download or third-party tool) without asking how to fix it or asking for help, classify as CASUAL_CHAT.${scopeRule}${topicRule}${banterRule}${confidenceRule}
 
 Return exactly one JSON object with exactly these keys and no markdown:
-{"verdict":"${scoped ? "HELP_NEEDED|CASUAL_CHAT|OFF_TOPIC" : "HELP_NEEDED|CASUAL_CHAT"}|BANTER","addressedToOrry":true,"directedAtHuman":false,"recentOrryParticipation":false,"programRelevance":"relevant|unrelated|unclear"}
+{"verdict":"${scoped ? "HELP_NEEDED|CASUAL_CHAT|OFF_TOPIC" : "HELP_NEEDED|CASUAL_CHAT"}|BANTER","addressedToOrry":true,"directedAtHuman":false,"recentOrryParticipation":false,"programRelevance":"relevant|unrelated|unclear","confidence":"high|medium|low"}
 
 Context may contain several speakers. Never attribute a human's words to Orry, and never use a human-to-human request as evidence that Orry was asked. Set directedAtHuman true only when the current message is semantically asking another person for their personal experience or response. A factual program question that mentions a person as evidence is not directedAtHuman. Direct Orry targeting is strong evidence for HELP_NEEDED; recent Orry participation is context, not a request by itself. If context is ambiguous or malformed, choose CASUAL_CHAT and programRelevance "unclear".
 
@@ -276,9 +290,15 @@ function parseContextResult(text: unknown, { scoped = false }: { scoped?: boolea
     "recentOrryParticipation",
     "verdict",
   ].sort();
+  // confidence is read when it is there and defaults to "low" when it is not, so an older or
+  // truncated reply still parses: the cost of a missing confidence is one silent ambient message,
+  // never a confident one.
+  const CONFIDENCE = new Set(["high", "medium", "low"]);
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const record = value as Record<string, unknown>;
-  const keys = Object.keys(record).sort();
+  const keys = Object.keys(record)
+    .filter((key) => key !== "confidence")
+    .sort();
   if (keys.length !== expected.length || keys.some((key, i) => key !== expected[i])) return null;
   const verdicts = [HELP_NEEDED, CASUAL_CHAT, BANTER, ...(scoped ? [OFF_TOPIC] : [])];
   if (
@@ -291,7 +311,9 @@ function parseContextResult(text: unknown, { scoped = false }: { scoped?: boolea
     !PROGRAM_RELEVANCE.has(record.programRelevance)
   )
     return null;
-  return record as ContextResult;
+  const confidence =
+    typeof record.confidence === "string" && CONFIDENCE.has(record.confidence) ? record.confidence : "low";
+  return { ...record, confidence } as ContextResult;
 }
 
 function enrichContextResult(
@@ -323,6 +345,7 @@ function normalizeIntentResult(
         directedAtHuman: false,
         recentOrryParticipation: false,
         programRelevance: "unclear",
+        confidence: "low",
       },
       { addressed },
     );

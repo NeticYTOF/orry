@@ -43,7 +43,8 @@ test("addressed greetings and thanks get one short line", async () => {
 });
 
 test("an addressed or ambient program question is still answered", async () => {
-  const question = { verdict: intent.HELP_NEEDED, directedAtHuman: false };
+  // A confident verdict is what an unaddressed question needs: anything below high is silence now.
+  const question = { verdict: intent.HELP_NEEDED, directedAtHuman: false, confidence: "high" };
   assert.equal((await gate("how do i submit my project", "main", true, question)).proceed, true);
   assert.equal((await gate("how do i submit my project", "main", false, question)).proceed, true);
   assert.equal((await gate("how do i submit my project", "dm", true, question)).proceed, true);
