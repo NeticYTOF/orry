@@ -209,6 +209,11 @@ const TOPIC_TERMS = [
   "quality",
   "ai cap",
   "hardware",
+  "cad",
+  "enclosure",
+  "pcb",
+  "firmware",
+  "wokwi",
   "deadline",
   "timeline",
   "event",
@@ -535,8 +540,13 @@ function hasResolvableSubject(text: string, program: unknown, threadContext?: st
     .some((l) => new RegExp(`\\b${termPattern(l)}\\b`).test(t));
 }
 
+// The hardware and community words that make a slightly longer fragment worth an answer. Kept apart
+// from FRAGMENT_SUBJECT because they are allowed two more words, and because a personal ask that
+// happens to name the program ("my personal grant code") must stay out.
+const EXTENDED_FRAGMENT_SUBJECT =
+  /\b(?:cad|enclosures?|pcbs?|firmware|wokwi|events?|rsvp|hackatime|journal|milestones?)\b/i;
 const FRAGMENT_SUBJECT =
-  /\b(?:loadout|orry|ysws|hack\s*club|ores?|xp|toolbelts?|tracks?|levels?|lv\.?\s?\d+|prizes?|gear|shop|catalog|discounts?|ship(?:ping|ped|s)?|submissions?|submit(?:ting)?|projects?|hours?|reviews?|reviewers?|drafts?|deadlines?|eligib\w*|applications?|themes?|research\s+mode|bount(?:y|ies)|orgs?|organi[sz]ers?|jerry|fazin|netic|kernel|hardware|compute|systems)\b/i;
+  /\b(?:loadout|orry|ysws|hack\s*club|ores?|xp|toolbelts?|tracks?|levels?|lv\.?\s?\d+|prizes?|gear|shop|catalog|discounts?|ship(?:ping|ped|s)?|submissions?|submit(?:ting)?|projects?|hours?|reviews?|reviewers?|drafts?|deadlines?|eligib\w*|applications?|themes?|research\s+mode|bount(?:y|ies)|orgs?|organi[sz]ers?|jerry|fazin|netic|kernel|hardware|compute|systems|events?|rsvp|hackatime|cad|enclosures?|pcbs?|firmware|wokwi|journal|milestones?)\b/i;
 async function classify(options: ClassifyOptions) {
   // Scope before classification: a message that names another configured
   // program is not this program's question, whatever vocabulary it borrows.
@@ -596,10 +606,16 @@ async function classify(options: ClassifyOptions) {
   if (
     !decision.engage &&
     !decision.error &&
-    words.length <= 6 &&
+    // A verdict of "this is about something else" is not rescued by a word list: OFF_TOPIC means
+    // the message is somebody else's question, and a shared noun is not evidence otherwise.
+    decision.intent !== "unrelated_chatter" &&
     looksLikeQuestion(options.message) &&
     topical() &&
-    FRAGMENT_SUBJECT.test(String(options.message || ""))
+    // Six words on the program's own vocabulary, or eight on the hardware and community words
+    // ("what r the typa events you'll do" is seven and is plainly a Loadout question). The term
+    // lists, not the length, are what keep chatter and personal asks out.
+    ((words.length <= 6 && FRAGMENT_SUBJECT.test(String(options.message || ""))) ||
+      (words.length <= 8 && EXTENDED_FRAGMENT_SUBJECT.test(String(options.message || ""))))
   ) {
     return {
       engage: true,

@@ -136,7 +136,7 @@ function questionShaped(text: string) {
 // verdict: no list holds every word people ask with, and "can i use ai" and "when does it start" went
 // unanswered because theirs were not in it.
 const PROGRAM_SUBJECT =
-  /\b(?:loadout|orry|ysws|hack\s*club|ores?|bolts?|points?|requisitions?|custom\s+orders?|xp|toolbelts?|tracks?|levels?|lv\.?\s?\d+|prizes?|gear|shop|catalog|discounts?|ship(?:ping|ped|s)?|submissions?|submit(?:ting)?|projects?|hours?|reviews?|reviewers?|drafts?|deadlines?|eligib\w*|applications?|themes?|research\s+mode|bount(?:y|ies)|orgs?|organi[sz]ers?|jerry|fazin|netic|kernel|hardware|compute|systems)\b/i;
+  /\b(?:loadout|orry|ysws|hack\s*club|ores?|bolts?|points?|requisitions?|custom\s+orders?|xp|toolbelts?|tracks?|levels?|lv\.?\s?\d+|prizes?|gear|shop|catalog|discounts?|ship(?:ping|ped|s)?|submissions?|submit(?:ting)?|projects?|hours?|reviews?|reviewers?|drafts?|deadlines?|eligib\w*|applications?|themes?|research\s+mode|bount(?:y|ies)|orgs?|organi[sz]ers?|jerry|fazin|netic|kernel|hardware|compute|systems|events?|rsvp|hackatime|cad|enclosures?|pcbs?|firmware|wokwi|journal|milestones?|ai\s*cap|researchers?)\b/i;
 // The win question has no answer anywhere in the docs, and every wording of it was answered with
 // something: the chat line, an improvised Ore explanation, or "Assuming you mean...". Aarav, 23 Dec:
 // nothing goes out for it. This is the class, not one phrasing.

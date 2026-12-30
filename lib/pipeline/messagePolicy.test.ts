@@ -400,6 +400,11 @@ test("a question that names the program needs no confidence, and one that names 
   // not silence it.
   assert.equal(ask("what are the tracks?", "medium"), true);
   assert.equal(ask("how do i ship my project", "low"), true);
+  // The three questions it answered last night that the first cut of this rule silenced: plainly
+  // Loadout, naming no word the list used to hold. Aarav, 31 Dec: tell the gate what Loadout is
+  // rather than lower the bar.
+  for (const q of ["does cad require for BLARE", "does an enclosure imp", "What r the typa events you'll do"])
+    assert.equal(ask(q, "medium"), true, q);
   // It names nothing the program owns, so it needs the model to be certain.
   assert.equal(ask("what is your name", "medium"), false);
   assert.equal(ask("where did you come from?", "medium"), false);
